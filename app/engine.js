@@ -6,7 +6,7 @@
 const CFG = {
   // trainWin: model uczy się tylko na ostatnich N świecach (1.12.2026: 1200 świec ≈ 50 dni – backtest 1h: +0,10R zamiast +0,03R, lepiej w obu połowach testu)
   '1h': { label: '1h', H: 24, m: 2, horizonTxt: '24 godz.', trainWin: 1200 },
-  '4h': { label: '4h', H: 18, m: 2, horizonTxt: '3 dni' },
+  '4h': { label: '4h', H: 18, m: 2, horizonTxt: '3 dni', trainWin: 1200 }, // 1200 świec 4h ≈ 200 dni (backtest: 2. połowa +0,14R zamiast −0,18R)
   '1d': { label: '1D', H: 14, m: 2, horizonTxt: '14 dni' },
   // 30 dni ze świec dziennych: cel/stop skalowane √(30/14) ≈ 1,46 – ruch realny na miesiąc
   '30d': { label: '1D', H: 30, m: 2 * 1.46, horizonTxt: '30 dni', scale: 1.46, bars: '1d' },
