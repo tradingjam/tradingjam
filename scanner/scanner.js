@@ -100,6 +100,8 @@ async function main() {
       if (r.ok) history = await r.json();
     }
     if (!Array.isArray(history)) history = [];
+    // Reset historii 1.12.2026 (prośba Pawła, start 3 botów): starsze scenariusze są w archive/history-do-2026-12-01.json
+    history = history.filter(p => p.t >= Date.UTC(2026, 11, 1, 17, 15));
   } catch (e) { errors.push('Historia: ' + e.message); history = []; }
   const pathKeys = new Set(history.filter(p => p.status === 'open').map(p => p.ex + p.sym));
   const paths = new Map();
