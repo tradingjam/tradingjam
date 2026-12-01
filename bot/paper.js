@@ -44,23 +44,27 @@ const BASE = {
   observeDD: 0.10, observeN: 30, observeR: -10,
 };
 const ACCOUNTS = {
-  A: { name: 'Duży zysk 2:1', desc: 'Zielone scenariusze w układzie 2:1 (cel 2× dalej niż stop).' },
-  B: { name: 'Częste trafienia 1:1', desc: 'Zielone scenariusze w układzie 1:1, tylko gdy model daje co najmniej 55%.' },
-  C: { name: 'Złoty środek', desc: 'Dla każdego coina bot sam wybiera układ 2:1 albo 1:1 – ten o wyższym oczekiwanym wyniku po kosztach.' },
-  D: { name: 'Ciągnięcie zysku', desc: 'Jak A, ale po dojściu do celu pozycja zostaje otwarta, a stop idzie za ceną (zabezpiecza zysk). Pomija scenariusze ze stopem bliżej niż 1,3%.' },
-  E: { name: 'Najlepsze z najlepszych', desc: 'Idealna okazja dla każdego scenariusza: model porównuje układy 2:1, 1:1 i 1:2 i bierze ten z najwyższym oczekiwanym zyskiem po kosztach (łączy szansę trafienia z wielkością wygranej). Tylko scenariusze z oczekiwanym wynikiem ≥ +0,15R. W układzie 2:1 po dojściu do celu ciągnie zysk jak konto D. Dodatkowo gra z trendem na świecach dziennych – wybicie 55 dni albo odbicie do EMA20 przy słabym wolumenie (longi i shorty), ciągnięty stop, do 42 dni. Połowa ryzyka (0,5% na pozycję), maks. 6 pozycji 24 godz. + 3 trendowe.', riskPct: 0.005, maxOpen: 6, maxTrend: 3 },
-  F: { name: 'Kopia aplikacji', desc: 'Gra dokładnie te zielone scenariusze, które widzisz w aplikacji i w historii (24 godz. i 3 dni, bez 14 dni) – nic więcej. Wejście zleceniem z limitem po cenie podanej w aplikacji (ważne 1 godzinę), cel i stop takie same jak w aplikacji. Scenariusze z Binance i OKX wchodzą od razu po cenie BingX, z celem i stopem w tych samych procentach co w aplikacji. Dzięki temu widać, ile z wyniku aplikacji zostaje po prowizjach. Ryzyko 1% na pozycję, maks. 10 pozycji (łącznie do 10% equity w otwartych pozycjach).', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true },
-  H: { name: 'Kopia aplikacji + ciągnięcie zysku', desc: 'Kandydat na jednego, docelowego bota: to samo co F (dokładnie zielone scenariusze z aplikacji, wejście po cenie z aplikacji, ten sam stop i cel), ale po dojściu do celu NIE zamyka pozycji – stop idzie za ceną 1R za najlepszym poziomem (zysk co najmniej +1R zostaje zabezpieczony), a pozycja może trwać do 2× dłużej niż scenariusz. Pomysł z konta D. Od 27.11.2026 pomija scenariusze 24 godz., w których cel leży przy wsparciu (dla longa: oporze) przetestowanym co najmniej 2 razy w ostatnich 48 godz. – np. short z celem na podwójnym dołku (backtest 513 scenariuszy: takie wejścia średnio −0,15R, reszta +0,27R). Ryzyko 1% na pozycję, maks. 10 pozycji.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, lvlFilter: true },
-  I: { name: 'Trader – wchodzi od razu, potwierdza w 3 godz.', desc: 'Model podsuwa scenariusz (szersza pula niż zielone: przewaga ≥ 5 pkt, 20 najlepszych na skan, 24 godz., układ 2:1). Bot wchodzi od razu po cenie BingX (poziomy celu i stopu w tych samych % co w aplikacji), a potem przez 3 godziny ocenia wykres jak trader: czeka na wybicie szczytu (dołka) 2 ostatnich świec przy co najmniej 2 z 5 punktów (nie łapie spadającego noża, RSI w dobrym zakresie i w kierunku ruchu, cena po właściwej stronie EMA20, wolumen co najmniej średni, trend 4h nie przeciw). Potwierdzenie = pozycja zostaje. Brak potwierdzenia w 3 godz. = stop przesuwa się na cenę wejścia. Po dojściu do celu nie zamyka – połowa drogi do celu zostaje zabezpieczona, a stop idzie za ceną (1R za najlepszym poziomem), pozycja do 48 godz. Ryzyko 1% na pozycję, maks. 10 pozycji. Konto zresetowane 27.11.2026 (nowa zasada wejścia).', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, trader: true, early: true, resetTag: '2026-11-27-wczesne' },
-  O: { name: 'Kopia aplikacji – tylko OKX Europe', desc: 'Test przed prawdziwym kontem na giełdzie z licencją UE: to samo co F (zielone scenariusze z aplikacji, 24 godz. i 3 dni, cel i stop w tych samych % co w aplikacji), ale tylko coiny, które OKX Europe ma w ofercie X-Perps, i po cenach OKX. Scenariusze z OKX wchodzą zleceniem z limitem po cenie z aplikacji, pozostałe od razu po cenie OKX. Jak H: po dojściu do celu ciągnie zysk (stop 1R za najlepszym poziomem, pozycja do 2× dłużej) i pomija scenariusze 24 godz. z celem przy poziomie przetestowanym 2× (podwójny dołek/szczyt). Backtest: najlepszy wariant wśród giełd z licencją UE. Ryzyko 1% na pozycję, maks. 10 pozycji. Start 27.11.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'okx', trail: true, lvlFilter: true },
-  K: { name: 'Kopia aplikacji – tylko Kraken', desc: 'Jak O, ale tylko coiny z kontraktami perpetual na Krakenie (Kraken Pro, licencja MiFID w UE) i po cenach Krakena. Wszystkie scenariusze wchodzą od razu po cenie Krakena, z celem i stopem w tych samych % co w aplikacji. Jak H: ciągnie zysk po dojściu do celu i pomija scenariusze 24 godz. z celem przy podwójnym dołku/szczycie. Ryzyko 1% na pozycję, maks. 10 pozycji. Start 27.11.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'kraken', trail: true, lvlFilter: true },
-  G: { name: 'Wskaźniki + filtr modelu', desc: 'Gra z trendem na wykresie godzinowym: trend (EMA20 i EMA50), RSI, wolumen i zmienność (ATR). W trendzie spadkowym czeka na odbicie do EMA20 na słabym wolumenie i wchodzi w shorta, gdy odbicie gaśnie (świeca zamyka się z powrotem pod EMA20, RSI zawraca w dół). W trendzie wzrostowym odwrotnie – long po korekcie. Wchodzi tylko wtedy, gdy model w układzie 2:1 daje w tym kierunku co najmniej 38% (próg opłacalności to ok. 33%). Stop za szczytem (dołkiem) odbicia, cel 2× dalej, po dojściu do celu ciągnie zysk. Eksperyment: tej reguły nie testowaliśmy na historii – wynik na żywo jest testem.', maxOpen: 6, ind: true },
+  // 1.12.2026: zostają 3 boty z tą samą strategią (wnioski z backtestów i transakcji kont A–I), każdy na innej giełdzie.
+  // Zielone scenariusze z aplikacji (24 godz. i 3 dni, nowy model z pamięcią 1200 świec), wejście od razu (scenariusz z tej samej giełdy:
+  // zlecenie z limitem po cenie z aplikacji), ryzyko 1%, stop stały, po celu ciągnięcie zysku (stop 1R za ceną, do 2× czasu), filtr podwójnego dołka (24 godz.).
+  X: { name: 'BingX – kopia aplikacji + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (24 godz. i 3 dni) po cenach BingX. Scenariusze z BingX wchodzą zleceniem z limitem po cenie z aplikacji, pozostałe od razu, z celem i stopem w tych samych %. Po dojściu do celu stop idzie 1R za ceną (pozycja do 2× dłużej). Pomija scenariusze 24 godz. z celem przy podwójnym dołku/szczycie. Ryzyko 1% na pozycję, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, lvlFilter: true },
+  A: { off: true, name: 'Duży zysk 2:1', desc: 'Zielone scenariusze w układzie 2:1 (cel 2× dalej niż stop).' },
+  B: { off: true, name: 'Częste trafienia 1:1', desc: 'Zielone scenariusze w układzie 1:1, tylko gdy model daje co najmniej 55%.' },
+  C: { off: true, name: 'Złoty środek', desc: 'Dla każdego coina bot sam wybiera układ 2:1 albo 1:1 – ten o wyższym oczekiwanym wyniku po kosztach.' },
+  D: { off: true, name: 'Ciągnięcie zysku', desc: 'Jak A, ale po dojściu do celu pozycja zostaje otwarta, a stop idzie za ceną (zabezpiecza zysk). Pomija scenariusze ze stopem bliżej niż 1,3%.' },
+  E: { off: true, name: 'Najlepsze z najlepszych', desc: 'Idealna okazja dla każdego scenariusza: model porównuje układy 2:1, 1:1 i 1:2 i bierze ten z najwyższym oczekiwanym zyskiem po kosztach (łączy szansę trafienia z wielkością wygranej). Tylko scenariusze z oczekiwanym wynikiem ≥ +0,15R. W układzie 2:1 po dojściu do celu ciągnie zysk jak konto D. Dodatkowo gra z trendem na świecach dziennych – wybicie 55 dni albo odbicie do EMA20 przy słabym wolumenie (longi i shorty), ciągnięty stop, do 42 dni. Połowa ryzyka (0,5% na pozycję), maks. 6 pozycji 24 godz. + 3 trendowe.', riskPct: 0.005, maxOpen: 6, maxTrend: 3 },
+  F: { off: true, name: 'Kopia aplikacji', desc: 'Gra dokładnie te zielone scenariusze, które widzisz w aplikacji i w historii (24 godz. i 3 dni, bez 14 dni) – nic więcej. Wejście zleceniem z limitem po cenie podanej w aplikacji (ważne 1 godzinę), cel i stop takie same jak w aplikacji. Scenariusze z Binance i OKX wchodzą od razu po cenie BingX, z celem i stopem w tych samych procentach co w aplikacji. Dzięki temu widać, ile z wyniku aplikacji zostaje po prowizjach. Ryzyko 1% na pozycję, maks. 10 pozycji (łącznie do 10% equity w otwartych pozycjach).', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true },
+  H: { off: true, name: 'Kopia aplikacji + ciągnięcie zysku', desc: 'Kandydat na jednego, docelowego bota: to samo co F (dokładnie zielone scenariusze z aplikacji, wejście po cenie z aplikacji, ten sam stop i cel), ale po dojściu do celu NIE zamyka pozycji – stop idzie za ceną 1R za najlepszym poziomem (zysk co najmniej +1R zostaje zabezpieczony), a pozycja może trwać do 2× dłużej niż scenariusz. Pomysł z konta D. Od 27.11.2026 pomija scenariusze 24 godz., w których cel leży przy wsparciu (dla longa: oporze) przetestowanym co najmniej 2 razy w ostatnich 48 godz. – np. short z celem na podwójnym dołku (backtest 513 scenariuszy: takie wejścia średnio −0,15R, reszta +0,27R). Ryzyko 1% na pozycję, maks. 10 pozycji.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, lvlFilter: true },
+  I: { off: true, name: 'Trader – wchodzi od razu, potwierdza w 3 godz.', desc: 'Model podsuwa scenariusz (szersza pula niż zielone: przewaga ≥ 5 pkt, 20 najlepszych na skan, 24 godz., układ 2:1). Bot wchodzi od razu po cenie BingX (poziomy celu i stopu w tych samych % co w aplikacji), a potem przez 3 godziny ocenia wykres jak trader: czeka na wybicie szczytu (dołka) 2 ostatnich świec przy co najmniej 2 z 5 punktów (nie łapie spadającego noża, RSI w dobrym zakresie i w kierunku ruchu, cena po właściwej stronie EMA20, wolumen co najmniej średni, trend 4h nie przeciw). Potwierdzenie = pozycja zostaje. Brak potwierdzenia w 3 godz. = stop przesuwa się na cenę wejścia. Po dojściu do celu nie zamyka – połowa drogi do celu zostaje zabezpieczona, a stop idzie za ceną (1R za najlepszym poziomem), pozycja do 48 godz. Ryzyko 1% na pozycję, maks. 10 pozycji. Konto zresetowane 27.11.2026 (nowa zasada wejścia).', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, trader: true, early: true, resetTag: '2026-11-27-wczesne' },
+  O: { name: 'OKX Europe – kopia aplikacji + ciągnięcie zysku', desc: 'Ta sama strategia co konto BingX, ale tylko coiny dostępne na OKX Europe i po cenach OKX Europe. Scenariusze z tej giełdy wchodzą zleceniem z limitem po cenie z aplikacji, pozostałe od razu, z celem i stopem w tych samych %. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'okx', trail: true, lvlFilter: true },
+  K: { name: 'Kraken – kopia aplikacji + ciągnięcie zysku', desc: 'Ta sama strategia co konto BingX, ale tylko coiny dostępne na Kraken i po cenach Kraken. Scenariusze z tej giełdy wchodzą zleceniem z limitem po cenie z aplikacji, pozostałe od razu, z celem i stopem w tych samych %. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'kraken', trail: true, lvlFilter: true },
+  G: { off: true, name: 'Wskaźniki + filtr modelu', desc: 'Gra z trendem na wykresie godzinowym: trend (EMA20 i EMA50), RSI, wolumen i zmienność (ATR). W trendzie spadkowym czeka na odbicie do EMA20 na słabym wolumenie i wchodzi w shorta, gdy odbicie gaśnie (świeca zamyka się z powrotem pod EMA20, RSI zawraca w dół). W trendzie wzrostowym odwrotnie – long po korekcie. Wchodzi tylko wtedy, gdy model w układzie 2:1 daje w tym kierunku co najmniej 38% (próg opłacalności to ok. 33%). Stop za szczytem (dołkiem) odbicia, cel 2× dalej, po dojściu do celu ciągnie zysk. Eksperyment: tej reguły nie testowaliśmy na historii – wynik na żywo jest testem.', maxOpen: 6, ind: true },
 };
 // konto F: maks. pogorszenie ceny względem aplikacji i czas ważności zlecenia z limitem
 const COPY = { limitMs: 36e5 };
 // Reset kont przy zmianie zasad: poprzedni okres trafia do archiwum w tym samym pliku (nic nie jest kasowane)
-const RESET_TAG = '2026-11-17-metoda2';
-const RESET_NOTE = 'Nowe zasady od 17.11.2026: rozliczanie na świecach 5-min (każda raz), przewaga ≥ 8 pkt, tylko 24 godz., limit ryzyka 5%, bez powtórek po stopie.';
+const RESET_TAG = '2026-12-01-trzy-boty';
+const RESET_NOTE = 'Od 1.12.2026 zostają 3 boty (BingX, OKX Europe, Kraken) z tą samą strategią: kopia zielonych scenariuszy (nowy model, pamięć 1200 świec), ryzyko 1%, ciągnięcie zysku po celu, filtr podwójnego dołka. Konta A–I w archiwum.';
 const OUT_DIR = process.env.OUT_DIR || path.join(__dirname, '..', 'out');
 const H_MS = { '1h': 24 * 36e5, '4h': 72 * 36e5, '1d': 42 * 864e5 };
 const IV_LABEL = { '1h': '24 godz.', '4h': '3 dni', '1d': '14 dni' };
@@ -362,7 +366,7 @@ async function copyFills(key, st, barsFor, byBase, now) {
     if (f) {
       const r = copyOpen(st, o, f.px, f.t, byBase, key);
       if (typeof r === 'string') st.log.unshift(`${stamp(now)} zlecenie ${o.base} ${o.side} wykonane, ale pominięte: ${r}`);
-      else if (COPY_CHART[key]) await copyChart(key, o, 'WEJŚCIE – zlecenie z limitem wykonane', { entry: f.px, entryLabel: 'wejście', checks: `scenariusz z aplikacji · ${IV_LABEL[o.iv] || o.iv} · układ 2:1` });
+      else if (COPY_CHART[key]) await copyChart(key, o, 'WEJŚCIE – zlecenie z limitem wykonane', { entry: f.px, entryLabel: 'wejście', checks: `scenariusz z aplikacji · ${IV_LABEL[o.iv] || o.iv} · układ 2:1` }, st);
       st.pending = st.pending.filter(x => x !== o);
     } else if (now >= o.expires) {
       st.log.unshift(`${stamp(now)} zlecenie z limitem ${o.base} ${o.side} po ${o.limit.toPrecision(5)} wygasło – cena nie wróciła`);
@@ -416,7 +420,7 @@ async function copyEntries(key, st, hist, byBase, now, skip) {
       const k = live.price / p.price, px = fill(live.price, p.dir, true);
       const o = { ...base, limit: live.price, target: p.target * k, stop: p.stop * k, fillType: 'od razu (scenariusz z ' + ({ okx: 'OKX', bingx: 'BingX' }[p.ex] || 'Binance') + ', ceny z ' + VN + ')' };
       const r = copyOpen(st, o, px, now, byBase, key);
-      if (typeof r === 'string') pass(p, r); else { opened++; if (COPY_CHART[key]) await copyChart(key, o, 'WEJŚCIE – po cenie ' + VN, { entry: px, entryLabel: 'wejście', checks: `scenariusz z aplikacji (${({ okx: 'OKX', bingx: 'BingX' })[p.ex] || 'Binance'}) · ${IV_LABEL[o.iv] || o.iv} · cel i stop w tych samych %` }); }
+      if (typeof r === 'string') pass(p, r); else { opened++; if (COPY_CHART[key]) await copyChart(key, o, 'WEJŚCIE – po cenie ' + VN, { entry: px, entryLabel: 'wejście', checks: `scenariusz z aplikacji (${({ okx: 'OKX', bingx: 'BingX' })[p.ex] || 'Binance'}) · ${IV_LABEL[o.iv] || o.iv} · cel i stop w tych samych %` }, st); }
       continue;
     }
     // scenariusz z BingX: zlecenie z limitem dokładnie po cenie z aplikacji
@@ -427,7 +431,7 @@ async function copyEntries(key, st, hist, byBase, now, skip) {
     if (worse <= 0) {
       const px = L ? Math.min(fill(live.price, 'LONG', true), p.price) : Math.max(fill(live.price, 'SHORT', true), p.price);
       const r = copyOpen(st, { ...o, fillType: 'od razu' }, px, now, byBase, key);
-      if (typeof r === 'string') pass(p, r); else { opened++; if (COPY_CHART[key]) await copyChart(key, o, 'WEJŚCIE – po cenie z aplikacji', { entry: px, entryLabel: 'wejście', checks: `scenariusz z aplikacji · ${IV_LABEL[o.iv] || o.iv} · układ 2:1` }); }
+      if (typeof r === 'string') pass(p, r); else { opened++; if (COPY_CHART[key]) await copyChart(key, o, 'WEJŚCIE – po cenie z aplikacji', { entry: px, entryLabel: 'wejście', checks: `scenariusz z aplikacji · ${IV_LABEL[o.iv] || o.iv} · układ 2:1` }, st); }
     } else {
       // cena uciekła: zlecenie czeka godzinę na powrót do ceny z aplikacji (nie wchodzi drożej)
       st.pending.push(o);
@@ -489,12 +493,91 @@ async function queueChart(res, w, status, extra = {}) {
     const same = PHOTOS.find(ph => ph.pickId === w.pickId && ph.o.status === status);
     if (same) { if (!same.accts.includes(w.acctKey)) { same.accts.push(w.acctKey); same.o.sub = same.o.sub.replace(/konto .*$/, `konto ${same.accts.join(' + ')} (to samo wejście)`); } return; }
   }
-  try { const k = w.venue ? await VENUES[w.venue].klines(w.sym, '1h', 120) : await res.klines1h(w.sym); if (k) PHOTOS.push({ k, pickId: w.pickId || null, accts: [w.acctKey || 'I'], o: { base: w.base, side: w.side, status, lvl: w.lvl, stop: w.stop, target: w.target, sub: `model ${((w.p || 0) * 100).toFixed(0)}% · przewaga +${((w.lift || 0) * 100).toFixed(0)} pkt · konto ${w.acct || 'I (trader)'}`, checks: (w.scoreTxt || w.lastTxt || '').replace(/, /g, '  '), venueName: w.venue ? VENUES[w.venue].name : 'BingX', ...extra } }); } catch (e) { }
+  try { const k = w.venue ? await VENUES[w.venue].klines(w.sym, '1h', 120) : await res.klines1h(w.sym); if (k) PHOTOS.push({ k, pickId: w.pickId || null, accts: [w.acctKey || 'I'], text: w.story ? w.story(k) : null, o: { base: w.base, side: w.side, status, lvl: w.lvl, stop: w.stop, target: w.target, sub: `model ${((w.p || 0) * 100).toFixed(0)}% · przewaga +${((w.lift || 0) * 100).toFixed(0)} pkt · konto ${w.acct || 'I (trader)'}`, checks: (w.scoreTxt || w.lastTxt || '').replace(/, /g, '  '), venueName: w.venue ? VENUES[w.venue].name : 'BingX', ...extra } }); } catch (e) { }
 }
-const COPY_CHART = { F: 'F (kopia aplikacji)', H: 'H (kopia + ciągnięcie zysku)', O: 'O (OKX Europe + ciągnięcie)', K: 'K (Kraken + ciągnięcie)' };
-async function copyChart(key, o, status, extra) {
+const COPY_CHART = { F: 'F (kopia aplikacji)', H: 'H (kopia + ciągnięcie zysku)', O: 'OKX Europe', K: 'Kraken', X: 'BingX' };
+async function copyChart(key, o, status, extra, st) {
   if (!COPY_CHART[key] || !CHART_RES) return;
-  await queueChart(CHART_RES, { ...o, acct: COPY_CHART[key], acctKey: key, venue: ACCOUNTS[key].venue || null }, status, extra);
+  const w = { ...o, acct: COPY_CHART[key], acctKey: key, venue: ACCOUNTS[key].venue || null };
+  if (STORY_NAME[key] && /^WEJŚCIE/.test(status) && extra && extra.entry) { const bk = await btcK(), now = Date.now(); w.story = k => entryStory(key, o, extra.entry, k, bk, now, st); }
+  await queueChart(CHART_RES, w, status, extra);
+}
+// ---------- opisy na Telegram: plan wejścia i analiza straty (konta X, O, K) ----------
+const STORY_NAME = { X: 'konto BingX', O: 'konto OKX Europe', K: 'konto Kraken' };
+let BTC_K = null;
+async function btcK() { if (BTC_K === null) { try { BTC_K = await X.bingxKlines('BTC-USDT', '1h', 120); } catch (e) { BTC_K = false; } } return BTC_K || null; }
+const plNum = (v, d = 1) => v.toFixed(d).replace('.', ',');
+const pctTxt = v => (v >= 0 ? '+' : '−') + plNum(Math.abs(v)) + '%';
+const fx = v => (+v).toPrecision(5);
+const stampPL = t => new Date(t).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const lastClosedAt = (k, t) => { let q = k.t.length - 1; while (q >= 0 && k.t[q] + 36e5 > t) q--; return q; };
+// wskaźniki na zamkniętej świecy q: trend (odległość od EMA 50 w ATR), RSI 14, pozycja w zakresie 20 świec, wolumen (3 ostatnie / 20)
+function indAt(k, q) {
+  if (!k || !k.c || q < 55) return null;
+  const c = k.c, a = 2 / 51; let e50 = c[0]; for (let i = 1; i <= q; i++) e50 += a * (c[i] - e50);
+  let atr = 0; for (let i = q - 13; i <= q; i++) atr += Math.max(k.h[i] - k.l[i], Math.abs(k.h[i] - c[i - 1]), Math.abs(k.l[i] - c[i - 1])); atr /= 14;
+  let g = 0, l = 0; for (let i = q - 13; i <= q; i++) { const d = c[i] - c[i - 1]; if (d > 0) g += d; else l -= d; }
+  let hi = -Infinity, lo = Infinity, v20 = 0; for (let i = q - 19; i <= q; i++) { hi = Math.max(hi, k.h[i]); lo = Math.min(lo, k.l[i]); v20 += ((k.v && k.v[i]) || 0) / 20; }
+  const v3 = k.v ? ((k.v[q] || 0) + (k.v[q - 1] || 0) + (k.v[q - 2] || 0)) / 3 : 0;
+  return { trend: atr > 0 ? (c[q] - e50) / atr : 0, rsi: l === 0 ? 100 : 100 - 100 / (1 + g / l), pos: hi > lo ? (c[q] - lo) / (hi - lo) : 0.5, vol: v20 > 0 ? v3 / v20 : 1 };
+}
+const trendTxt = x => x.trend > 1 ? `trend wzrostowy (cena ${plNum(x.trend)} ATR nad średnią EMA 50)` : x.trend < -1 ? `trend spadkowy (cena ${plNum(-x.trend)} ATR pod średnią EMA 50)` : 'bez wyraźnego trendu (cena przy średniej EMA 50)';
+const rsiTxt = r => r >= 70 ? 'przegrzany' : r <= 30 ? 'wyprzedany' : 'neutralny';
+const posTxt = p => p >= 0.8 ? 'przy szczycie z ostatnich 20 świec' : p <= 0.2 ? 'przy dołku z ostatnich 20 świec' : `w środku zakresu z 20 świec (${(p * 100).toFixed(0)}% drogi od dołka)`;
+function entryStory(key, o, entry, k, bk, now, st) {
+  const L = o.side === 'LONG', q = k ? lastClosedAt(k, now) : -1, x = q > 0 ? indAt(k, q) : null;
+  const pos = st ? st.positions.find(p => p.pickId === o.pickId && p.sym === o.sym) : null;
+  const slP = (o.stop / entry - 1) * 100, tpP = (o.target / entry - 1) * 100, rr = Math.abs(tpP / slP);
+  const p = o.p || 0, lift = o.lift || 0, norm = p - lift;
+  const qb = bk ? lastClosedAt(bk, now) : -1, btc = qb >= 24 ? (bk.c[qb] / bk.c[qb - 24] - 1) * 100 : null;
+  return [
+    `${L ? '🟢' : '🔴'} WEJŚCIE · ${o.base} ${o.side} · ${STORY_NAME[key]}`,
+    `Dlaczego: model daje ${(p * 100).toFixed(0)}% szansy, że w ciągu ${IV_LABEL[o.iv] || o.iv} cena dojdzie do celu, zanim dotknie stopu. Normalnie ${o.base} robi taki ruch w ${(norm * 100).toFixed(0)}% przypadków, więc przewaga to +${(lift * 100).toFixed(0)} pkt. Przy układzie 2:1 opłaca się już od 33%.`,
+    x ? `Wykres 1h teraz: ${trendTxt(x)}, RSI ${x.rsi.toFixed(0)} (${rsiTxt(x.rsi)}), wolumen ${plNum(x.vol)}× średniej, cena ${posTxt(x.pos)}.${btc !== null ? ` BTC w 24 godz.: ${pctTxt(btc)}.` : ''}` : null,
+    o.iv === '1h' ? `Filtr podwójnego ${L ? 'szczytu' : 'dołka'}: cel nie leży na poziomie, który 2× zatrzymał cenę ✓` : null,
+    `Plan: wejście ${fx(entry)} · stop ${fx(o.stop)} (${pctTxt(slP)}${pos ? `, ok. −${pos.risk.toFixed(0)} $` : ''}) · cel ${fx(o.target)} (${pctTxt(tpP)}${pos ? `, ok. +${(pos.risk * rr).toFixed(0)} $` : ''}).`,
+    pos ? `Wielkość pozycji ok. ${(pos.entry * pos.qty).toFixed(0)} $ – tyle, żeby stop kosztował 1% konta (z prowizjami).` : null,
+    `Po dojściu do celu bot nie zamyka: stop idzie 1R za ceną i ciągnie zysk. Najpóźniej zamknie ${stampPL(pos ? pos.end : o.end)}.`,
+    `Scenariusz przestaje działać, gdy cena dotknie ${fx(o.stop)} – wtedy strata ok. 1% konta i koniec.`,
+  ].filter(Boolean).join('\n\n');
+}
+// analiza straty: co się stało od wejścia do wyjścia (świece 1h) i co mogło zawinić
+function lossStory(key, c, k, bk) {
+  const L = c.side === 'LONG', unit = c.rDist || Math.abs(c.entry - c.stop) || 1, held = (c.closedAt - c.openedAt) / 36e5;
+  let i0 = -1, i1 = -1; if (k) for (let i = 0; i < k.t.length; i++) { if (i0 < 0 && k.t[i] + 36e5 > c.openedAt) i0 = i; if (k.t[i] <= c.closedAt) i1 = i; }
+  let mfe = 0; if (i0 >= 0) for (let i = i0; i <= i1; i++) mfe = Math.max(mfe, L ? k.h[i] - c.entry : c.entry - k.l[i]);
+  const mR = mfe / unit, xe = i0 > 0 ? indAt(k, i0 - 1) : null;
+  const bA = bk ? lastClosedAt(bk, c.openedAt) : -1, bB = bk ? lastClosedAt(bk, c.closedAt + 36e5) : -1, bm = bA >= 0 && bB >= 0 ? (bk.c[bB] / bk.c[bA] - 1) * 100 : null;
+  const why = [], isStop = /^stop/.test(c.reason);
+  if (mR >= 1) why.push(`Był blisko: cena przeszła już +${plNum(mR)}R w stronę celu (połowa drogi i więcej), a potem zawróciła aż do stopu.`);
+  else if (isStop && held <= 2 && mR < 0.3) why.push(`Rynek od razu poszedł przeciw: stop padł po ${held < 1 ? 'niecałej godzinie' : plNum(held, 0) + ' godz.'}, a cena prawie nie ruszyła w stronę celu (najwyżej +${plNum(mR)}R).`);
+  if (isStop && i1 >= 0) { const cb = k.c[i1]; if (L ? cb > c.stop : cb < c.stop) why.push(`Stop wybił knot: świeca dotknęła ${fx(c.stop)}, ale zamknęła się z powrotem ${L ? 'nad' : 'pod'} stopem (${fx(cb)}). To był krótki zryw, a nie trwały ruch – taka jest cena ciasnego stopu.`); }
+  if (bm !== null && (L ? bm <= -0.8 : bm >= 0.8)) why.push(`Cały rynek poszedł przeciw: BTC ${L ? 'spadł' : 'wzrósł'} w tym czasie o ${plNum(Math.abs(bm))}%, a ${c.base} poszedł za nim.`);
+  if (xe) {
+    if (L ? xe.trend < -1 : xe.trend > 1) why.push(`Wejście pod prąd trendu: przy wejściu cena była ${plNum(Math.abs(xe.trend))} ATR ${L ? 'pod' : 'nad'} średnią EMA 50. Model liczył na odbicie, a trend wygrał.`);
+    if (L ? xe.rsi >= 70 : xe.rsi <= 30) why.push(`Wejście po dużym ruchu: RSI przy wejściu ${xe.rsi.toFixed(0)} (${rsiTxt(xe.rsi)}) – ruch mógł być już na wyczerpaniu.`);
+    if (L ? xe.pos >= 0.85 : xe.pos <= 0.15) why.push(`Wejście przy ${L ? 'szczycie' : 'dołku'} zakresu z 20 świec – tam najczęściej czeka ${L ? 'opór' : 'wsparcie'}.`);
+  }
+  if (i1 >= 20 && k.v) { let a = 0; for (let i = i1 - 20; i < i1; i++) a += (k.v[i] || 0) / 20; if (a > 0 && k.v[i1] > 2 * a) why.push(`W świecy wyjścia wolumen był ${plNum(k.v[i1] / a)}× wyższy niż zwykle – ktoś mocno ${L ? 'sprzedawał' : 'kupował'}.`); }
+  if (/czas/.test(c.reason)) why.push(`Czas minął: przez ${plNum(held, 0)} godz. cena nie doszła ani do celu, ani do stopu – ruch był za słaby.`);
+  if (bm !== null && Math.abs(bm) < 0.8 && !why.some(w => /BTC/.test(w))) why.push(`BTC w tym czasie prawie stał (${pctTxt(bm)}), więc to był ruch samego ${c.base}, a nie całego rynku.`);
+  if (!why.length) why.push('Brak jednej wyraźnej przyczyny – zwykły ruch przeciwny, który mieści się w statystyce.');
+  const lose = Math.round((1 - (c.p || 0.4)) * 10);
+  return [
+    `❌ STRATA · ${c.base} ${c.side} · ${STORY_NAME[key]}`,
+    `Wejście ${fx(c.entry)} → wyjście ${fx(c.exit)} (${c.reason}) po ${held < 1 ? 'niecałej godzinie' : plNum(held, 0) + ' godz.'} · ${c.net.toFixed(2)} $ (${c.r}R).`,
+    'Co zawiniło:\n' + why.map(w => '• ' + w).join('\n'),
+    `Co to znaczy: przy szansie ok. ${((c.p || 0.4) * 100).toFixed(0)}% model przegrywa średnio ${lose} z 10 wejść. Pojedyncza strata to nie błąd, dopóki straty są małe (−1R), a wygrane 2× większe.`,
+  ].join('\n\n');
+}
+async function lossChart(key, c, res) {
+  if (!process.env.TELEGRAM_TOKEN || PHOTOS.length >= 10 || !STORY_NAME[key]) return;
+  try {
+    const v = ACCOUNTS[key].venue, k = v ? await VENUES[v].klines(c.sym, '1h', 120) : await res.klines1h(c.sym), bk = await btcK();
+    if (!k) return;
+    PHOTOS.push({ k, pickId: null, accts: [key], text: lossStory(key, c, k, bk), o: { base: c.base, side: c.side, status: `STRATA – ${c.reason}`, stop: c.stop, target: c.target, entry: c.entry, exit: c.exit, exitLabel: /^stop/.test(c.reason) ? 'stop' : 'wyjście', post: true, openedAt: c.openedAt, closedAt: c.closedAt,
+      sub: `${STORY_NAME[key]} · ${c.net.toFixed(2)} $ (${c.r}R)`, venueName: v ? VENUES[v].name : 'BingX', checks: `wejście ${stampPL(c.openedAt)} · wyjście ${stampPL(c.closedAt)}` } });
+  } catch (e) { }
 }
 const closedIdx = (k, now) => { let q = k.t.length - 1; while (q >= 0 && k.t[q] + 36e5 > now) q--; return q; };
 // 0. obserwowane scenariusze: wybicie (zlecenie stop wykonane na 5m), stop przed wybiciem, uzbrajanie na kolejną godzinę
@@ -626,6 +709,7 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
       st.closed.unshift({ ...p, exit, closedAt: done[2], reason: done[1], net: +net.toFixed(4), fees: +fees.toFixed(4), r: +(net / p.risk).toFixed(2), method: BASE.method, ...(done[3] || {}) });
       st.log.unshift(`${stamp(Math.min(done[2], now))} zamknięto ${p.base} ${p.side} (${done[1]}) ${net >= 0 ? '+' : ''}${net.toFixed(2)} USDT`);
       st.positions = st.positions.filter(x => x !== p);
+      if (net < 0 && STORY_NAME[key]) await lossChart(key, st.closed[0], res);
     }
   }
   // 2. dzienny limit straty – na equity (saldo + wynik otwartych pozycji po kosztach), blokada do końca dnia
@@ -704,6 +788,7 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
   return `${key} ${ACCOUNTS[key].name}: saldo ${st.balance.toFixed(2)}, equity ${eqEnd.toFixed(2)}, otwarte ${st.positions.length} (ryzyko ${st.openRiskPct}%), nowe ${opened}${st.day.halted ? ', limit dzienny' : ''}`;
 }
 
+const ACTIVE = () => Object.keys(ACCOUNTS).filter(k => !ACCOUNTS[k].off);
 async function main() {
   const now = Date.now();
   const res = JSON.parse(fs.readFileSync(path.join(OUT_DIR, 'results.json'), 'utf8'));
@@ -721,7 +806,7 @@ async function main() {
     console.log('Bot: reset kont (nowe zasady) – poprzedni okres zapisany w archiwum');
     prev = null;
   }
-  for (const key of Object.keys(ACCOUNTS)) {
+  for (const key of ACTIVE()) {
     let old = prev && prev.accounts && prev.accounts[key] ? prev.accounts[key] : null;
     // reset pojedynczego konta (nowa zasada): poprzedni okres do archiwum, konto od nowa z 1000 USDT
     if (old && ACCOUNTS[key].resetTag && old.acctReset !== ACCOUNTS[key].resetTag) {
@@ -753,10 +838,10 @@ async function main() {
   res.klines1h = async sym => { if (!k1Cache.has(sym)) k1Cache.set(sym, await X.bingxKlines(sym, '1h', 120)); return k1Cache.get(sym); };
   const k4Cache = new Map();
   res.klines4h = async sym => { if (!k4Cache.has(sym)) k4Cache.set(sym, await X.bingxKlines(sym, '4h', 60)); return k4Cache.get(sym); };
-  const logLen = Object.fromEntries(Object.keys(ACCOUNTS).map(k => [k, (state.accounts[k].log || []).length]));
+  const logLen = Object.fromEntries(ACTIVE().map(k => [k, (state.accounts[k].log || []).length]));
   // konta O i K: ceny i świece z OKX / Krakena
   const VCTX = {};
-  for (const v of new Set(Object.values(ACCOUNTS).map(a => a.venue).filter(Boolean))) {
+  for (const v of new Set(ACTIVE().map(k => ACCOUNTS[k].venue).filter(Boolean))) {
     try {
       const tk = await VENUES[v].tickers(); if (!tk.length) throw new Error('pusta lista');
       const vc = new Map();
@@ -768,7 +853,7 @@ async function main() {
         return vc.get(sym); } };
     } catch (e) { console.log(`Ceny ${VENUES[v].name} niedostępne: ${e.message}`); }
   }
-  for (const key of Object.keys(ACCOUNTS)) {
+  for (const key of ACTIVE()) {
     const v = ACCOUNTS[key].venue;
     if (v && !VCTX[v]) { console.log(`Bot (na sucho) ${key}: pominięte – brak cen ${VENUES[v].name}`); continue; }
     const cx = v ? VCTX[v] : { byBase, barsFor };
@@ -795,10 +880,12 @@ async function sendCharts() {
     try {
       const png = renderPng(chartSVG(ph.k, ph.o)); if (!png) { console.log('Telegram: brak modułu do wykresów – pomijam zdjęcia'); return; }
       const fd = new FormData(); fd.append('chat_id', chat);
-      fd.append('caption', chartCaption(ph.o));
+      const long = ph.text && ph.text.length > 1000;
+      fd.append('caption', ph.text && !long ? ph.text : chartCaption(ph.o));
       fd.append('photo', new Blob([png], { type: 'image/png' }), 'wykres.png');
       const r = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: fd });
       console.log('Telegram wykres:', r.ok ? 'wysłano' : 'błąd ' + r.status);
+      if (long) { const m = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: ph.text.slice(0, 4000) }) }); console.log('Telegram opis:', m.ok ? 'wysłano' : 'błąd ' + m.status); }
     } catch (e) { console.log('Telegram wykres: nie udało się'); }
   }
 }
@@ -828,4 +915,4 @@ async function sendTelegram(text) {
 }
 
 if (require.main === module) main().catch(e => { console.error('Bot – błąd:', e.message); process.exit(1); });
-module.exports = { levelNearTarget, traderConfirm, ACCOUNTS, chartCaption, _queueChart: (...a) => queueChart(...a), _PHOTOS: PHOTOS, traderScore, traderCandidates, buildNotice, indSignal, limitFill, copyCandidates, observeCheck, settle, mergeBars, loadState, saveState, validateState, runAccount, rejectEntry, dayKey, openRisk, BASE, H_MS };
+module.exports = { entryStory, lossStory, indAt, ACTIVE, levelNearTarget, traderConfirm, ACCOUNTS, chartCaption, _queueChart: (...a) => queueChart(...a), _PHOTOS: PHOTOS, traderScore, traderCandidates, buildNotice, indSignal, limitFill, copyCandidates, observeCheck, settle, mergeBars, loadState, saveState, validateState, runAccount, rejectEntry, dayKey, openRisk, BASE, H_MS };

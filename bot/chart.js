@@ -11,7 +11,7 @@ function chartSVG(k, o) {
   // EMA20 liczona na całej historii, pokazana na ostatnich n świecach
   const a = 2 / 21, ema = [k.c[0]]; for (let i = 1; i < k.c.length; i++) ema.push(ema[i - 1] + a * (k.c[i] - ema[i - 1]));
   const E = ema.slice(s);
-  const levels = [o.lvl, o.stop, o.target, o.entry].filter(x => x > 0);
+  const levels = [o.lvl, o.stop, o.target, o.entry, o.exit].filter(x => x > 0);
   let lo = Math.min(...Lw, ...levels), hi = Math.max(...Hh, ...levels); const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
   const FUT = 20, cw = (W - PL - PR) / (n + FUT), X = i => PL + cw * (i + 0.5), Y = v => PT + (hi - v) / (hi - lo) * PH;
   const vmax = Math.max(...V, 1e-12);
@@ -36,7 +36,17 @@ function chartSVG(k, o) {
   g += tline(piv(Hh, true), Hh, '#8fa3c7', 'opór') + tline(piv(Lw, false), Lw, '#8fa3c7', 'wsparcie');
   // scenariusz: pola zysku i ryzyka od wejścia (albo poziomu wybicia) w przyszłość + planowany przebieg
   const e0 = o.entry || o.lvl, xa = X(n - 1) + cw * 0.6, xb = X(n - 1 + FUT);
-  if (e0 > 0 && o.target > 0 && o.stop > 0) {
+  // wykres po zamknięciu (o.post): pole pozycji od świecy wejścia do świecy wyjścia + znaczniki wejścia i wyjścia
+  const idxAt = t => { let q = -1; for (let i = 0; i < n; i++) if (k.t[s + i] <= t) q = i; return q; };
+  if (o.post && e0 > 0 && o.stop > 0) {
+    const i0 = Math.max(0, idxAt(o.openedAt)), i1 = Math.max(i0, idxAt(o.closedAt)), x0 = X(i0) - cw / 2, x1 = X(i1) + cw / 2, yE = Y(e0);
+    if (o.target > 0) g += `<rect x="${x0}" y="${Math.min(yE, Y(o.target))}" width="${x1 - x0}" height="${Math.abs(Y(o.target) - yE)}" fill="${C.target}" opacity="0.13"/>`;
+    g += `<rect x="${x0}" y="${Math.min(yE, Y(o.stop))}" width="${x1 - x0}" height="${Math.abs(Y(o.stop) - yE)}" fill="${C.stop}" opacity="0.18"/>`;
+    const mk = (i, v, col, label, up) => `<circle cx="${X(i)}" cy="${Y(v)}" r="8" fill="none" stroke="${col}" stroke-width="3"/><text x="${X(i)}" y="${Y(v) + (up ? -16 : 28)}" text-anchor="middle" font-size="15" font-family="DejaVu Sans, Arial" font-weight="bold" fill="${col}">${esc(label)}</text>`;
+    const L = o.side === 'LONG';
+    g += mk(i0, e0, C.entry, 'wejście', !L) + (o.exit > 0 ? mk(i1, o.exit, C.stop, o.exitLabel || 'wyjście', L) : '');
+  }
+  if (!o.post && e0 > 0 && o.target > 0 && o.stop > 0) {
     const yE = Y(e0), yT = Y(o.target), yS = Y(o.stop);
     g += `<rect x="${xa}" y="${Math.min(yE, yT)}" width="${xb - xa}" height="${Math.abs(yT - yE)}" fill="${C.target}" opacity="0.16"/>`;
     g += `<rect x="${xa}" y="${Math.min(yE, yS)}" width="${xb - xa}" height="${Math.abs(yS - yE)}" fill="${C.stop}" opacity="0.16"/>`;
