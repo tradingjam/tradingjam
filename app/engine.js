@@ -4,7 +4,8 @@
 
 // Interwał -> horyzont scenariusza (H świec) i wielkość ruchu (m × ATR)
 const CFG = {
-  '1h': { label: '1h', H: 24, m: 2, horizonTxt: '24 godz.' },
+  // trainWin: model uczy się tylko na ostatnich N świecach (1.12.2026: 1200 świec ≈ 50 dni – backtest 1h: +0,10R zamiast +0,03R, lepiej w obu połowach testu)
+  '1h': { label: '1h', H: 24, m: 2, horizonTxt: '24 godz.', trainWin: 1200 },
   '4h': { label: '4h', H: 18, m: 2, horizonTxt: '3 dni' },
   '1d': { label: '1D', H: 14, m: 2, horizonTxt: '14 dni' },
   // 30 dni ze świec dziennych: cel/stop skalowane √(30/14) ≈ 1,46 – ruch realny na miesiąc
@@ -237,6 +238,7 @@ function analyze(k, iv, ctx, k4) {
   const labelled = [];
   for (let i = 0; i <= cur - H; i++) if (Z[i] && Y[i] !== null) labelled.push(i);
   if (labelled.length < 120) return { error: 'Za krótka historia coina' };
+  const TW = cfg.trainWin || 0; // okno nauki modelu (0 = cała historia)
 
   // Test skuteczności (walk-forward): model uczy się tylko na przeszłości i przewiduje kolejne sytuacje
   let skill = null, dirHit = null, dirN = 0, nVal = 0;
@@ -246,7 +248,7 @@ function analyze(k, iv, ctx, k4) {
     let model = null, fittedAt = -Infinity; let Zc = Z;
     for (const t of vs) {
       if (t - fittedAt >= REFIT_EVERY) {
-        const train = labelled.filter(i => i <= t - H);
+        const train = labelled.filter(i => i <= t - H && (!TW || i > t - H - TW));
         Zc = fz(t); // normalizacja tylko z danych do chwili douczenia
         model = fitModel(Zc, Y, train, model && model.W); fittedAt = t;
       }
@@ -258,7 +260,7 @@ function analyze(k, iv, ctx, k4) {
     skill = bb > 0 ? 1 - bm / bb : 0; dirN = cnt; dirHit = cnt > 0 ? hits / cnt : null; nVal = vs.length;
   }
 
-  const model = fitModel(Z, Y, labelled);
+  const model = fitModel(Z, Y, TW ? labelled.filter(i => i > cur - H - TW) : labelled);
   const p = predictP(model, Z[cur]); const prior = model.prior;
   const edge = p[0] - p[1];
   const signal = edge >= EDGE_MIN ? 'KUPNO' : edge <= -EDGE_MIN ? 'SPRZEDAŻ' : 'NEUTRALNY';
