@@ -237,6 +237,20 @@ function tradeSim(k, i, atr, lev, long, H, trail) {
   if (R === null) { j = maxJ; R = (long ? k.c[j] - e : e - k.c[j]) / st; }
   return { R: R - 0.002 * e / st, bars: j - i, stopFrac: st / e };
 }
+// Jak tradeSim, ale ze „stopem na wejście”: jeśli w ciągu W świec cena nie przejdzie co najmniej conf×R na plus, stop idzie na cenę wejścia
+function beSim(k, i, atr, lev, long, H, trail, W = 3, conf = 0.5) {
+  const n = k.c.length, e = k.c[i], st = lev[1] * atr, tg = lev[0] * atr; let stop = long ? e - st : e + st;
+  const target = long ? e + tg : e - tg; let best = e, j, R = null; const maxJ = Math.min(n - 1, i + (trail ? 2 * H : H)); let checked = false;
+  for (j = i + 1; j <= maxJ; j++) {
+    if (long ? k.l[j] <= stop : k.h[j] >= stop) { R = ((long ? Math.min(stop, k.o[j]) - e : e - Math.max(stop, k.o[j]))) / st; break; }
+    if (!trail && (long ? k.h[j] >= target : k.l[j] <= target)) { R = tg / st; break; }
+    best = long ? Math.max(best, k.h[j]) : Math.min(best, k.l[j]);
+    if (trail && (long ? best >= target : best <= target)) { const ns = long ? best - st : best + st; if (long ? ns > stop : ns < stop) stop = ns; }
+    if (!checked && j - i >= W) { checked = true; if (Math.abs(best - e) < conf * st && (long ? e > stop : e < stop)) stop = e; }
+  }
+  if (R === null) { j = maxJ; R = (long ? k.c[j] - e : e - k.c[j]) / st; }
+  return { R: R - 0.002 * e / st, bars: j - i };
+}
 // Wejście z potwierdzeniem: poziomy stopu i celu zostają jak w aplikacji (liczone od ceny sygnału), ale bot wchodzi
 // dopiero gdy wykres potwierdzi kierunek; jeśli wcześniej cena dotknie stopu albo minie czas na potwierdzenie – brak wejścia.
 // rule 'green': następna świeca 1h zamyka się w kierunku scenariusza (wejście na jej zamknięciu)
@@ -430,11 +444,12 @@ async function worker() {
           for (const m of [1.25, 1.5, 2]) { const L2 = [LEV[0], LEV[1] * m]; const nm = String(m).replace('.', '');
             const fa = tradeSim(k, r.i, rw.atr * SCALE, L2, side === 'L', H, false), fb = tradeSim(k, r.i, rw.atr * SCALE, L2, side === 'L', H, true);
             cf['F' + nm] = fa ? [fa.R, k.t[Math.min(r.i + fa.bars, n - 1)] + STEP] : null; cf['H' + nm] = fb ? [fb.R, k.t[Math.min(r.i + fb.bars, n - 1)] + STEP] : null; }
+          for (const [nm, tr, W, cf0] of [['Fbe', false, 3, 0.5], ['Hbe', true, 3, 0.5], ['Hbe6', true, 6, 0.5], ['Hbe3x', true, 3, 0.3]]) { const z = beSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, tr, W, cf0); cf[nm] = z ? [z.R, k.t[Math.min(r.i + z.bars, n - 1)] + STEP] : null; }
           const swF = sweepAt(k, r.i, rw.atr * SCALE, side === 'L', IA, false);
           const lvF = levelAt(k, r.i, rw.atr * SCALE, side === 'L', LEV[0]);
           if (!k._rsi) { const c = k.c, m = c.length, rs = new Array(m).fill(50); let g = 0, l = 0; for (let x = 1; x < m; x++) { const d = c[x] - c[x - 1], u = Math.max(d, 0), dn = Math.max(-d, 0); if (x <= 14) { g += u / 14; l += dn / 14; } else { g = (g * 13 + u) / 14; l = (l * 13 + dn) / 14; } if (x >= 14) rs[x] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } k._rsi = rs; }
           const fl = tradeSim(k, r.i, rw.atr * SCALE, LEV, side !== 'L', H, false);
-          cand.push({ side, swW: swF.w, swA: swF.a, lvP: lvF.P, lvT: lvF.T, rsi: k._rsi[r.i], RFf: fl.R, eFf: k.t[Math.min(r.i + fl.bars, n - 1)] + STEP, t: k.t[r.i] + STEP, p: r.p, prior: r.prior, rskill: r.rskill, sf: a.stopFrac, RF: a.R, RH: b.R, eF: k.t[Math.min(r.i + a.bars, n - 1)] + STEP, eH: k.t[Math.min(r.i + b.bars, n - 1)] + STEP, cf });
+          cand.push({ side, btc: btArr[r.i], swW: swF.w, swA: swF.a, lvP: lvF.P, lvT: lvF.T, rsi: k._rsi[r.i], RFf: fl.R, eFf: k.t[Math.min(r.i + fl.bars, n - 1)] + STEP, t: k.t[r.i] + STEP, p: r.p, prior: r.prior, rskill: r.rskill, sf: a.stopFrac, RF: a.R, RH: b.R, eF: k.t[Math.min(r.i + a.bars, n - 1)] + STEP, eH: k.t[Math.min(r.i + b.bars, n - 1)] + STEP, cf });
         }
         parentPort.postMessage({ coin: t.ex + ':' + t.base, recs: { fh: cand }, pool: null }); continue;
       }
@@ -701,6 +716,10 @@ async function main() {
         if (fl.includes('SA') && x.swA) continue;
         if (fl.includes('LP') && x.lvP) continue;
         if (fl.includes('LT') && x.lvT) continue;
+        if (fl.includes('BT') && x.btc != null && (x.side === 'L' ? x.btc < -0.5 : x.btc > 0.5)) continue;
+        if (fl.includes('BT0') && x.btc != null && (x.side === 'L' ? x.btc < 0 : x.btc > 0)) continue;
+        if (fl.includes('L8') && !(x.lift >= 0.08)) continue;
+        if (fl.includes('L10') && !(x.lift >= 0.10)) continue;
         if (fl.includes('OK') && !VEN_OK(x.coin, 'okx')) continue;
         if (fl.includes('KR') && !VEN_OK(x.coin, 'kraken')) continue;
         const extreme = isRsi && ((x.side === 'S' && x.rsi < thr) || (x.side === 'L' && x.rsi > 100 - thr));
@@ -758,6 +777,16 @@ async function main() {
     const avg = (A, f) => (A.reduce((q, x) => q + f(x), 0) / (A.length || 1)).toFixed(2);
     for (const [nm, key] of [['na drodze do celu', 'lvP'], ['przy celu', 'lvT']]) { const y = picks.filter(x => x[key]), no = picks.filter(x => !x[key]);
       console.log(`LVL scenariusze z poziomem ${nm}: ${y.length} z ${picks.length} · F śr. ${avg(y, x => x.RF)}R, H śr. ${avg(y, x => x.RH)}R, trafione ${(y.filter(x => x.RF > 0).length / (y.length || 1) * 100).toFixed(0)}% · bez poziomu: F śr. ${avg(no, x => x.RF)}R, H śr. ${avg(no, x => x.RH)}R, trafione ${(no.filter(x => x.RF > 0).length / (no.length || 1) * 100).toFixed(0)}%`); }
+    console.log('\n--- Idealny bot: elementy dokładane po kolei ---');
+    const IDN = [['F', 'F kopia aplikacji (start)'], ['H', '+ ciągnięcie zysku'], ['H|LT', '+ filtr podwójnego dołka'], ['Hbe|LT', '+ stop na wejście po 3 godz. bez +0,5R'],
+      ['Hbe6|LT', '  (wariant: 6 godz.)'], ['Hbe3x|LT', '  (wariant: próg +0,3R)'], ['Hbe|LT+BT', '+ zgodnie z trendem BTC (próg 0,5 ATR)'], ['Hbe|LT+BT0', '  (wariant: każdy trend BTC)'],
+      ['Hbe|LT+BT+L8', '+ tylko przewaga ≥ 8 pkt'], ['Hbe|LT+BT+L10', '  (wariant: ≥ 10 pkt)'], ['Hbe|LT+BT+L8+OK', 'IDEALNY · tylko coiny OKX Europe'], ['Hbe|LT+BT+L8+KR', 'IDEALNY · tylko coiny Kraken'],
+      ['F|BT', 'kontrola: F + sam trend BTC'], ['Fbe', 'kontrola: F + sam stop na wejście'], ['H|BT', 'kontrola: H + sam trend BTC']];
+    for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ostatnie 30 dni', to - 30 * 864e5, to]]) for (const [w, nm] of IDN) {
+      const r = fhSim(picks, w, a, b, 2, 0);
+      console.log(`IDB ${lbl.padEnd(16)} ${nm.padEnd(40)}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · ${r.geo >= 0 ? '+' : ''}${r.geo.toFixed(1)}% / mies. · maks. spadek ${r.dd.toFixed(1)}%`);
+    }
+    for (const sd of ['L', 'S']) { const ps = picks.filter(x => x.side === sd); for (const [nm, f] of [['BTC zgodny', x => x.btc != null && (sd === 'L' ? x.btc >= 0.5 : x.btc <= -0.5)], ['BTC neutralny', x => x.btc != null && Math.abs(x.btc) < 0.5], ['BTC przeciw', x => x.btc != null && (sd === 'L' ? x.btc <= -0.5 : x.btc >= 0.5)]]) { const y = ps.filter(f); console.log(`IDS ${sd === 'L' ? 'LONG ' : 'SHORT'} ${nm.padEnd(14)}: ${String(y.length).padStart(4)} scen. · F śr. ${(y.reduce((q, x) => q + x.RF, 0) / (y.length || 1)).toFixed(2)}R · H śr. ${(y.reduce((q, x) => q + x.RH, 0) / (y.length || 1)).toFixed(2)}R`); } }
     console.log('\n--- Szerszy stop (cel bez zmian, to samo ryzyko w $ – mniejsza pozycja) ---');
     const STN = { F: 'F stop 1× (jak teraz)', F125: 'F stop 1,25×', F15: 'F stop 1,5×', F2: 'F stop 2×', 'H|LT': 'H stop 1× + filtr dołka', 'H125|LT': 'H stop 1,25× + filtr', 'H15|LT': 'H stop 1,5× + filtr', 'H2|LT': 'H stop 2× + filtr' };
     for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ostatnie 30 dni', to - 30 * 864e5, to]]) for (const [w, nm] of Object.entries(STN)) {
