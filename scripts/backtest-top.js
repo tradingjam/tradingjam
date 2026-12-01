@@ -45,7 +45,7 @@ function walk(Z, Y, lab, H, l2, btcAt) {
   const vs = lab.slice(Math.max(300 + H, lab.length - VALID_N));
   let model = null, fittedAt = -Infinity, bm = 0, bb = 0, n = 0; const fz = Z.F ? I.foldZ(Z.F) : null; let Zc = Z;
   for (const t of vs) {
-    if (t - fittedAt >= REFIT) { if (fz) Zc = fz(t); model = I.fitModel(Zc, Y, lab.filter(i => i <= t - H), model && model.W, l2); fittedAt = t; }
+    if (t - fittedAt >= REFIT) { if (fz) Zc = fz(t); const TW = +(process.env.TRAIN_WIN || 0); model = I.fitModel(Zc, Y, lab.filter(i => i <= t - H && (!TW || i > t - H - TW)), model && model.W, l2); fittedAt = t; }
     const p = I.predictP(model, Zc[t]);
     const rskill = n >= 100 && bb > 0 ? 1 - bm / bb : null;
     out.push({ i: t, p: p[0], prior: model.prior[0], y: Y[t], rskill, bt: btcAt ? btcAt(t) : null, ct: walk.raw && walk.raw[t] ? walk.raw[t].trend : null, br: walk.br ? walk.br(t) : null });
@@ -777,6 +777,10 @@ async function main() {
     const avg = (A, f) => (A.reduce((q, x) => q + f(x), 0) / (A.length || 1)).toFixed(2);
     for (const [nm, key] of [['na drodze do celu', 'lvP'], ['przy celu', 'lvT']]) { const y = picks.filter(x => x[key]), no = picks.filter(x => !x[key]);
       console.log(`LVL scenariusze z poziomem ${nm}: ${y.length} z ${picks.length} · F śr. ${avg(y, x => x.RF)}R, H śr. ${avg(y, x => x.RH)}R, trafione ${(y.filter(x => x.RF > 0).length / (y.length || 1) * 100).toFixed(0)}% · bez poziomu: F śr. ${avg(no, x => x.RF)}R, H śr. ${avg(no, x => x.RH)}R, trafione ${(no.filter(x => x.RF > 0).length / (no.length || 1) * 100).toFixed(0)}%`); }
+    console.log('\n--- Model w czasie: przewidywana szansa vs rzeczywistość (bloki 2-tygodniowe) ---');
+    for (let b0 = from; b0 < to; b0 += 14 * 864e5) { const y = picks.filter(x => x.t >= b0 && x.t < b0 + 14 * 864e5); if (!y.length) continue;
+      const L = y.filter(x => x.side === 'L'), S = y.filter(x => x.side === 'S'), av = (A, f) => A.length ? (A.reduce((q, x) => q + f(x), 0) / A.length) : 0;
+      console.log(`CAL ${new Date(b0).toISOString().slice(5, 10)}: ${String(y.length).padStart(3)} scen. · model mówi ${(av(y, x => x.p) * 100).toFixed(1)}% · norma ${(av(y, x => x.prior) * 100).toFixed(1)}% · trafione ${(av(y, x => x.RF > 0 ? 1 : 0) * 100).toFixed(0)}% · F śr. ${av(y, x => x.RF).toFixed(2)}R · LONG ${L.length} śr. ${av(L, x => x.RF).toFixed(2)}R · SHORT ${S.length} śr. ${av(S, x => x.RF).toFixed(2)}R · BTC śr. ${av(y.filter(x => x.btc != null), x => x.btc).toFixed(2)}`); }
     console.log('\n--- Idealny bot: elementy dokładane po kolei ---');
     const IDN = [['F', 'F kopia aplikacji (start)'], ['H', '+ ciągnięcie zysku'], ['H|LT', '+ filtr podwójnego dołka'], ['Hbe|LT', '+ stop na wejście po 3 godz. bez +0,5R'],
       ['Hbe6|LT', '  (wariant: 6 godz.)'], ['Hbe3x|LT', '  (wariant: próg +0,3R)'], ['Hbe|LT+BT', '+ zgodnie z trendem BTC (próg 0,5 ATR)'], ['Hbe|LT+BT0', '  (wariant: każdy trend BTC)'],

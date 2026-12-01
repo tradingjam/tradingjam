@@ -12,6 +12,9 @@ on:
       fh_top:
         description: 'Tryb fh: ile scenariuszy na skan (10 jak aplikacja)'
         default: '10'
+      train_win:
+        description: 'Okno nauki modelu w świecach (0 = cała historia)'
+        default: '0'
       mode:
         description: 'Układ: big (2:1), equal (1:1), equal15 (1:1 bliżej), safe (1:2), auto (model sam wybiera), exits (sposoby zamykania)'
         default: 'big'
@@ -29,6 +32,7 @@ jobs:
         env:
           IV: ${{ github.event.inputs.iv }}
           MODE: ${{ github.event.inputs.mode }}
+          TRAIN_WIN: ${{ github.event.inputs.train_win }}
           FH_LIFT: ${{ github.event.inputs.fh_lift }}
           FH_TOP: ${{ github.event.inputs.fh_top }}
           VALID_N: ${{ github.event.inputs.mode == 'fh' && '2000' || '1000' }}
