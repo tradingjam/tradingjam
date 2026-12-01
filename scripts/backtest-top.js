@@ -251,6 +251,24 @@ function beSim(k, i, atr, lev, long, H, trail, W = 3, conf = 0.5) {
   if (R === null) { j = maxJ; R = (long ? k.c[j] - e : e - k.c[j]) / st; }
   return { R: R - 0.002 * e / st, bars: j - i };
 }
+// Pozycja z ciągnięciem zysku, sprawdzana co świecę przez model: gdy model odwróci zdanie (przewaga przeciwnego kierunku ≥ thr)
+// albo straci przewagę we własnym kierunku (ownLift < 0) – act: 'close' zamyka na zamknięciu świecy, 'be' przesuwa stop na wejście
+function flipSim(k, i, atr, lev, long, H, trail, opp, own, act, mode, thr = 0.08) {
+  const n = k.c.length, e = k.c[i], st = lev[1] * atr, tg = lev[0] * atr; let stop = long ? e - st : e + st;
+  const target = long ? e + tg : e - tg; let best = e, j, R = null; const maxJ = Math.min(n - 1, i + (trail ? 2 * H : H)); let done = false;
+  for (j = i + 1; j <= maxJ; j++) {
+    if (long ? k.l[j] <= stop : k.h[j] >= stop) { R = ((long ? Math.min(stop, k.o[j]) - e : e - Math.max(stop, k.o[j]))) / st; break; }
+    if (!trail && (long ? k.h[j] >= target : k.l[j] <= target)) { R = tg / st; break; }
+    best = long ? Math.max(best, k.h[j]) : Math.min(best, k.l[j]);
+    if (trail && (long ? best >= target : best <= target)) { const ns = long ? best - st : best + st; if (long ? ns > stop : ns < stop) stop = ns; }
+    if (!done) {
+      const bad = mode === 'flip' ? (opp(j) !== null && opp(j) >= thr) : (own(j) !== null && own(j) < 0);
+      if (bad) { done = true; if (act === 'close') { R = (long ? k.c[j] - e : e - k.c[j]) / st; break; } if (long ? e > stop : e < stop) stop = e; }
+    }
+  }
+  if (R === null) { j = maxJ; R = (long ? k.c[j] - e : e - k.c[j]) / st; }
+  return { R: R - 0.002 * e / st, bars: j - i };
+}
 // Wejście z potwierdzeniem: poziomy stopu i celu zostają jak w aplikacji (liczone od ceny sygnału), ale bot wchodzi
 // dopiero gdy wykres potwierdzi kierunek; jeśli wcześniej cena dotknie stopu albo minie czas na potwierdzenie – brak wejścia.
 // rule 'green': następna świeca 1h zamyka się w kierunku scenariusza (wejście na jej zamknięciu)
@@ -435,6 +453,7 @@ async function worker() {
       if (FH) {
         const f = features(k, btcCtx, k4); const raw = f.raw, n = k.c.length; const cand = [];
         run(PROD, f.Z, raw, 0.3, LEV); const IA = indArrays(k, k4);
+        const LM = { L: new Map(recs[PROD].L.map(x => [x.i, x.p - x.prior])), S: new Map(recs[PROD].S.map(x => [x.i, x.p - x.prior])) };
         for (const side of ['L', 'S']) for (const r of recs[PROD][side]) {
           const rw = raw[r.i]; if (!rw || !(rw.atr > 0)) continue;
           const a = tradeSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, false), b = tradeSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, true);
@@ -445,6 +464,8 @@ async function worker() {
             const fa = tradeSim(k, r.i, rw.atr * SCALE, L2, side === 'L', H, false), fb = tradeSim(k, r.i, rw.atr * SCALE, L2, side === 'L', H, true);
             cf['F' + nm] = fa ? [fa.R, k.t[Math.min(r.i + fa.bars, n - 1)] + STEP] : null; cf['H' + nm] = fb ? [fb.R, k.t[Math.min(r.i + fb.bars, n - 1)] + STEP] : null; }
           for (const [nm, tr, W, cf0] of [['Fbe', false, 3, 0.5], ['Hbe', true, 3, 0.5], ['Hbe6', true, 6, 0.5], ['Hbe3x', true, 3, 0.3]]) { const z = beSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, tr, W, cf0); cf[nm] = z ? [z.R, k.t[Math.min(r.i + z.bars, n - 1)] + STEP] : null; }
+          { const oS = side === 'L' ? 'S' : 'L', opp = j => LM[oS].has(j) ? LM[oS].get(j) : null, own = j => LM[side].has(j) ? LM[side].get(j) : null;
+            for (const [nm, act, md] of [['Hfc', 'close', 'flip'], ['Hfb', 'be', 'flip'], ['Hoc', 'close', 'own'], ['Hob', 'be', 'own']]) { const z = flipSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, true, opp, own, act, md); cf[nm] = z ? [z.R, k.t[Math.min(r.i + z.bars, n - 1)] + STEP] : null; } }
           const swF = sweepAt(k, r.i, rw.atr * SCALE, side === 'L', IA, false);
           const lvF = levelAt(k, r.i, rw.atr * SCALE, side === 'L', LEV[0]);
           if (!k._rsi) { const c = k.c, m = c.length, rs = new Array(m).fill(50); let g = 0, l = 0; for (let x = 1; x < m; x++) { const d = c[x] - c[x - 1], u = Math.max(d, 0), dn = Math.max(-d, 0); if (x <= 14) { g += u / 14; l += dn / 14; } else { g = (g * 13 + u) / 14; l = (l * 13 + dn) / 14; } if (x >= 14) rs[x] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } k._rsi = rs; }
@@ -781,6 +802,12 @@ async function main() {
     for (let b0 = from; b0 < to; b0 += 14 * 864e5) { const y = picks.filter(x => x.t >= b0 && x.t < b0 + 14 * 864e5); if (!y.length) continue;
       const L = y.filter(x => x.side === 'L'), S = y.filter(x => x.side === 'S'), av = (A, f) => A.length ? (A.reduce((q, x) => q + f(x), 0) / A.length) : 0;
       console.log(`CAL ${new Date(b0).toISOString().slice(5, 10)}: ${String(y.length).padStart(3)} scen. · model mówi ${(av(y, x => x.p) * 100).toFixed(1)}% · norma ${(av(y, x => x.prior) * 100).toFixed(1)}% · trafione ${(av(y, x => x.RF > 0 ? 1 : 0) * 100).toFixed(0)}% · F śr. ${av(y, x => x.RF).toFixed(2)}R · LONG ${L.length} śr. ${av(L, x => x.RF).toFixed(2)}R · SHORT ${S.length} śr. ${av(S, x => x.RF).toFixed(2)}R · BTC śr. ${av(y.filter(x => x.btc != null), x => x.btc).toFixed(2)}`); }
+    console.log('\n--- Sprawdzanie pozycji przez model w trakcie (H + filtr dołka) ---');
+    const FLN = [['H|LT', 'bez sprawdzania (jak teraz)'], ['Hfc|LT', 'model odwrócił zdanie → zamknij'], ['Hfb|LT', 'model odwrócił zdanie → stop na wejście'], ['Hoc|LT', 'model stracił przewagę → zamknij'], ['Hob|LT', 'model stracił przewagę → stop na wejście']];
+    for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ostatnie 30 dni', to - 30 * 864e5, to]]) for (const [w, nm] of FLN) {
+      const r = fhSim(picks, w, a, b, 2, 0);
+      console.log(`FLP ${lbl.padEnd(16)} ${nm.padEnd(40)}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · ${r.geo >= 0 ? '+' : ''}${r.geo.toFixed(1)}% / mies. · maks. spadek ${r.dd.toFixed(1)}%`);
+    }
     console.log('\n--- Idealny bot: elementy dokładane po kolei ---');
     const IDN = [['F', 'F kopia aplikacji (start)'], ['H', '+ ciągnięcie zysku'], ['H|LT', '+ filtr podwójnego dołka'], ['Hbe|LT', '+ stop na wejście po 3 godz. bez +0,5R'],
       ['Hbe6|LT', '  (wariant: 6 godz.)'], ['Hbe3x|LT', '  (wariant: próg +0,3R)'], ['Hbe|LT+BT', '+ zgodnie z trendem BTC (próg 0,5 ATR)'], ['Hbe|LT+BT0', '  (wariant: każdy trend BTC)'],
