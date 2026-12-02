@@ -15,6 +15,8 @@ const CONF = {
   MIN_QV_OKX: 3e5,
   MIN_QV_BINANCE: 1e6,                             // min. wolumen 24h w USDT
   MIN_QV_BINGX: 3e5,
+  VENUE_TOP: +(process.env.VENUE_TOP || 80),       // ile dodatkowych coinów z OKX Europe/Kraken (poniżej zwykłego progu)
+  MIN_QV_VENUE: 2e5,
   THREADS: Math.max(1, Math.min(+(process.env.THREADS || 4), os.cpus().length)), // równoległe wątki (obliczenia)
   CONCURRENCY: 2,                                  // równoległe coiny w jednym wątku
   TIME_LIMIT_MIN: +(process.env.TIME_LIMIT_MIN || 50), // zapas przed limitem joba
@@ -82,10 +84,21 @@ async function main() {
   const bingx = bx.filter(t => t.qv >= CONF.MIN_QV_BINGX && !onBinance.has(E.cleanBase(t.base))).sort((a, b) => b.qv - a.qv).slice(0, CONF.BINGX_TOP);
   const onOkx = new Set(ok.map(t => E.cleanBase(t.base)));
   const okx = ok.filter(t => t.qv >= CONF.MIN_QV_OKX && !onBinance.has(E.cleanBase(t.base)) && !onBingx.has(E.cleanBase(t.base))).sort((a, b) => b.qv - a.qv).slice(0, CONF.OKX_TOP);
+  // Coiny z OKX Europe i Krakena (dla botów O i K): dokładane z niższym progiem wolumenu, jeśli nie weszły wyżej (2.12.2026)
+  let venueCoins = [];
+  try {
+    const vl = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'venue-lists.json'), 'utf8'));
+    const want = new Set([...(vl.okx || []), ...(vl.kraken || [])].map(b => E.cleanBase(b)));
+    const have = new Set([...binance, ...bingx, ...okx].map(t => E.cleanBase(t.base)));
+    const seen = new Set();
+    for (const t of [...bn, ...bx].sort((a, b) => b.qv - a.qv)) { const b = E.cleanBase(t.base);
+      if (!want.has(b) || have.has(b) || seen.has(b) || !(t.qv >= CONF.MIN_QV_VENUE)) continue; seen.add(b); venueCoins.push(t); }
+    venueCoins = venueCoins.slice(0, CONF.VENUE_TOP);
+  } catch (e) { errors.push('Listy OKX/Kraken: ' + e.message); }
   // Na zmianę Binance/BingX – przy limicie czasu odpadają najmniej płynne z obu list, a nie cały BingX
   const universe = [];
-  for (let i = 0; i < Math.max(binance.length, bingx.length, okx.length); i++) { if (binance[i]) universe.push(binance[i]); if (bingx[i]) universe.push(bingx[i]); if (okx[i]) universe.push(okx[i]); }
-  console.log(`Do analizy: ${binance.length} z Binance + ${bingx.length} z BingX + ${okx.length} z OKX`);
+  for (let i = 0; i < Math.max(binance.length, bingx.length, okx.length, venueCoins.length); i++) { if (binance[i]) universe.push(binance[i]); if (bingx[i]) universe.push(bingx[i]); if (okx[i]) universe.push(okx[i]); if (venueCoins[i]) universe.push(venueCoins[i]); }
+  console.log(`Do analizy: ${binance.length} z Binance + ${bingx.length} z BingX + ${okx.length} z OKX + ${venueCoins.length} dodatkowo z list OKX Europe/Kraken`);
 
   // Kontekst rynku: świece BTC (1h i 4h) – dodatkowe cechy modeli 24 godz. i 3 dni
   const btcK = {};
