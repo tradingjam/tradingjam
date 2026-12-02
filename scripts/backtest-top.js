@@ -237,6 +237,31 @@ function tradeSim(k, i, atr, lev, long, H, trail) {
   if (R === null) { j = maxJ; R = (long ? k.c[j] - e : e - k.c[j]) / st; }
   return { R: R - 0.002 * e / st, bars: j - i, stopFrac: st / e };
 }
+// Wejście zleceniem z limitem bliżej stopu: limit w odległości frac × (wejście–stop) od ceny sygnału, ważny W świec.
+// Stop bez zmian (ryzyko w R liczone od nowego, mniejszego dystansu). keepRR: cel przesunięty tak, by układ został 2:1; inaczej cel bez zmian (lepszy układ).
+// sup: limit na najniższym dołku (LONG) / najwyższym szczycie (SHORT) z ostatnich 12 świec, jeśli leży między wejściem a stopem; inaczej wejście od razu.
+function limSim(k, i, atr, lev, long, H, trail, frac, W, keepRR, sup) {
+  const n = k.c.length, e = k.c[i], st0 = lev[1] * atr, tg0 = lev[0] * atr, stop0 = long ? e - st0 : e + st0;
+  let el = long ? e - frac * st0 : e + frac * st0;
+  if (sup) { let x = long ? Infinity : -Infinity; for (let q = Math.max(0, i - 11); q <= i; q++) x = long ? Math.min(x, k.l[q]) : Math.max(x, k.h[q]);
+    const lo = long ? stop0 + 0.15 * st0 : e - 0.15 * st0, hi = long ? e - 0.15 * st0 : stop0 - 0.15 * st0;
+    el = (x >= Math.min(lo, hi) && x <= Math.max(lo, hi)) ? (long ? x + 0.05 * st0 : x - 0.05 * st0) : e; }
+  let f = -1, ef = el;
+  if (el === e) { f = i; ef = e; }
+  else for (let j = i + 1; j <= Math.min(n - 1, i + W); j++) if (long ? k.l[j] <= el : k.h[j] >= el) { f = j; ef = long ? Math.min(el, k.o[j]) : Math.max(el, k.o[j]); break; }
+  if (f < 0) return null;
+  const st = Math.abs(ef - stop0); if (!(st > 0) || (long ? ef <= stop0 : ef >= stop0)) return { R: -1, bars: f - i };
+  const tg = keepRR ? 2 * st : Math.abs((long ? e + tg0 : e - tg0) - ef), target = long ? ef + tg : ef - tg;
+  let stop = stop0, best = ef, j, R = null; const maxJ = Math.min(n - 1, f + (trail ? 2 * H : H));
+  if (f > i && (long ? k.l[f] <= stop : k.h[f] >= stop)) return { R: -1 - 0.002 * ef / st, bars: f - i }; // stop w świecy wykonania
+  for (j = f + 1; j <= maxJ; j++) {
+    if (long ? k.l[j] <= stop : k.h[j] >= stop) { R = ((long ? Math.min(stop, k.o[j]) - ef : ef - Math.max(stop, k.o[j]))) / st; break; }
+    if (!trail && (long ? k.h[j] >= target : k.l[j] <= target)) { R = tg / st; break; }
+    if (trail) { best = long ? Math.max(best, k.h[j]) : Math.min(best, k.l[j]); if (long ? best >= target : best <= target) { const ns = long ? best - st : best + st; if (long ? ns > stop : ns < stop) stop = ns; } }
+  }
+  if (R === null) { j = maxJ; R = (long ? k.c[j] - ef : ef - k.c[j]) / st; }
+  return { R: R - 0.002 * ef / st, bars: j - i };
+}
 // Jak tradeSim, ale ze „stopem na wejście”: jeśli w ciągu W świec cena nie przejdzie co najmniej conf×R na plus, stop idzie na cenę wejścia
 function beSim(k, i, atr, lev, long, H, trail, W = 3, conf = 0.5) {
   const n = k.c.length, e = k.c[i], st = lev[1] * atr, tg = lev[0] * atr; let stop = long ? e - st : e + st;
@@ -466,6 +491,7 @@ async function worker() {
           for (const [nm, tr, W, cf0] of [['Fbe', false, 3, 0.5], ['Hbe', true, 3, 0.5], ['Hbe6', true, 6, 0.5], ['Hbe3x', true, 3, 0.3]]) { const z = beSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, tr, W, cf0); cf[nm] = z ? [z.R, k.t[Math.min(r.i + z.bars, n - 1)] + STEP] : null; }
           { const oS = side === 'L' ? 'S' : 'L', opp = j => LM[oS].has(j) ? LM[oS].get(j) : null, own = j => LM[side].has(j) ? LM[side].get(j) : null;
             for (const [nm, act, md] of [['Hfc', 'close', 'flip'], ['Hfb', 'be', 'flip'], ['Hoc', 'close', 'own'], ['Hob', 'be', 'own']]) { const z = flipSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, true, opp, own, act, md); cf[nm] = z ? [z.R, k.t[Math.min(r.i + z.bars, n - 1)] + STEP] : null; } }
+          for (const [nm, fr, W, kr, sp] of [['Lm33', 0.33, 6, false, false], ['Lm50', 0.5, 6, false, false], ['Lm50w', 0.5, 12, false, false], ['Lm50r', 0.5, 6, true, false], ['Lsup', 0, 6, false, true], ['Lsupr', 0, 6, true, true]]) { const z = limSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, true, fr, W, kr, sp); cf[nm] = z ? [z.R, k.t[Math.min(r.i + z.bars, n - 1)] + STEP] : null; }
           const swF = sweepAt(k, r.i, rw.atr * SCALE, side === 'L', IA, false);
           const lvF = levelAt(k, r.i, rw.atr * SCALE, side === 'L', LEV[0]);
           if (!k._rsi) { const c = k.c, m = c.length, rs = new Array(m).fill(50); let g = 0, l = 0; for (let x = 1; x < m; x++) { const d = c[x] - c[x - 1], u = Math.max(d, 0), dn = Math.max(-d, 0); if (x <= 14) { g += u / 14; l += dn / 14; } else { g = (g * 13 + u) / 14; l = (l * 13 + dn) / 14; } if (x >= 14) rs[x] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } k._rsi = rs; }
@@ -807,6 +833,12 @@ async function main() {
     for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ostatnie 30 dni', to - 30 * 864e5, to]]) for (const [w, nm] of FLN) {
       const r = fhSim(picks, w, a, b, 2, 0);
       console.log(`FLP ${lbl.padEnd(16)} ${nm.padEnd(40)}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · ${r.geo >= 0 ? '+' : ''}${r.geo.toFixed(1)}% / mies. · maks. spadek ${r.dd.toFixed(1)}%`);
+    }
+    console.log('\n--- Wejście bliżej stopu (zlecenie z limitem) vs od razu · wszystko z ciągnięciem zysku i filtrem dołka ---');
+    const LMN = [['H|LT', 'od razu (jak teraz)'], ['Lm33|LT', 'limit 1/3 drogi do stopu, 6 godz.'], ['Lm50|LT', 'limit w połowie drogi, 6 godz.'], ['Lm50w|LT', 'limit w połowie drogi, 12 godz.'], ['Lm50r|LT', 'połowa drogi, cel 2:1 od nowego wejścia'], ['Lsup|LT', 'limit przy wsparciu/oporze (12 świec)'], ['Lsupr|LT', 'przy wsparciu, cel 2:1 od nowego wejścia']];
+    for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ostatnie 30 dni', to - 30 * 864e5, to]]) for (const [w, nm] of LMN) {
+      const r = fhSim(picks, w, a, b, 2, 0);
+      console.log(`LIM ${lbl.padEnd(16)} ${nm.padEnd(42)}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · suma ${(r.avR * r.n).toFixed(1)}R · ${r.geo >= 0 ? '+' : ''}${r.geo.toFixed(1)}% / mies. · maks. spadek ${r.dd.toFixed(1)}%`);
     }
     console.log('\n--- Idealny bot: elementy dokładane po kolei ---');
     const IDN = [['F', 'F kopia aplikacji (start)'], ['H', '+ ciągnięcie zysku'], ['H|LT', '+ filtr podwójnego dołka'], ['Hbe|LT', '+ stop na wejście po 3 godz. bez +0,5R'],
