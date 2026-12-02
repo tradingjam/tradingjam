@@ -47,7 +47,7 @@ const ACCOUNTS = {
   // 1.12.2026: zostają 3 boty z tą samą strategią (wnioski z backtestów i transakcji kont A–I), każdy na innej giełdzie.
   // Zielone scenariusze z aplikacji (24 godz. i 3 dni, nowy model z pamięcią 1200 świec), wejście od razu (scenariusz z tej samej giełdy:
   // zlecenie z limitem po cenie z aplikacji), ryzyko 1%, stop stały, po celu ciągnięcie zysku (stop 1R za ceną, do 2× czasu), filtr podwójnego dołka (24 godz.).
-  X: { name: 'BingX – kopia aplikacji + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (24 godz. i 3 dni) po cenach BingX. Scenariusze z BingX wchodzą zleceniem z limitem po cenie z aplikacji, pozostałe od razu, z celem i stopem w tych samych %. Po dojściu do celu stop idzie 1R za ceną (pozycja do 2× dłużej). Pomija scenariusze 24 godz. z celem przy podwójnym dołku/szczycie. Ryzyko 1% na pozycję, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, lvlFilter: true },
+  X: { name: 'BingX – kopia aplikacji + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (24 godz. i 3 dni) po cenach BingX. Wejście bliżej stopu: scenariusze 3-dniowe zleceniem z limitem w połowie drogi do stopu (ważne 24 godz.), scenariusze 24 godz. zleceniem na dołku/szczycie z ostatnich 12 godz., jeśli leży między ceną a stopem (cel 2:1 od nowego wejścia, ważne 6 godz.), inaczej od razu. Po dojściu do celu stop idzie 1R za ceną (pozycja do 2× dłużej). Pomija scenariusze 24 godz. z celem przy podwójnym dołku/szczycie. Ryzyko 1% na pozycję, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, lvlFilter: true, pull: true },
   A: { off: true, name: 'Duży zysk 2:1', desc: 'Zielone scenariusze w układzie 2:1 (cel 2× dalej niż stop).' },
   B: { off: true, name: 'Częste trafienia 1:1', desc: 'Zielone scenariusze w układzie 1:1, tylko gdy model daje co najmniej 55%.' },
   C: { off: true, name: 'Złoty środek', desc: 'Dla każdego coina bot sam wybiera układ 2:1 albo 1:1 – ten o wyższym oczekiwanym wyniku po kosztach.' },
@@ -56,8 +56,8 @@ const ACCOUNTS = {
   F: { off: true, name: 'Kopia aplikacji', desc: 'Gra dokładnie te zielone scenariusze, które widzisz w aplikacji i w historii (24 godz. i 3 dni, bez 14 dni) – nic więcej. Wejście zleceniem z limitem po cenie podanej w aplikacji (ważne 1 godzinę), cel i stop takie same jak w aplikacji. Scenariusze z Binance i OKX wchodzą od razu po cenie BingX, z celem i stopem w tych samych procentach co w aplikacji. Dzięki temu widać, ile z wyniku aplikacji zostaje po prowizjach. Ryzyko 1% na pozycję, maks. 10 pozycji (łącznie do 10% equity w otwartych pozycjach).', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true },
   H: { off: true, name: 'Kopia aplikacji + ciągnięcie zysku', desc: 'Kandydat na jednego, docelowego bota: to samo co F (dokładnie zielone scenariusze z aplikacji, wejście po cenie z aplikacji, ten sam stop i cel), ale po dojściu do celu NIE zamyka pozycji – stop idzie za ceną 1R za najlepszym poziomem (zysk co najmniej +1R zostaje zabezpieczony), a pozycja może trwać do 2× dłużej niż scenariusz. Pomysł z konta D. Od 27.11.2026 pomija scenariusze 24 godz., w których cel leży przy wsparciu (dla longa: oporze) przetestowanym co najmniej 2 razy w ostatnich 48 godz. – np. short z celem na podwójnym dołku (backtest 513 scenariuszy: takie wejścia średnio −0,15R, reszta +0,27R). Ryzyko 1% na pozycję, maks. 10 pozycji.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, lvlFilter: true },
   I: { off: true, name: 'Trader – wchodzi od razu, potwierdza w 3 godz.', desc: 'Model podsuwa scenariusz (szersza pula niż zielone: przewaga ≥ 5 pkt, 20 najlepszych na skan, 24 godz., układ 2:1). Bot wchodzi od razu po cenie BingX (poziomy celu i stopu w tych samych % co w aplikacji), a potem przez 3 godziny ocenia wykres jak trader: czeka na wybicie szczytu (dołka) 2 ostatnich świec przy co najmniej 2 z 5 punktów (nie łapie spadającego noża, RSI w dobrym zakresie i w kierunku ruchu, cena po właściwej stronie EMA20, wolumen co najmniej średni, trend 4h nie przeciw). Potwierdzenie = pozycja zostaje. Brak potwierdzenia w 3 godz. = stop przesuwa się na cenę wejścia. Po dojściu do celu nie zamyka – połowa drogi do celu zostaje zabezpieczona, a stop idzie za ceną (1R za najlepszym poziomem), pozycja do 48 godz. Ryzyko 1% na pozycję, maks. 10 pozycji. Konto zresetowane 27.11.2026 (nowa zasada wejścia).', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, trader: true, early: true, resetTag: '2026-11-27-wczesne' },
-  O: { name: 'OKX Europe – kopia aplikacji + ciągnięcie zysku', desc: 'Ta sama strategia co konto BingX, ale tylko coiny dostępne na OKX Europe i po cenach OKX Europe. Scenariusze z tej giełdy wchodzą zleceniem z limitem po cenie z aplikacji, pozostałe od razu, z celem i stopem w tych samych %. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'okx', trail: true, lvlFilter: true },
-  K: { name: 'Kraken – kopia aplikacji + ciągnięcie zysku', desc: 'Ta sama strategia co konto BingX, ale tylko coiny dostępne na Kraken i po cenach Kraken. Scenariusze z tej giełdy wchodzą zleceniem z limitem po cenie z aplikacji, pozostałe od razu, z celem i stopem w tych samych %. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'kraken', trail: true, lvlFilter: true },
+  O: { name: 'OKX Europe – kopia aplikacji + ciągnięcie zysku', desc: 'Ta sama strategia co konto BingX, ale tylko coiny dostępne na OKX Europe i po cenach OKX Europe. Wejście bliżej stopu jak na koncie BingX (3 dni: połowa drogi do stopu; 24 godz.: dołek/szczyt z 12 godz.). Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'okx', trail: true, lvlFilter: true, pull: true },
+  K: { name: 'Kraken – kopia aplikacji + ciągnięcie zysku', desc: 'Ta sama strategia co konto BingX, ale tylko coiny dostępne na Kraken i po cenach Kraken. Wejście bliżej stopu jak na koncie BingX (3 dni: połowa drogi do stopu; 24 godz.: dołek/szczyt z 12 godz.). Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'kraken', trail: true, lvlFilter: true, pull: true },
   G: { off: true, name: 'Wskaźniki + filtr modelu', desc: 'Gra z trendem na wykresie godzinowym: trend (EMA20 i EMA50), RSI, wolumen i zmienność (ATR). W trendzie spadkowym czeka na odbicie do EMA20 na słabym wolumenie i wchodzi w shorta, gdy odbicie gaśnie (świeca zamyka się z powrotem pod EMA20, RSI zawraca w dół). W trendzie wzrostowym odwrotnie – long po korekcie. Wchodzi tylko wtedy, gdy model w układzie 2:1 daje w tym kierunku co najmniej 38% (próg opłacalności to ok. 33%). Stop za szczytem (dołkiem) odbicia, cel 2× dalej, po dojściu do celu ciągnie zysk. Eksperyment: tej reguły nie testowaliśmy na historii – wynik na żywo jest testem.', maxOpen: 6, ind: true },
 };
 // konto F: maks. pogorszenie ceny względem aplikacji i czas ważności zlecenia z limitem
@@ -363,6 +363,7 @@ async function copyFills(key, st, barsFor, byBase, now) {
   st.pending = st.pending || [];
   for (const o of [...st.pending]) {
     const f = limitFill(o, (await barsFor(o.sym)) || [], now);
+    if (f && (o.side === 'LONG' ? f.px <= o.stop : f.px >= o.stop)) { st.log.unshift(`${stamp(now)} zlecenie ${o.base} ${o.side} anulowane – cena przeskoczyła stop`); st.pending = st.pending.filter(x => x !== o); continue; }
     if (f) {
       const r = copyOpen(st, o, f.px, f.t, byBase, key);
       if (typeof r === 'string') st.log.unshift(`${stamp(now)} zlecenie ${o.base} ${o.side} wykonane, ale pominięte: ${r}`);
@@ -411,6 +412,29 @@ async function copyEntries(key, st, hist, byBase, now, skip) {
       const tg = p.ex !== 'bingx' ? p.target * live.price / p.price : p.target;
       const lv = levelNearTarget(k, now, L, tg);
       if (lv !== null) { pass(p, `cel przy ${L ? 'oporze' : 'wsparciu'} ${lv.toPrecision(5)} przetestowanym 2× (${L ? 'podwójny szczyt' : 'podwójny dołek'})`); continue; }
+    }
+    // wejście bliżej stopu (backtest 2.12.2026, konta z flagą pull): 3 dni → limit w połowie drogi do stopu (ważny 24 godz.);
+    // 24 godz. → limit na dołku/szczycie z 12 ostatnich świec 1h, jeśli leży między ceną a stopem (cel 2:1 od nowego wejścia, ważny 6 godz.), inaczej od razu
+    if (ACCOUNTS[key].pull) {
+      const kk = live.price / p.price, e = live.price, stop = p.stop * kk, d = Math.abs(e - stop);
+      let lim = null, tgt = p.target * kk, valid = 0, why = '';
+      if (p.iv === '4h') { lim = L ? e - 0.5 * d : e + 0.5 * d; valid = 24 * 36e5; why = `zlecenie w połowie drogi do stopu (${lim.toPrecision(5)}) zamiast od razu po ${e.toPrecision(5)} – stop 2× bliżej, cel bez zmian`; }
+      else if (p.iv === '1h') {
+        let k = null; try { k = ACCOUNTS[key].venue ? await VENUES[ACCOUNTS[key].venue].klines(live.sym, '1h', 120) : await CHART_RES.klines1h(live.sym); } catch (e2) { }
+        if (k && k.t) { let q = k.t.length - 1; while (q >= 0 && k.t[q] + 36e5 > now) q--;
+          if (q >= 12) { let x = L ? Infinity : -Infinity; for (let i = q - 11; i <= q; i++) x = L ? Math.min(x, k.l[i]) : Math.max(x, k.h[i]);
+            const ok = L ? (x >= stop + 0.15 * d && x <= e - 0.15 * d) : (x <= stop - 0.15 * d && x >= e + 0.15 * d);
+            if (ok) { lim = L ? x + 0.05 * d : x - 0.05 * d; tgt = L ? lim + 2 * (lim - stop) : lim - 2 * (stop - lim); valid = 6 * 36e5;
+              why = `zlecenie na ${L ? 'wsparciu' : 'oporze'} ${lim.toPrecision(5)} (${L ? 'dołek' : 'szczyt'} z ostatnich 12 godz.) zamiast od razu po ${e.toPrecision(5)} – stop bliżej, cel 2:1 od nowego wejścia`; } } }
+      }
+      if (lim !== null) {
+        const o = { id: `${now}-${live.sym}`, pickId: p.id, pickT: p.t, base: p.base, sym: live.sym, side: p.dir, iv: p.iv, end: p.end, placedAt: now, expires: Math.min(now + valid, p.end), p: p.p, lift: p.lift,
+          limit: lim, target: tgt, stop, why, fillType: 'limit', spreadPct: null };
+        st.pending.push(o);
+        if (COPY_CHART[key]) await copyChart(key, o, 'zlecenie z limitem – czeka na lepszą cenę', { entry: lim, entryLabel: 'limit', checks: `cena teraz ${e.toPrecision(5)} · ważne ${valid / 36e5} godz. · ${IV_LABEL[o.iv] || o.iv}` });
+        st.log.unshift(`${stamp(now)} ${p.base} ${p.dir} (${IV_LABEL[p.iv] || p.iv}): ${why}, ważne ${valid / 36e5} godz.`);
+        skip('czeka zlecenie z limitem'); continue;
+      }
     }
     const base = { id: `${now}-${live.sym}`, pickId: p.id, pickT: p.t, base: p.base, sym: live.sym, side: p.dir, iv: p.iv, end: p.end, placedAt: now, expires: now + COPY.limitMs, p: p.p, lift: p.lift,
       spreadPct: live.bid > 0 && live.ask > 0 ? +((live.ask - live.bid) / live.price * 100).toFixed(3) : null };
@@ -534,6 +558,7 @@ function entryStory(key, o, entry, k, bk, now, st) {
     `${L ? '🟢' : '🔴'} WEJŚCIE · ${o.base} ${o.side} · ${STORY_NAME[key]}`,
     `Dlaczego: model daje ${(p * 100).toFixed(0)}% szansy, że w ciągu ${IV_LABEL[o.iv] || o.iv} cena dojdzie do celu, zanim dotknie stopu. Normalnie ${o.base} robi taki ruch w ${(norm * 100).toFixed(0)}% przypadków, więc przewaga to +${(lift * 100).toFixed(0)} pkt. Przy układzie 2:1 opłaca się już od 33%.`,
     x ? `Wykres 1h teraz: ${trendTxt(x)}, RSI ${x.rsi.toFixed(0)} (${rsiTxt(x.rsi)}), wolumen ${plNum(x.vol)}× średniej, cena ${posTxt(x.pos)}.${btc !== null ? ` BTC w 24 godz.: ${pctTxt(btc)}.` : ''}` : null,
+    o.why ? `Wejście: ${o.why}.` : null,
     o.iv === '1h' ? `Filtr podwójnego ${L ? 'szczytu' : 'dołka'}: cel nie leży na poziomie, który 2× zatrzymał cenę ✓` : null,
     `Plan: wejście ${fx(entry)} · stop ${fx(o.stop)} (${pctTxt(slP)}${pos ? `, ok. −${pos.risk.toFixed(0)} $` : ''}) · cel ${fx(o.target)} (${pctTxt(tpP)}${pos ? `, ok. +${(pos.risk * rr).toFixed(0)} $` : ''}).`,
     pos ? `Wielkość pozycji ok. ${(pos.entry * pos.qty).toFixed(0)} $ – tyle, żeby stop kosztował 1% konta (z prowizjami).` : null,
