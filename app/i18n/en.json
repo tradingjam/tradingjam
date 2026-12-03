@@ -529,5 +529,10 @@
  "teraz": "now",
  "Cel": "Target",
  "· w": "· in",
- "({sgn(d.stopPct)}) · w {horizonTxt}": "({sgn(d.stopPct)}) · in {horizonTxt}"
+ "({sgn(d.stopPct)}) · w {horizonTxt}": "({sgn(d.stopPct)}) · in {horizonTxt}",
+ "Co robi TradingJam?": "What does TradingJam do?",
+ "LONG i SHORT": "LONG and SHORT",
+ "Co znaczy „LONG 45%”?": "What does “LONG 45%” mean?",
+ "⚡ Ekstremalny ruch": "⚡ Extreme move",
+ "✓ cel +": "✓ target +"
 }
