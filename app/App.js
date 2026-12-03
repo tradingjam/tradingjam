@@ -406,17 +406,43 @@ function Support() {
 }
 
 function Guide() {
-  const [open, setOpen] = useState(0);
+  // strony przewijane w bok (jak karuzela): przesuń palcem albo użyj strzałek
+  const [page, setPage] = useState(0);
+  const [w, setW] = useState(0);
+  const ref = useRef(null);
+  const n = GUIDE.length;
+  const go = i => { const k = Math.max(0, Math.min(n - 1, i)); setPage(k); try { ref.current && ref.current.scrollTo({ x: k * w, animated: true }); } catch (e) { } };
+  const onScroll = e => { if (!w) return; const k = Math.round(e.nativeEvent.contentOffset.x / w); if (k !== page && k >= 0 && k < n) setPage(k); };
   return (
     <View>
       <Text style={s.h2}>📘 Poradnik – zacznij tutaj</Text>
-      <Text style={s.small}>Wszystko, co musisz wiedzieć, w 2 minuty. Kliknij temat, żeby go rozwinąć.</Text>
-      {GUIDE.map(([t, body], i) => (
-        <TouchableOpacity key={t} onPress={() => setOpen(open === i ? -1 : i)} style={s.card}>
-          <Text style={{ color: C.text, fontWeight: '800' }}>{open === i ? '▾' : '▸'} {t}</Text>
-          {open === i ? <Text style={[s.li, { marginTop: 6 }]}>{body}</Text> : null}
-        </TouchableOpacity>
-      ))}
+      <Text style={s.small}>Wszystko, co musisz wiedzieć, w 2 minuty. Przesuń w bok albo użyj strzałek.</Text>
+      <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ marginTop: 12 }}>
+        {w ? (
+          <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32} style={{ width: w }}>
+            {GUIDE.map(([t, body], i) => (
+              <View key={t} style={{ width: w, paddingRight: 2 }}>
+                <View style={[s.card, { marginTop: 0, minHeight: 320, borderColor: C.accent }]}>
+                  <Text style={{ color: C.accent, fontWeight: '800', fontSize: 12, letterSpacing: 1 }}>{i + 1} / {n}</Text>
+                  <Text style={{ color: C.text, fontWeight: '900', fontSize: 20, marginTop: 6, marginBottom: 10 }}>{t}</Text>
+                  {String(body).split('\n').map((ln, k) => ln.trim() === '' ? <View key={k} style={{ height: 8 }} /> : <Text key={k} style={[s.li, { marginTop: 3 }]}>{ln}</Text>)}
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+        ) : null}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+        <TouchableOpacity onPress={() => go(page - 1)} disabled={page === 0} style={[s.chip, { opacity: page === 0 ? 0.35 : 1 }]}><Text style={s.chipTxt}>← Wstecz</Text></TouchableOpacity>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', flex: 1, marginHorizontal: 8, gap: 5 }}>
+          {GUIDE.map((_, i) => <TouchableOpacity key={i} onPress={() => go(i)}><View style={{ width: i === page ? 16 : 7, height: 7, borderRadius: 4, backgroundColor: i === page ? C.accent : C.mute, opacity: i === page ? 1 : 0.5 }} /></TouchableOpacity>)}
+        </View>
+        <TouchableOpacity onPress={() => go(page + 1)} disabled={page === n - 1} style={[s.chip, { opacity: page === n - 1 ? 0.35 : 1 }]}><Text style={s.chipTxt}>Dalej →</Text></TouchableOpacity>
+      </View>
+      <Text style={[s.small, { marginTop: 14, fontWeight: '700' }]}>Wszystkie tematy</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+        {GUIDE.map(([t], i) => <TouchableOpacity key={t} onPress={() => go(i)} style={[s.chip, i === page && { borderColor: C.accent }]}><Text style={[s.chipTxt, i === page && { color: C.accent }]}>{t}</Text></TouchableOpacity>)}
+      </View>
     </View>
   );
 }
@@ -1121,6 +1147,7 @@ const makeStyles = () => StyleSheet.create({
   badge: { borderWidth: 1, borderRadius: 5, paddingHorizontal: 5, paddingVertical: 1 },
   chip: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 8, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line },
   chipOn: { backgroundColor: C.accent, borderColor: C.accent },
+  chipTxt: { color: C.text, fontSize: 13, fontWeight: '600' },
   input: { backgroundColor: C.card, color: C.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: C.line, marginTop: 12, marginBottom: 4 },
   btn: { backgroundColor: C.accent, borderRadius: 10, padding: 14, alignItems: 'center' },
   btnT: { color: C.bg, fontWeight: '800' },
