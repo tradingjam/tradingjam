@@ -526,5 +526,8 @@
  " – ok. 2 tygodnie": " – about 2 weeks",
  "od pierwszego zapisu.": "from the first record.",
  " W trakcie: ": " In progress: ",
- "teraz": "now"
+ "teraz": "now",
+ "Cel": "Target",
+ "· w": "· in",
+ "({sgn(d.stopPct)}) · w {horizonTxt}": "({sgn(d.stopPct)}) · in {horizonTxt}"
 }
