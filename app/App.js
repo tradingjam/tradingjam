@@ -842,7 +842,8 @@ export default function App() {
   const [status, setStatus] = useState('');      // komunikat ładowania
   const [err, setErr] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [tab, setTab] = useState('top');
+  // link prosto do zakładki: …/tradingjam/#support (też #results, #guide, #all)
+  const [tab, setTab] = useState(() => { try { const h = typeof location !== 'undefined' ? location.hash.slice(1) : ''; return ['top', 'all', 'results', 'guide', 'support'].includes(h) ? h : 'top'; } catch (e) { return 'top'; } });
   const [iv, setIv] = useState('1h');
   const [dir, setDir] = useState('all');
   const [sel, setSel] = useState(null);
