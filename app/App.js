@@ -6,7 +6,7 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import {
   SafeAreaView, View, Text, ScrollView, TouchableOpacity, TextInput, Image,
-  ActivityIndicator, StyleSheet, RefreshControl, StatusBar, Platform,
+  ActivityIndicator, StyleSheet, RefreshControl, StatusBar, Platform, Animated,
 } from 'react-native';
 
 const E = require('./engine');
@@ -406,42 +406,47 @@ function Support() {
 }
 
 function Guide() {
-  // strony przewijane w bok (jak karuzela): przesuń palcem albo użyj strzałek
+  // jedna strona naraz: przesuń palcem w bok albo użyj strzałek; strona wjeżdża z boku
   const [page, setPage] = useState(0);
-  const [w, setW] = useState(0);
-  const ref = useRef(null);
   const n = GUIDE.length;
-  const go = i => { const k = Math.max(0, Math.min(n - 1, i)); setPage(k); try { ref.current && ref.current.scrollTo({ x: k * w, animated: true }); } catch (e) { } };
-  const onScroll = e => { if (!w) return; const k = Math.round(e.nativeEvent.contentOffset.x / w); if (k !== page && k >= 0 && k < n) setPage(k); };
+  const anim = useRef(new Animated.Value(0)).current;
+  const touch = useRef(null), topRef = useRef(null);
+  const go = (i, dir, toTop) => {
+    const k = Math.max(0, Math.min(n - 1, i)); if (k === page) return;
+    setPage(k); anim.setValue((dir || (k > page ? 1 : -1)) * 60);
+    Animated.timing(anim, { toValue: 0, duration: 220, useNativeDriver: Platform.OS !== 'web' }).start();
+    if (toTop && Platform.OS === 'web') { try { topRef.current && topRef.current.scrollIntoView && topRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { } }
+  };
+  const onStart = e => { const t = e.nativeEvent.touches ? e.nativeEvent.touches[0] : e.nativeEvent; touch.current = t ? [t.pageX, t.pageY] : null; };
+  const onEnd = e => {
+    const t = e.nativeEvent.changedTouches ? e.nativeEvent.changedTouches[0] : e.nativeEvent; const st = touch.current; touch.current = null;
+    if (!st || !t) return; const dx = t.pageX - st[0], dy = t.pageY - st[1];
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(page + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+  };
+  const [t, body] = GUIDE[page];
+  const opacity = anim.interpolate({ inputRange: [-60, 0, 60], outputRange: [0.2, 1, 0.2] });
   return (
     <View>
       <Text style={s.h2}>📘 Poradnik – zacznij tutaj</Text>
       <Text style={s.small}>Wszystko, co musisz wiedzieć, w 2 minuty. Przesuń w bok albo użyj strzałek.</Text>
-      <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ marginTop: 12 }}>
-        {w ? (
-          <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32} style={{ width: w }}>
-            {GUIDE.map(([t, body], i) => (
-              <View key={t} style={{ width: w, paddingRight: 2 }}>
-                <View style={[s.card, { marginTop: 0, minHeight: 320, borderColor: C.accent }]}>
-                  <Text style={{ color: C.accent, fontWeight: '800', fontSize: 12, letterSpacing: 1 }}>{i + 1} / {n}</Text>
-                  <Text style={{ color: C.text, fontWeight: '900', fontSize: 20, marginTop: 6, marginBottom: 10 }}>{t}</Text>
-                  {String(body).split('\n').map((ln, k) => ln.trim() === '' ? <View key={k} style={{ height: 8 }} /> : <Text key={k} style={[s.li, { marginTop: 3 }]}>{ln}</Text>)}
-                </View>
-              </View>
-            ))}
-          </ScrollView>
-        ) : null}
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+      <View ref={topRef} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
         <TouchableOpacity onPress={() => go(page - 1)} disabled={page === 0} style={[s.chip, { opacity: page === 0 ? 0.35 : 1 }]}><Text style={s.chipTxt}>← Wstecz</Text></TouchableOpacity>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', flex: 1, marginHorizontal: 8, gap: 5 }}>
-          {GUIDE.map((_, i) => <TouchableOpacity key={i} onPress={() => go(i)}><View style={{ width: i === page ? 16 : 7, height: 7, borderRadius: 4, backgroundColor: i === page ? C.accent : C.mute, opacity: i === page ? 1 : 0.5 }} /></TouchableOpacity>)}
-        </View>
+        <Text style={{ color: C.accent, fontWeight: '800' }}>{page + 1} / {n}</Text>
         <TouchableOpacity onPress={() => go(page + 1)} disabled={page === n - 1} style={[s.chip, { opacity: page === n - 1 ? 0.35 : 1 }]}><Text style={s.chipTxt}>Dalej →</Text></TouchableOpacity>
       </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 5, marginTop: 10 }}>
+        {GUIDE.map((_, i) => <TouchableOpacity key={i} onPress={() => go(i)} hitSlop={{ top: 8, bottom: 8, left: 3, right: 3 }}><View style={{ width: i === page ? 18 : 7, height: 7, borderRadius: 4, backgroundColor: i === page ? C.accent : C.mute, opacity: i === page ? 1 : 0.45 }} /></TouchableOpacity>)}
+      </View>
+      <Animated.View onTouchStart={onStart} onTouchEnd={onEnd} style={{ transform: [{ translateX: anim }], opacity }}>
+        <View style={[s.card, { minHeight: 300, borderColor: C.accent }]}>
+          <Text style={{ color: C.text, fontWeight: '900', fontSize: 20, marginBottom: 10 }}>{t}</Text>
+          {String(body).split('\n').map((ln, k) => ln.trim() === '' ? <View key={k} style={{ height: 8 }} /> : <Text key={k} style={[s.li, { marginTop: 3 }]}>{ln}</Text>)}
+          {page < n - 1 ? <TouchableOpacity onPress={() => go(page + 1, 1, true)} style={{ marginTop: 14, alignSelf: 'flex-end' }}><Text style={{ color: C.accent, fontWeight: '800' }}>Dalej: {GUIDE[page + 1][0]} →</Text></TouchableOpacity> : null}
+        </View>
+      </Animated.View>
       <Text style={[s.small, { marginTop: 14, fontWeight: '700' }]}>Wszystkie tematy</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-        {GUIDE.map(([t], i) => <TouchableOpacity key={t} onPress={() => go(i)} style={[s.chip, i === page && { borderColor: C.accent }]}><Text style={[s.chipTxt, i === page && { color: C.accent }]}>{t}</Text></TouchableOpacity>)}
+        {GUIDE.map(([tt], i) => <TouchableOpacity key={tt} onPress={() => go(i, 0, true)} style={[s.chip, i === page && { borderColor: C.accent }]}><Text style={[s.chipTxt, i === page && { color: C.accent }]}>{tt}</Text></TouchableOpacity>)}
       </View>
     </View>
   );
