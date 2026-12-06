@@ -240,7 +240,7 @@ function tradeSim(k, i, atr, lev, long, H, trail) {
 // Wejście zleceniem z limitem bliżej stopu: limit w odległości frac × (wejście–stop) od ceny sygnału, ważny W świec.
 // Stop bez zmian (ryzyko w R liczone od nowego, mniejszego dystansu). keepRR: cel przesunięty tak, by układ został 2:1; inaczej cel bez zmian (lepszy układ).
 // sup: limit na najniższym dołku (LONG) / najwyższym szczycie (SHORT) z ostatnich 12 świec, jeśli leży między wejściem a stopem; inaczej wejście od razu.
-function limSim(k, i, atr, lev, long, H, trail, frac, W, keepRR, sup) {
+function limSim(k, i, atr, lev, long, H, trail, frac, W, keepRR, sup, prot) {
   const n = k.c.length, e = k.c[i], st0 = lev[1] * atr, tg0 = lev[0] * atr, stop0 = long ? e - st0 : e + st0;
   let el = long ? e - frac * st0 : e + frac * st0;
   if (sup) { let x = long ? Infinity : -Infinity; for (let q = Math.max(0, i - 11); q <= i; q++) x = long ? Math.min(x, k.l[q]) : Math.max(x, k.h[q]);
@@ -258,6 +258,8 @@ function limSim(k, i, atr, lev, long, H, trail, frac, W, keepRR, sup) {
     if (long ? k.l[j] <= stop : k.h[j] >= stop) { R = ((long ? Math.min(stop, k.o[j]) - ef : ef - Math.max(stop, k.o[j]))) / st; break; }
     if (!trail && (long ? k.h[j] >= target : k.l[j] <= target)) { R = tg / st; break; }
     if (trail) { best = long ? Math.max(best, k.h[j]) : Math.min(best, k.l[j]); if (long ? best >= target : best <= target) { const ns = long ? best - st : best + st; if (long ? ns > stop : ns < stop) stop = ns; } }
+    // zabezpieczenie zysku przed celem: po ruchu +prot[0]R stop na wejście + prot[1]R
+    if (prot) { const fav = (long ? best - ef : ef - best) / st; if (fav >= prot[0]) { const ns = long ? ef + prot[1] * st : ef - prot[1] * st; if (long ? ns > stop : ns < stop) stop = ns; } }
   }
   if (R === null) { j = maxJ; R = (long ? k.c[j] - ef : ef - k.c[j]) / st; }
   return { R: R - 0.002 * ef / st, bars: j - i };
@@ -491,7 +493,9 @@ async function worker() {
           for (const [nm, tr, W, cf0] of [['Fbe', false, 3, 0.5], ['Hbe', true, 3, 0.5], ['Hbe6', true, 6, 0.5], ['Hbe3x', true, 3, 0.3]]) { const z = beSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, tr, W, cf0); cf[nm] = z ? [z.R, k.t[Math.min(r.i + z.bars, n - 1)] + STEP] : null; }
           { const oS = side === 'L' ? 'S' : 'L', opp = j => LM[oS].has(j) ? LM[oS].get(j) : null, own = j => LM[side].has(j) ? LM[side].get(j) : null;
             for (const [nm, act, md] of [['Hfc', 'close', 'flip'], ['Hfb', 'be', 'flip'], ['Hoc', 'close', 'own'], ['Hob', 'be', 'own']]) { const z = flipSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, true, opp, own, act, md); cf[nm] = z ? [z.R, k.t[Math.min(r.i + z.bars, n - 1)] + STEP] : null; } }
-          for (const [nm, fr, W, kr, sp] of [['Lm33', 0.33, 6, false, false], ['Lm50', 0.5, 6, false, false], ['Lm50w', 0.5, 12, false, false], ['Lm50r', 0.5, 6, true, false], ['Lsup', 0, 6, false, true], ['Lsupr', 0, 6, true, true]]) { const z = limSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, true, fr, W, kr, sp); cf[nm] = z ? [z.R, k.t[Math.min(r.i + z.bars, n - 1)] + STEP] : null; }
+          for (const [nm, fr, W, kr, sp, pr0] of [['Lm33', 0.33, 6, false, false], ['Lm50', 0.5, 6, false, false], ['Lm50w', 0.5, 12, false, false], ['Lm50r', 0.5, 6, true, false], ['Lsup', 0, 6, false, true], ['Lsupr', 0, 6, true, true],
+            ...[['P10', [1.0, 0]], ['P15', [1.5, 0]], ['P15h', [1.5, 0.5]], ['P07', [0.7, 0]]].flatMap(([pn, pr]) => [[pn + 's', 0, 6, true, true, pr], [pn + 'm', 0.5, 6, false, false, pr]]),
+            ['P00s', 0, 6, true, true, null], ['P00m', 0.5, 6, false, false, null]]) { const z = limSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, true, fr, W, kr, sp, pr0 || null); cf[nm] = z ? [z.R, k.t[Math.min(r.i + z.bars, n - 1)] + STEP] : null; }
           const swF = sweepAt(k, r.i, rw.atr * SCALE, side === 'L', IA, false);
           const lvF = levelAt(k, r.i, rw.atr * SCALE, side === 'L', LEV[0]);
           if (!k._rsi) { const c = k.c, m = c.length, rs = new Array(m).fill(50); let g = 0, l = 0; for (let x = 1; x < m; x++) { const d = c[x] - c[x - 1], u = Math.max(d, 0), dn = Math.max(-d, 0); if (x <= 14) { g += u / 14; l += dn / 14; } else { g = (g * 13 + u) / 14; l = (l * 13 + dn) / 14; } if (x >= 14) rs[x] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } k._rsi = rs; }
@@ -839,6 +843,12 @@ async function main() {
     for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ostatnie 30 dni', to - 30 * 864e5, to]]) for (const [w, nm] of LMN) {
       const r = fhSim(picks, w, a, b, 2, 0);
       console.log(`LIM ${lbl.padEnd(16)} ${nm.padEnd(42)}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · suma ${(r.avR * r.n).toFixed(1)}R · ${r.geo >= 0 ? '+' : ''}${r.geo.toFixed(1)}% / mies. · maks. spadek ${r.dd.toFixed(1)}%`);
+    }
+    console.log('\n--- Zabezpieczanie zysku przed celem (s = wejście przy wsparciu, cel 2:1 · m = limit w połowie drogi) ---');
+    const PRN = [['P00', 'bez zabezpieczenia (jak teraz)'], ['P07', 'po +0,7R stop na wejście'], ['P10', 'po +1R stop na wejście'], ['P15', 'po +1,5R stop na wejście'], ['P15h', 'po +1,5R stop na +0,5R']];
+    for (const v of ['s', 'm']) for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [w, nm] of PRN) {
+      const r = fhSim(picks, w + v + '|LT', a, b, 2, 0);
+      console.log(`PRT ${v} ${lbl.padEnd(10)} ${nm.padEnd(32)}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · suma ${(r.avR * r.n).toFixed(1)}R · maks. spadek ${r.dd.toFixed(1)}%`);
     }
     console.log('\n--- Idealny bot: elementy dokładane po kolei ---');
     const IDN = [['F', 'F kopia aplikacji (start)'], ['H', '+ ciągnięcie zysku'], ['H|LT', '+ filtr podwójnego dołka'], ['Hbe|LT', '+ stop na wejście po 3 godz. bez +0,5R'],
