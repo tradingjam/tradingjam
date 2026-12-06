@@ -570,7 +570,8 @@ function entryStory(key, o, entry, k, bk, now, st) {
 function lossStory(key, c, k, bk) {
   const L = c.side === 'LONG', unit = c.rDist || Math.abs(c.entry - c.stop) || 1, held = (c.closedAt - c.openedAt) / 36e5;
   let i0 = -1, i1 = -1; if (k) for (let i = 0; i < k.t.length; i++) { if (i0 < 0 && k.t[i] + 36e5 > c.openedAt) i0 = i; if (k.t[i] <= c.closedAt) i1 = i; }
-  let mfe = 0; if (i0 >= 0) for (let i = i0; i <= i1; i++) mfe = Math.max(mfe, L ? k.h[i] - c.entry : c.entry - k.l[i]);
+  // ruch w stronę celu liczony od świecy PO świecy wejścia: w świecy wejścia nie wiemy, co było przed, a co po wejściu
+  let mfe = 0; if (i0 >= 0) for (let i = i0 + 1; i <= i1; i++) mfe = Math.max(mfe, L ? k.h[i] - c.entry : c.entry - k.l[i]);
   const mR = mfe / unit, xe = i0 > 0 ? indAt(k, i0 - 1) : null;
   const bA = bk ? lastClosedAt(bk, c.openedAt) : -1, bB = bk ? lastClosedAt(bk, c.closedAt + 36e5) : -1, bm = bA >= 0 && bB >= 0 ? (bk.c[bB] / bk.c[bA] - 1) * 100 : null;
   const why = [], isStop = /^stop/.test(c.reason);
