@@ -500,7 +500,8 @@ async function worker() {
           const lvF = levelAt(k, r.i, rw.atr * SCALE, side === 'L', LEV[0]);
           if (!k._rsi) { const c = k.c, m = c.length, rs = new Array(m).fill(50); let g = 0, l = 0; for (let x = 1; x < m; x++) { const d = c[x] - c[x - 1], u = Math.max(d, 0), dn = Math.max(-d, 0); if (x <= 14) { g += u / 14; l += dn / 14; } else { g = (g * 13 + u) / 14; l = (l * 13 + dn) / 14; } if (x >= 14) rs[x] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } k._rsi = rs; }
           const fl = tradeSim(k, r.i, rw.atr * SCALE, LEV, side !== 'L', H, false);
-          cand.push({ side, btc: btArr[r.i], swW: swF.w, swA: swF.a, lvP: lvF.P, lvT: lvF.T, rsi: k._rsi[r.i], RFf: fl.R, eFf: k.t[Math.min(r.i + fl.bars, n - 1)] + STEP, t: k.t[r.i] + STEP, p: r.p, prior: r.prior, rskill: r.rskill, sf: a.stopFrac, RF: a.R, RH: b.R, eF: k.t[Math.min(r.i + a.bars, n - 1)] + STEP, eH: k.t[Math.min(r.i + b.bars, n - 1)] + STEP, cf });
+          if (!k._qv) { const per = Math.max(1, Math.round(864e5 / STEP)), m = k.c.length, qa = new Array(m).fill(null); let sq = 0; for (let x = 0; x < m; x++) { sq += k.v[x] * k.c[x]; if (x >= per) sq -= k.v[x - per] * k.c[x - per]; if (x >= per - 1) qa[x] = sq; } k._qv = qa; }
+          cand.push({ qv: k._qv[r.i], side, btc: btArr[r.i], swW: swF.w, swA: swF.a, lvP: lvF.P, lvT: lvF.T, rsi: k._rsi[r.i], RFf: fl.R, eFf: k.t[Math.min(r.i + fl.bars, n - 1)] + STEP, t: k.t[r.i] + STEP, p: r.p, prior: r.prior, rskill: r.rskill, sf: a.stopFrac, RF: a.R, RH: b.R, eF: k.t[Math.min(r.i + a.bars, n - 1)] + STEP, eH: k.t[Math.min(r.i + b.bars, n - 1)] + STEP, cf });
         }
         parentPort.postMessage({ coin: t.ex + ':' + t.base, recs: { fh: cand }, pool: null }); continue;
       }
@@ -771,7 +772,11 @@ async function main() {
         if (fl.includes('BT0') && x.btc != null && (x.side === 'L' ? x.btc < 0 : x.btc > 0)) continue;
         if (fl.includes('BL') && x.side === 'L' && !(x.btc != null && x.btc > 0)) continue;   // LONG tylko gdy BTC nad EMA50
         if (fl.includes('BL5') && x.side === 'L' && !(x.btc != null && x.btc > 0.5)) continue; // LONG tylko gdy BTC wyraźnie nad EMA50
-        if (fl.includes('NL') && x.side === 'L') continue;                                    // bez LONG-ów
+        if (fl.includes('NL') && x.side === 'L') continue;
+        if (fl.includes('V2') && !(x.qv >= 2e6)) continue;    // minimalny obrót coina (24 godz., w chwili sygnału)
+        if (fl.includes('V5') && !(x.qv >= 5e6)) continue;
+        if (fl.includes('V10') && !(x.qv >= 10e6)) continue;
+        if (fl.includes('V25') && !(x.qv >= 25e6)) continue;                                    // bez LONG-ów
         if (fl.includes('L8') && !(x.lift >= 0.08)) continue;
         if (fl.includes('L10') && !(x.lift >= 0.10)) continue;
         if (fl.includes('OK') && !VEN_OK(x.coin, 'okx')) continue;
@@ -781,6 +786,7 @@ async function main() {
         if (extreme && wm[0] === 'f') { R = x.RFf; end = x.eFf; side = x.side === 'L' ? 'S' : 'L'; }
         else if (wb === 'F') { R = x.RF; end = x.eF; } else if (wb === 'H') { R = x.RH; end = x.eH; }
         else { const c = x.cf && x.cf[wb]; if (!c) continue; R = c[0]; end = c[1]; }
+        if (fl.includes('SL')) { const q = x.qv, tier = !(q > 0) ? 0.002 : q >= 50e6 ? 0.0005 : q >= 10e6 ? 0.001 : q >= 2e6 ? 0.002 : 0.004; R -= 2 * tier / Math.max(x.sf, 1e-4); } // poślizg na wejściu i wyjściu, w R
         open.push({ coin: x.coin, side, R, end, risk: bal * 0.01, t: x.t });
       }
       closeUntil(Infinity);
@@ -860,6 +866,14 @@ async function main() {
     for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ostatnie 30 dni', to - 30 * 864e5, to]]) for (const [w, nm, md] of LGN) {
       const r = fhSim(picks, w, a, b, 2, md);
       console.log(`LNG ${lbl.padEnd(16)} ${nm.padEnd(42)}: ${String(r.n).padStart(4)} tr. · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · suma ${(r.avR * r.n).toFixed(1)}R · LONG ${r.nL} tr. ${r.rL >= 0 ? '+' : ''}${r.rL.toFixed(1)}R · SHORT ${r.nS} tr. ${r.rS >= 0 ? '+' : ''}${r.rS.toFixed(1)}R · ${r.geo >= 0 ? '+' : ''}${r.geo.toFixed(1)}% / mies. · maks. spadek ${r.dd.toFixed(1)}%`);
+    }
+    console.log('\n--- Minimalny obrót coina (24 godz.) · bez i z poślizgiem wg płynności (0,05–0,4% na stronę) ---');
+    const VLN = [['', 'wszystkie coiny (jak teraz)'], ['+V2', 'obrót ≥ 2 mln $'], ['+V5', 'obrót ≥ 5 mln $'], ['+V10', 'obrót ≥ 10 mln $'], ['+V25', 'obrót ≥ 25 mln $']];
+    const qs = picks.map(x => x.qv).filter(v => v > 0).sort((a, b) => a - b);
+    if (qs.length) console.log(`VOL obrót coinów w sygnałach: mediana ${(qs[qs.length >> 1] / 1e6).toFixed(1)} mln $ · ${(qs.filter(v => v < 2e6).length / qs.length * 100).toFixed(0)}% poniżej 2 mln $ · ${(qs.filter(v => v < 10e6).length / qs.length * 100).toFixed(0)}% poniżej 10 mln $`);
+    for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [f, nm] of VLN) for (const sl of ['', '+SL']) {
+      const r = fhSim(picks, LB + '|LT' + f + sl, a, b, 2, 0);
+      console.log(`VOL ${lbl.padEnd(10)} ${nm.padEnd(28)} ${sl ? 'z poślizgiem ' : 'bez poślizgu'}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · suma ${(r.avR * r.n).toFixed(1)}R · ${r.geo >= 0 ? '+' : ''}${r.geo.toFixed(1)}% / mies. · maks. spadek ${r.dd.toFixed(1)}%`);
     }
     console.log('\n--- Idealny bot: elementy dokładane po kolei ---');
     const IDN = [['F', 'F kopia aplikacji (start)'], ['H', '+ ciągnięcie zysku'], ['H|LT', '+ filtr podwójnego dołka'], ['Hbe|LT', '+ stop na wejście po 3 godz. bez +0,5R'],
