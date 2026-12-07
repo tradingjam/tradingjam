@@ -769,6 +769,9 @@ async function main() {
         if (fl.includes('LT') && x.lvT) continue;
         if (fl.includes('BT') && x.btc != null && (x.side === 'L' ? x.btc < -0.5 : x.btc > 0.5)) continue;
         if (fl.includes('BT0') && x.btc != null && (x.side === 'L' ? x.btc < 0 : x.btc > 0)) continue;
+        if (fl.includes('BL') && x.side === 'L' && !(x.btc != null && x.btc > 0)) continue;   // LONG tylko gdy BTC nad EMA50
+        if (fl.includes('BL5') && x.side === 'L' && !(x.btc != null && x.btc > 0.5)) continue; // LONG tylko gdy BTC wyraźnie nad EMA50
+        if (fl.includes('NL') && x.side === 'L') continue;                                    // bez LONG-ów
         if (fl.includes('L8') && !(x.lift >= 0.08)) continue;
         if (fl.includes('L10') && !(x.lift >= 0.10)) continue;
         if (fl.includes('OK') && !VEN_OK(x.coin, 'okx')) continue;
@@ -788,7 +791,8 @@ async function main() {
       }
       const w = trades.filter(o => o.R > 0).length, avR = trades.reduce((a, o) => a + o.R, 0) / (trades.length || 1);
       const geo = (Math.pow(bal / 1000, 1 / months) - 1) * 100;
-      return { n: trades.length, win: w / (trades.length || 1), avR, bal, geo, dd: dd * 100, months, mret };
+      const tL = trades.filter(o => o.side === 'L'), tS = trades.filter(o => o.side === 'S');
+      return { n: trades.length, win: w / (trades.length || 1), avR, bal, geo, dd: dd * 100, months, mret, nL: tL.length, rL: tL.reduce((q, o) => q + o.R, 0), nS: tS.length, rS: tS.reduce((q, o) => q + o.R, 0) };
     };
     const from = Math.min(...picks.map(x => x.t)), to = Math.max(...picks.map(x => x.t));
     console.log(`\n=== pula: przewaga ≥ ${liftMin}, TOP ${TOPN} · F (kopia aplikacji 2:1) vs H (kopia + ciągnięcie zysku) · horyzont ${IV} · ${coins.length} coinów · ${picks.length} zielonych scenariuszy ===`);
@@ -849,6 +853,13 @@ async function main() {
     for (const v of ['s', 'm']) for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [w, nm] of PRN) {
       const r = fhSim(picks, w + v + '|LT', a, b, 2, 0);
       console.log(`PRT ${v} ${lbl.padEnd(10)} ${nm.padEnd(32)}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · suma ${(r.avR * r.n).toFixed(1)}R · maks. spadek ${r.dd.toFixed(1)}%`);
+    }
+    console.log('\n--- LONG-i a trend BTC (jak boty teraz: wejście z limitem + ciągnięcie + filtr dołka) ---');
+    const LB = IV === '1h' ? 'Lsupr' : 'Lm50';
+    const LGN = [[LB + '|LT', 'jak teraz', 0], [LB + '|LT+BL', 'LONG tylko gdy BTC nad EMA50', 0], [LB + '|LT+BL5', 'LONG tylko gdy BTC > EMA50 + 0,5 ATR', 0], [LB + '|LT+NL', 'bez LONG-ów', 0], [LB + '|LT', 'jak teraz + maks. 6 w jedną stronę', 6], [LB + '|LT+BL', 'BTC nad EMA50 + maks. 6 w jedną stronę', 6]];
+    for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ostatnie 30 dni', to - 30 * 864e5, to]]) for (const [w, nm, md] of LGN) {
+      const r = fhSim(picks, w, a, b, 2, md);
+      console.log(`LNG ${lbl.padEnd(16)} ${nm.padEnd(42)}: ${String(r.n).padStart(4)} tr. · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · suma ${(r.avR * r.n).toFixed(1)}R · LONG ${r.nL} tr. ${r.rL >= 0 ? '+' : ''}${r.rL.toFixed(1)}R · SHORT ${r.nS} tr. ${r.rS >= 0 ? '+' : ''}${r.rS.toFixed(1)}R · ${r.geo >= 0 ? '+' : ''}${r.geo.toFixed(1)}% / mies. · maks. spadek ${r.dd.toFixed(1)}%`);
     }
     console.log('\n--- Idealny bot: elementy dokładane po kolei ---');
     const IDN = [['F', 'F kopia aplikacji (start)'], ['H', '+ ciągnięcie zysku'], ['H|LT', '+ filtr podwójnego dołka'], ['Hbe|LT', '+ stop na wejście po 3 godz. bez +0,5R'],

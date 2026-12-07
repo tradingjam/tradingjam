@@ -363,16 +363,35 @@ async function copyFills(key, st, barsFor, byBase, now) {
   st.pending = st.pending || [];
   for (const o of [...st.pending]) {
     const f = limitFill(o, (await barsFor(o.sym)) || [], now);
-    if (f && (o.side === 'LONG' ? f.px <= o.stop : f.px >= o.stop)) { st.log.unshift(`${stamp(now)} zlecenie ${o.base} ${o.side} anulowane – cena przeskoczyła stop`); st.pending = st.pending.filter(x => x !== o); continue; }
+    const sh = (st.shadow || []).find(x => x.id === o.id);
+    if (f && (o.side === 'LONG' ? f.px <= o.stop : f.px >= o.stop)) { if (sh) sh.status = 'anulowane'; st.log.unshift(`${stamp(now)} zlecenie ${o.base} ${o.side} anulowane – cena przeskoczyła stop`); st.pending = st.pending.filter(x => x !== o); continue; }
     if (f) {
-      const r = copyOpen(st, o, f.px, f.t, byBase, key);
+      const r = copyOpen(st, o, f.px, f.t, byBase, key); if (sh) sh.status = typeof r === 'string' ? 'pominięte' : 'wykonane';
       if (typeof r === 'string') st.log.unshift(`${stamp(now)} zlecenie ${o.base} ${o.side} wykonane, ale pominięte: ${r}`);
       else if (COPY_CHART[key]) await copyChart(key, o, 'WEJŚCIE – zlecenie z limitem wykonane', { entry: f.px, entryLabel: 'wejście', checks: `scenariusz z aplikacji · ${IV_LABEL[o.iv] || o.iv} · układ 2:1` }, st);
       st.pending = st.pending.filter(x => x !== o);
     } else if (now >= o.expires) {
+      if (sh) sh.status = 'wygasło';
       st.log.unshift(`${stamp(now)} zlecenie z limitem ${o.base} ${o.side} po ${o.limit.toPrecision(5)} wygasło – cena nie wróciła`);
       st.pending = st.pending.filter(x => x !== o);
     }
+  }
+}
+// Pomiar „co by było przy wejściu od razu” dla zleceń z limitem (tylko statystyka, nie zmienia pozycji ani salda).
+// Cel i stop jak w aplikacji, bez ciągnięcia zysku i bez kosztów; stop i cel w tej samej świecy = stop (ostrożnie).
+async function shadowResolve(st, barsFor, now) {
+  for (const s of st.shadow || []) {
+    if (s.r !== null) continue;
+    const bars = (await barsFor(s.sym)) || []; const L = s.side === 'LONG', risk = Math.abs(s.mkt - s.stop); if (!(risk > 0)) { s.r = 0; continue; }
+    let last = null;
+    for (const b of bars) {
+      if (b.t < s.placedAt) continue; if (b.t + b.dur > now) break;
+      if (b.t >= s.end) { if (last !== null) { s.r = +((L ? last - s.mkt : s.mkt - last) / risk).toFixed(2); s.how = 'czas minął'; } break; }
+      if (L ? b.l <= s.stop : b.h >= s.stop) { s.r = -1; s.how = 'stop'; break; }
+      if (L ? b.h >= s.mktTgt : b.l <= s.mktTgt) { s.r = +(Math.abs(s.mktTgt - s.mkt) / risk).toFixed(2); s.how = 'cel'; break; }
+      last = b.c;
+    }
+    if (s.r === null && now > s.end + 6 * 36e5) { s.r = last !== null ? +((L ? last - s.mkt : s.mkt - last) / risk).toFixed(2) : 0; s.how = 'czas minął (dane)'; }
   }
 }
 // Poziom przy celu: dołki (szczyty) lokalne z ±2 świec w ostatnich 48 zamkniętych świecach 1h; ≥ 2 w odległości ≤ 0,25 ATR = wsparcie (opór).
@@ -431,6 +450,9 @@ async function copyEntries(key, st, hist, byBase, now, skip) {
         const o = { id: `${now}-${live.sym}`, pickId: p.id, pickT: p.t, base: p.base, sym: live.sym, side: p.dir, iv: p.iv, end: p.end, placedAt: now, expires: Math.min(now + valid, p.end), p: p.p, lift: p.lift,
           limit: lim, target: tgt, stop, why, fillType: 'limit', spreadPct: null };
         st.pending.push(o);
+        // pomiar (bez wpływu na handel): co by było przy wejściu od razu po cenie rynkowej z celem z aplikacji
+        st.shadow = st.shadow || []; st.shadow.unshift({ id: o.id, base: p.base, sym: live.sym, side: p.dir, iv: p.iv, placedAt: now, end: p.end, mkt: e, mktTgt: p.target * kk, stop, limit: lim, status: 'czeka', r: null });
+        if (st.shadow.length > 300) st.shadow.length = 300;
         if (COPY_CHART[key]) await copyChart(key, o, 'zlecenie z limitem – czeka na lepszą cenę', { entry: lim, entryLabel: 'limit', checks: `cena teraz ${e.toPrecision(5)} · ważne ${valid / 36e5} godz. · ${IV_LABEL[o.iv] || o.iv}` });
         st.log.unshift(`${stamp(now)} ${p.base} ${p.dir} (${IV_LABEL[p.iv] || p.iv}): ${why}, ważne ${valid / 36e5} godz.`);
         skip('czeka zlecenie z limitem'); continue;
@@ -721,6 +743,7 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
   if (st.day.startEquity === undefined) st.day.startEquity = st.day.startBalance || st.balance; // stary format
   // 0b. konto F: wykonanie / wygaśnięcie zleceń z limitem (przed rozliczeniem – nowa pozycja rozlicza się od świecy wejścia)
   if (ACCOUNTS[key].copy) { CHART_RES = res; await copyFills(key, st, barsFor, byBase, now); }
+  if (ACCOUNTS[key].pull) { try { await shadowResolve(st, barsFor, now); } catch (e) { console.log('pomiar limitów: błąd', e.message); } }
   if (ACCOUNTS[key].trader && ACCOUNTS[key].early) await traderConfirm(key, st, res, barsFor, now);
   else if (ACCOUNTS[key].trader) await traderWatch(key, st, res, barsFor, byBase, now);
   // 1. rozliczanie
