@@ -926,6 +926,8 @@ export default function App() {
     } catch (e) { setStatus(''); setErr('Nie udało się pobrać wyników z serwera (' + e.message + ').'); }
   }, [localScan]);
 
+  // licznik zakładek w wersji web (GoatCounter) – tylko statystyka wejść, bez wpływu na wyniki
+  useEffect(() => { try { if (typeof window !== 'undefined' && window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: '/tab/' + tab, title: tab, event: false }); } catch (e) { } }, [tab]);
   useEffect(() => { load(); }, []);
   // Bybit blokuje serwery skanera, więc listę coinów z Bybit pobiera urządzenie użytkownika
   useEffect(() => { X.bybitBases().then(set => { if (set && set.size) setBybitSet(set); }).catch(() => { }); }, []);
