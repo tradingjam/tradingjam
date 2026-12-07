@@ -1,0 +1,62 @@
+name: Alarm – bot lub skan nie działa
+
+# Co godzinę sprawdza, czy skan i bot publikują świeże dane w gałęzi "data".
+# Gdy dane są starsze niż 3 godz., wysyła wiadomość na Telegram (po 3, 12 i 24 godz. przerwy – bez spamu co godzinę).
+# Wiadomość idzie na TELEGRAM_ADMIN_CHAT_ID, a gdy go nie ma – na TELEGRAM_CHAT_ID.
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Wyślij wiadomość testową'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Sprawdzenie świeżości danych
+        env:
+          REPO: ${{ github.repository }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_ADMIN_CHAT_ID || secrets.TELEGRAM_CHAT_ID }}
+          TEST: ${{ inputs.test }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, calendar, urllib.request, urllib.parse
+          base = f"https://raw.githubusercontent.com/{os.environ['REPO']}/data/"
+          now = time.time()
+          def get(name):
+              try:
+                  with urllib.request.urlopen(base + name + f"?t={int(now)}", timeout=30) as r: return json.load(r)
+              except Exception as e:
+                  print('błąd pobierania', name, e); return None
+          res, bot = get('results.json'), get('bot.json')
+          def iso(s):
+              try: return calendar.timegm(time.strptime(s[:19], '%Y-%m-%dT%H:%M:%S'))
+              except Exception: return None
+          scan_t = iso(res['generatedAt']) if res and res.get('generatedAt') else None
+          bot_t = bot['updatedAt'] / 1000 if bot and bot.get('updatedAt') else None
+          age = lambda t: (now - t) / 3600 if t else 999
+          a_scan, a_bot = age(scan_t), age(bot_t)
+          print(f"skan: {a_scan:.1f} godz. temu · bot: {a_bot:.1f} godz. temu")
+          msgs = []
+          for name, a in (('Skan rynku', a_scan), ('Boty', a_bot)):
+              # alarm tylko przy przekroczeniu progu (3, 12, 24 godz.), żeby nie wysyłać co godzinę
+              if any(th <= a < th + 1 for th in (3, 12, 24)):
+                  msgs.append(f"⚠️ {name}: brak nowych danych od {a:.0f} godz.")
+          if os.environ.get('TEST') == 'true':
+              msgs.append(f"✅ Test alarmu TradingJam. Skan {a_scan:.1f} godz. temu, boty {a_bot:.1f} godz. temu.")
+          if msgs:
+              text = "\n".join(msgs) + ("" if os.environ.get('TEST') == 'true' and len(msgs) == 1 else "\nSprawdź zakładkę Actions w repozytorium (Skan rynku).")
+              tok, chat = os.environ.get('TELEGRAM_TOKEN'), os.environ.get('CHAT')
+              if not tok or not chat: print('brak sekretów Telegram'); raise SystemExit(1)
+              data = urllib.parse.urlencode({'chat_id': chat, 'text': text}).encode()
+              with urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage", data, timeout=30) as r: print('wysłano', r.status)
+          PY

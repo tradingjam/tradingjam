@@ -826,6 +826,7 @@ function BotScreen({ onBack }) {
         {b.desc ? <Text style={s.small}>{b.desc}</Text> : null}
         <Text style={{ color: C.text, fontSize: 28, fontWeight: '900', marginTop: 6 }}>{eq.toFixed(2)} USDT</Text>
         <Text style={{ color: chg >= 0 ? C.up : C.down, fontWeight: '800' }}>{chg >= 0 ? '+' : ''}{chg.toFixed(2)}% od startu · {days.toFixed(0)} dni · największy spadek {(dd * 100).toFixed(1)}%</Text>
+        {b.realistic ? <Text style={s.small}>Realistycznie (większy poślizg na mało płynnych coinach): <Text style={{ color: b.realistic.pct >= 0 ? C.up : C.down, fontWeight: '800' }}>{b.realistic.balance.toFixed(0)} $ ({b.realistic.pct >= 0 ? '+' : ''}{b.realistic.pct.toFixed(1)}%)</Text></Text> : null}
         <View style={{ marginTop: 10 }}><Sparkline data={b.equity.map(e => e[2])} h={60} /></View>
         <Text style={[s.li, { marginTop: 8 }]}>Zamknięte: <Text style={{ fontWeight: '800' }}>{n}</Text> · na plus: {wins} ({n ? pct0(wins / n) : '–'})</Text>
         <Text style={s.li}>Wynik zamkniętych: <Text style={{ color: sumNet >= 0 ? C.up : C.down, fontWeight: '800' }}>{sumNet >= 0 ? '+' : ''}{sumNet.toFixed(2)} USDT</Text> · opłaty i poślizg: −{fees.toFixed(2)} USDT</Text>

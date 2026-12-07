@@ -349,6 +349,7 @@ function copyOpen(st, o, entry, t, byBase, key) {
   if (!(qty > 0) || !isFinite(qty)) return 'zła wielkość pozycji';
   const ext = A.trail && o.pickT ? Math.max(0, o.end - o.pickT) : A.trader ? TR.H : 0;
   const pos = { id: `${t}-${o.sym}`, base: o.base, sym: o.sym, side: o.side, iv: o.iv, mode: o.mode || (A.trail ? 'copytrail' : 'copy'), openedAt: t, end: o.end + ext,
+    qv: (byBase.get(E.cleanBase(o.base)) || {}).qv ?? null,
     ...(A.trail ? { trail: true, rDist: dist, best: entry } : {}),
     ...(A.trader ? { trail: true, rDist: dist, best: entry, lockHalf: o.target } : {}),
     entry, qty, target: o.target, stop: o.stop, p: o.p || 0, ev: 0, lift: o.lift || 0, costR: +(costPerUnit(entry) / dist).toFixed(3),
@@ -393,6 +394,23 @@ async function shadowResolve(st, barsFor, now) {
     }
     if (s.r === null && now > s.end + 6 * 36e5) { s.r = last !== null ? +((L ? last - s.mkt : s.mkt - last) / risk).toFixed(2) : 0; s.how = 'czas minął (dane)'; }
   }
+}
+// Wynik „realistyczny” (tylko statystyka, nie zmienia salda): dodatkowy poślizg zależny od płynności coina,
+// na wejściu po cenie rynkowej i na wyjściu stopem / ciągniętym stopem / po czasie (cel = zlecenie z limitem, bez poślizgu).
+function slipTier(qv) { if (!(qv > 0)) return 0.002; return qv >= 50e6 ? 0.0005 : qv >= 10e6 ? 0.001 : qv >= 2e6 ? 0.002 : 0.004; }
+function realistic(st, key, byBase) {
+  const venueX = ACCOUNTS[key].venue === 'kraken' ? 1.5 : 1;
+  const start = st.balance - st.closed.reduce((q, c) => q + (c.net || 0), 0);
+  let extra = 0;
+  for (const c of st.closed) {
+    if (!(c.qty > 0)) continue;
+    const qv = c.qv ?? (byBase.get(E.cleanBase(c.base)) || {}).qv, x = slipTier(qv) * venueX;
+    const inX = c.fillType === 'limit' ? 0 : x, outX = c.reason === 'cel' ? 0 : x;
+    extra += (c.entry * inX + c.exit * outX) * c.qty;
+  }
+  const bal = st.balance - extra;
+  st.realistic = { balance: +bal.toFixed(2), extraCost: +extra.toFixed(2), pct: +((bal / start - 1) * 100).toFixed(2), n: st.closed.length,
+    note: 'dodatkowy poślizg 0,05–0,4% na stronę wg obrotu coina (Kraken ×1,5), cel bez poślizgu' };
 }
 // Poziom przy celu: dołki (szczyty) lokalne z ±2 świec w ostatnich 48 zamkniętych świecach 1h; ≥ 2 w odległości ≤ 0,25 ATR = wsparcie (opór).
 // Zwraca poziom, jeśli leży ±0,5 ATR od celu (np. short z celem na podwójnym dołku), inaczej null. Ta sama zasada co levelAt w scripts/backtest-top.js.
@@ -761,6 +779,7 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
       if (net < 0 && STORY_NAME[key]) await lossChart(key, st.closed[0], res);
     }
   }
+  try { realistic(st, key, byBase); } catch (e) { console.log('wynik realistyczny: błąd', e.message); }
   // 2. dzienny limit straty – na equity (saldo + wynik otwartych pozycji po kosztach), blokada do końca dnia
   const equity = st.balance + unrealized(st, byBase);
   const dlp = ACCOUNTS[key].dailyLossPct || BASE.dailyLossPct;
