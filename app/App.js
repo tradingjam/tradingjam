@@ -548,11 +548,12 @@ function ScenarioChart({ coin, iv, a, mode }) {
     if (!k || !w) return <Text style={[s.small, { textAlign: 'center', marginTop: 40 }]}>Ładowanie wykresu…</Text>;
     const n0 = Math.max(0, k.c.length - N), idx = []; for (let i = n0; i < k.c.length; i++) idx.push(i);
     const now = k.c[k.c.length - 1];
-    // skala: cel, stop i ostatnie 24 świece (starsze, dalekie świece mogą wyjść poza wykres)
+    // strefy liczone od ceny, przy której policzono scenariusz (skan); linia przerywana = cena teraz
+    const base = a.price > 0 ? a.price : now;
+    // skala: cel, stop, cena teraz i ostatnie 24 świece + zapas na napisy (starsze, dalekie świece mogą wyjść poza wykres)
     const rec = idx.slice(-24);
-    let lo = Math.min(d.stop, d.target, ...rec.map(i => k.l[i])), hi = Math.max(d.stop, d.target, ...rec.map(i => k.h[i]));
-    const span = Math.max(hi - lo, Math.abs(d.target - now) * 2.2, Math.abs(d.stop - now) * 2.2), mid = (hi + lo) / 2;
-    lo = mid - span * 0.56; hi = mid + span * 0.56;
+    let lo = Math.min(d.stop, d.target, now, base, ...rec.map(i => k.l[i])), hi = Math.max(d.stop, d.target, now, base, ...rec.map(i => k.h[i]));
+    const span0 = hi - lo; lo -= span0 * 0.2; hi += span0 * 0.2;
     const plotW = w - PR, histW = plotW * 0.6, futW = plotW - histW, cw = histW / idx.length;
     const Y = v => (hi - v) / (hi - lo) * H, xNow = histW;
     const box = (y1, y2, col) => ({ position: 'absolute', left: xNow, width: futW, top: Math.min(Y(y1), Y(y2)), height: Math.max(2, Math.abs(Y(y1) - Y(y2))), backgroundColor: col + '30' });
@@ -562,12 +563,13 @@ function ScenarioChart({ coin, iv, a, mode }) {
       .map(([v, col, txt]) => ({ y: Y(v), col, txt })).sort((p, q) => p.y - q.y);
     for (let i = 1; i < tags.length; i++) if (tags[i].y - tags[i - 1].y < 26) tags[i].y = tags[i - 1].y + 26;
     // procenty: w strefie, a gdy strefa za niska – nad celem / pod stopem
-    const tY = Y(d.target), sY = Y(d.stop), nY = Y(now), tUp = tY < nY;
-    const tLbl = Math.abs(tY - nY) > 48 ? (tY + nY) / 2 - 18 : tUp ? tY - 42 : tY + 6;
-    const sLbl = Math.abs(sY - nY) > 48 ? (sY + nY) / 2 - 18 : tUp ? sY + 6 : sY - 42;
+    const tY = Y(d.target), sY = Y(d.stop), nY = Y(base), tUp = tY < nY;
+    const clampL = v => Math.max(0, Math.min(H - 40, v));
+    const tLbl = clampL(Math.abs(tY - nY) > 48 ? (tY + nY) / 2 - 18 : tUp ? tY - 42 : tY + 6);
+    const sLbl = clampL(Math.abs(sY - nY) > 48 ? (sY + nY) / 2 - 18 : tUp ? sY + 6 : sY - 42);
     return (
       <View style={{ height: H, overflow: 'hidden' }}>
-        <View style={box(now, d.target, C.up)} /><View style={box(now, d.stop, C.down)} />
+        <View style={box(base, d.target, C.up)} /><View style={box(base, d.stop, C.down)} />
         {idx.map((i, j) => {
           const o = k.o[i], c = k.c[i], col = c >= o ? C.up : C.down, x = j * cw;
           return (
@@ -609,6 +611,7 @@ function ScenarioChart({ coin, iv, a, mode }) {
       </View>
       <Text style={[s.small, { marginBottom: 10 }]}>Szansa, że w ciągu {hzTxt(a.horizonTxt)} cena dojdzie najpierw do celu, a nie do stopu.</Text>
       <View onLayout={e => setW(e.nativeEvent.layout.width)}>{body()}</View>
+      {k && a.price > 0 && Math.abs(k.c[k.c.length - 1] / a.price - 1) > 0.01 ? <Text style={[s.meta, { color: C.warn, marginTop: 4 }]}>Cena od wyliczenia scenariusza: {sgn((k.c[k.c.length - 1] / a.price - 1) * 100)} (strefy liczone od ceny ze skanu {fmtPrice(a.price)})</Text> : null}
       {w ? <View style={{ flexDirection: 'row', marginTop: 4, marginBottom: 8, width: w - PR }}>
         <Text style={[s.meta, { fontSize: 10, width: (w - PR) * 0.6, textAlign: 'right', paddingRight: 4 }]}>teraz</Text>
         <Text style={[s.meta, { fontSize: 10, flex: 1, textAlign: 'right' }]}>+{hzTxt(a.horizonTxt)}</Text>

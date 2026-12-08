@@ -559,5 +559,7 @@
  "Szansa, że w ciągu ": "Chance that within ",
  " cena dojdzie najpierw do celu, a nie do stopu.": " the price hits the target before the stop.",
  " · strefy pokazują cel i stop na czas scenariusza": " · zones show the target and stop for the scenario's time",
- "świece {barIv}": "candles {barIv}"
+ "świece {barIv}": "candles {barIv}",
+ "Cena od wyliczenia scenariusza: ": "Price since the scenario was calculated: ",
+ " (strefy liczone od ceny ze skanu ": " (zones start from the scan price "
 }
