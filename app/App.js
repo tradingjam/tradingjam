@@ -79,6 +79,9 @@ function applyTheme(t) {
   Object.assign(C, THEMES[t]); themeNow = t; s = makeStyles();
   try { if (typeof document !== 'undefined') { document.body.style.backgroundColor = C.bg; document.documentElement.style.backgroundColor = C.bg; } } catch (e) { }
 }
+// horyzont z danych skanu jest po polsku („24 godz.”) – w aplikacji pokazujemy etykietę z CFG (tłumaczoną w wersji EN)
+const HZ_IV = { ['24 go' + 'dz.']: '1h', ['3 d' + 'ni']: '4h', ['14 d' + 'ni']: '1d' };
+const hzTxt = t => (E.CFG[HZ_IV[t]] && E.CFG[HZ_IV[t]].horizonTxt) || t;
 const dirColor = d => (d === 'LONG' ? C.up : C.down);
 
 // ---------- Małe komponenty ----------
@@ -237,7 +240,7 @@ function MismatchNote({ coin, a, mode }) {
   if (!d.weak && d.p > be + 0.02 && !a.regime) return null; // procent zgadza się z trendem – nie ma czego tłumaczyć
   const dir = up ? 'LONG' : 'SHORT';
   const pts = [];
-  pts.push(`Procent nie odpowiada na pytanie „czy cena ${up ? 'wzrośnie' : 'spadnie'}?”, tylko: czy w ciągu ${a.horizonTxt} dojdzie do celu ${sgn(d.movePct)}, ZANIM dotknie stopu ${sgn(d.stopPct)}. Trend może trwać, a cena i tak po drodze wybije stop.`);
+  pts.push(`Procent nie odpowiada na pytanie „czy cena ${up ? 'wzrośnie' : 'spadnie'}?”, tylko: czy w ciągu ${hzTxt(a.horizonTxt)} dojdzie do celu ${sgn(d.movePct)}, ZANIM dotknie stopu ${sgn(d.stopPct)}. Trend może trwać, a cena i tak po drodze wybije stop.`);
   if (d.mode === 'big') pts.push(`W układzie 2:1 cel jest daleko, więc trafia rzadko – wynik 30–40% to normalna wartość. Liczy się, czy procent przekracza próg ${pct0(be)}.`);
   if (d.mode === 'safe') pts.push(`W układzie 1:2 stop jest 2× dalej niż cel, więc potrzeba aż ${pct0(be)} trafień, żeby wyjść na zero.`);
   if (d.hist !== null && d.hist !== undefined) pts.push(`W historii ${coin.base} taki ruch zdarzał się w ${pct0(d.hist)} przypadków. Teraz statystyka daje ${pct0(d.p)} – ${d.p >= d.hist ? 'trochę więcej' : 'mniej'} niż zwykle, czyli obecny układ wykresu ${d.p >= d.hist ? 'lekko sprzyja' : 'nie sprzyja'} temu scenariuszowi.`);
@@ -583,7 +586,7 @@ function TrendCard({ a, coin }) {
       ) : null}
       <Text style={s.small}>
         {b.p === null ? 'Za mało podobnych sytuacji w historii coina, żeby policzyć szansę. ' : 'Szansa, że '}
-        {b.p === null ? '' : <>w ciągu {a.horizonTxt} cena zamknie się <Text style={{ color: C.text, fontWeight: '700' }}>{up ? 'pod' : 'nad'} swoją średnią</Text> – czyli trend {up ? 'wzrostowy' : 'spadkowy'} zostanie przełamany. Średnia jest teraz na {fmtPrice(b.level)} ({sgn(dist)}), ale <Text style={{ color: C.text, fontWeight: '700' }}>przesuwa się za ceną</Text>{Math.abs(dist) > 5 ? ` – gdy cena ${up ? 'przestaje rosnąć' : 'przestaje spadać'}, średnia ją dogania, więc do przełamania nie jest potrzebny ruch o ${Math.abs(dist).toFixed(0)}%` : ''}.</>}
+        {b.p === null ? '' : <>w ciągu {hzTxt(a.horizonTxt)} cena zamknie się <Text style={{ color: C.text, fontWeight: '700' }}>{up ? 'pod' : 'nad'} swoją średnią</Text> – czyli trend {up ? 'wzrostowy' : 'spadkowy'} zostanie przełamany. Średnia jest teraz na {fmtPrice(b.level)} ({sgn(dist)}), ale <Text style={{ color: C.text, fontWeight: '700' }}>przesuwa się za ceną</Text>{Math.abs(dist) > 5 ? ` – gdy cena ${up ? 'przestaje rosnąć' : 'przestaje spadać'}, średnia ją dogania, więc do przełamania nie jest potrzebny ruch o ${Math.abs(dist).toFixed(0)}%` : ''}.</>}
       </Text>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
         <Text style={[s.small, why ? { color: C.warn } : null]}>
@@ -637,8 +640,8 @@ function Detail({ coin, iv0, mode0, onBack }) {
 
       {!ok ? <Text style={[s.small, { marginTop: 12 }]}>{a && a.error ? errText(a.error) : 'Brak danych dla tego trybu – poczekaj na kolejny skan.'}</Text> : (
         <View>
-          <Text style={s.h3}>Scenariusze na {a.horizonTxt}</Text>
-          {a.src ? <Text style={s.small}>{coin.base} jest młodym coinem (za mało dłuższych świec), więc prognoza {a.horizonTxt} jest liczona ze świec {a.src === '1h' ? '1-godzinnych' : '4-godzinnych'}.</Text> : null}
+          <Text style={s.h3}>Scenariusze na {hzTxt(a.horizonTxt)}</Text>
+          {a.src ? <Text style={s.small}>{coin.base} jest młodym coinem (za mało dłuższych świec), więc prognoza {hzTxt(a.horizonTxt)} jest liczona ze świec {a.src === '1h' ? '1-godzinnych' : '4-godzinnych'}.</Text> : null}
           <VerdictBox d={E.dirOf(a, mode)} coin={coin} a={a} />
           {E.dirOf(a, mode).tooWide ? null : <MismatchNote coin={coin} a={a} mode={mode} />}
           <RegimeNote coin={coin} a={a} />
@@ -653,7 +656,7 @@ function Detail({ coin, iv0, mode0, onBack }) {
             const L = E.dirOf(a, mode, 'long'), S = E.dirOf(a, mode, 'short');
             if (L.tooWide || S.tooWide) return null;
             const first = L.weak === S.weak ? (L.p >= S.p ? 'L' : 'S') : (L.weak ? 'S' : 'L');
-            const cards = [<ScenarioCard key="L" coin={coin} d={L} horizonTxt={a.horizonTxt} />, <ScenarioCard key="S" coin={coin} d={S} horizonTxt={a.horizonTxt} />];
+            const cards = [<ScenarioCard key="L" coin={coin} d={L} horizonTxt={hzTxt(a.horizonTxt)} />, <ScenarioCard key="S" coin={coin} d={S} horizonTxt={hzTxt(a.horizonTxt)} />];
             return first === 'L' ? cards : cards.reverse();
           })()}
           <TrendCard a={a} coin={coin} />

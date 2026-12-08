@@ -547,5 +547,8 @@
  "BTC jest w trendzie spadkowym, a to LONG": "BTC is in a downtrend and this is a LONG",
  ". Takie scenariusze trafiają u nas rzadziej – sprawdź „Względem trendu BTC” w zakładce Wyniki.": ". Such scenarios hit less often in our results – see “Relative to the BTC trend” in the Results tab.",
  "cena · ostatnie 48 godz.": "price · last 48h",
- "Czas": "Time"
+ "Czas": "Time",
+ "↗ wzrostowy": "↗ uptrend",
+ "↘ spadkowy": "↘ downtrend",
+ "'rzadziej'} o {": "'less often'} by {"
 }
