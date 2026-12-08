@@ -538,50 +538,56 @@ function ScenarioChart({ coin, iv, a, mode }) {
   }, [coin.ex, coin.sym, barIv]);
   const d = side === 'LONG' ? L : S;
   if (d.tooWide) return null;
-  const H = 280, PR = 92, N = 56, HB = Math.max(6, Math.round((HZ_H[iv] || 24) / (BAR_H[barIv] || 1)));
+  const H = 280, PR = 80, N = 48, HB = Math.max(6, Math.round((HZ_H[iv] || 24) / (BAR_H[barIv] || 1)));
   const body = () => {
     if (err) return <Text style={[s.small, { textAlign: 'center', marginTop: 40 }]}>Nie udało się pobrać świec z giełdy.</Text>;
     if (!k || !w) return <Text style={[s.small, { textAlign: 'center', marginTop: 40 }]}>Ładowanie wykresu…</Text>;
     const n0 = Math.max(0, k.c.length - N), idx = []; for (let i = n0; i < k.c.length; i++) idx.push(i);
-    const now = k.c[k.c.length - 1], up = d.dir === 'LONG';
-    let lo = Math.min(d.stop, d.target, ...idx.map(i => k.l[i])), hi = Math.max(d.stop, d.target, ...idx.map(i => k.h[i]));
-    const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
-    const plotW = w - PR, slots = idx.length + HB, cw = plotW / slots;
-    const Y = v => (hi - v) / (hi - lo) * H, xNow = idx.length * cw;
-    const pTarget = d.p, pRest = 1 - d.p;
-    const box = (y1, y2, col) => ({ position: 'absolute', left: xNow, width: plotW - xNow, top: Math.min(Y(y1), Y(y2)), height: Math.abs(Y(y1) - Y(y2)), backgroundColor: col + '2b' });
-    const hline = (v, col, dashed) => <View style={{ position: 'absolute', left: dashed ? 0 : xNow, right: PR - 6, top: Y(v), borderTopWidth: 2, borderTopColor: col, borderStyle: dashed ? 'dashed' : 'solid' }} />;
-    const tag = (v, col, txt) => (
-      <View style={{ position: 'absolute', right: 0, top: Y(v) - 11, width: PR - 4, height: 22, borderRadius: 6, backgroundColor: col, justifyContent: 'center', paddingHorizontal: 5 }}>
-        <Text style={{ color: C.bg, fontSize: 10, fontWeight: '900' }} numberOfLines={1}>{txt}</Text>
-      </View>
-    );
-    const midT = (Y(now) + Y(d.target)) / 2, midS = (Y(now) + Y(d.stop)) / 2;
+    const now = k.c[k.c.length - 1];
+    // skala: cel, stop i ostatnie 24 świece (starsze, dalekie świece mogą wyjść poza wykres)
+    const rec = idx.slice(-24);
+    let lo = Math.min(d.stop, d.target, ...rec.map(i => k.l[i])), hi = Math.max(d.stop, d.target, ...rec.map(i => k.h[i]));
+    const span = Math.max(hi - lo, Math.abs(d.target - now) * 2.2, Math.abs(d.stop - now) * 2.2), mid = (hi + lo) / 2;
+    lo = mid - span * 0.56; hi = mid + span * 0.56;
+    const plotW = w - PR, histW = plotW * 0.6, futW = plotW - histW, cw = histW / idx.length;
+    const Y = v => (hi - v) / (hi - lo) * H, xNow = histW;
+    const box = (y1, y2, col) => ({ position: 'absolute', left: xNow, width: futW, top: Math.min(Y(y1), Y(y2)), height: Math.max(2, Math.abs(Y(y1) - Y(y2))), backgroundColor: col + '30' });
+    const hline = (v, col, dashed) => <View style={{ position: 'absolute', left: dashed ? 0 : xNow, width: dashed ? plotW : futW, top: Y(v), borderTopWidth: 2, borderTopColor: col, borderStyle: dashed ? 'dashed' : 'solid' }} />;
+    // etykiety po prawej: rozsunięte, żeby się nie nakładały
+    const tags = [[d.target, C.up, `${d.dir === 'LONG' ? 'TP' : 'TP'} ${sgn(d.movePct)}`], [now, C.text, fmtPrice(now)], [d.stop, C.down, `SL ${sgn(d.stopPct)}`]]
+      .map(([v, col, txt]) => ({ y: Y(v), col, txt })).sort((p, q) => p.y - q.y);
+    for (let i = 1; i < tags.length; i++) if (tags[i].y - tags[i - 1].y < 26) tags[i].y = tags[i - 1].y + 26;
+    // procenty: w strefie, a gdy strefa za niska – nad celem / pod stopem
+    const tY = Y(d.target), sY = Y(d.stop), nY = Y(now), tUp = tY < nY;
+    const tLbl = Math.abs(tY - nY) > 48 ? (tY + nY) / 2 - 18 : tUp ? tY - 42 : tY + 6;
+    const sLbl = Math.abs(sY - nY) > 48 ? (sY + nY) / 2 - 18 : tUp ? sY + 6 : sY - 42;
     return (
-      <View style={{ height: H }}>
+      <View style={{ height: H, overflow: 'hidden' }}>
         <View style={box(now, d.target, C.up)} /><View style={box(now, d.stop, C.down)} />
         {idx.map((i, j) => {
-          const o = k.o[i], c = k.c[i], g = c >= o, col = g ? C.up : C.down, x = j * cw;
+          const o = k.o[i], c = k.c[i], col = c >= o ? C.up : C.down, x = j * cw;
           return (
             <View key={i}>
               <View style={{ position: 'absolute', left: x + cw / 2 - 0.5, width: 1, top: Y(k.h[i]), height: Math.max(1, Y(k.l[i]) - Y(k.h[i])), backgroundColor: col }} />
-              <View style={{ position: 'absolute', left: x + cw * 0.18, width: Math.max(1, cw * 0.64), top: Y(Math.max(o, c)), height: Math.max(1, Math.abs(Y(o) - Y(c))), backgroundColor: col }} />
+              <View style={{ position: 'absolute', left: x + cw * 0.15, width: Math.max(1, cw * 0.7), top: Y(Math.max(o, c)), height: Math.max(1, Math.abs(Y(o) - Y(c))), backgroundColor: col }} />
             </View>
           );
         })}
         <View style={{ position: 'absolute', left: xNow, top: 0, bottom: 0, borderLeftWidth: 1, borderLeftColor: C.mute, borderStyle: 'dashed' }} />
         {hline(d.target, C.up)}{hline(d.stop, C.down)}{hline(now, C.text, true)}
-        <View style={{ position: 'absolute', left: xNow + 6, right: PR + 2, top: midT - 18, alignItems: 'center' }}>
-          <Text style={{ color: C.up, fontWeight: '900', fontSize: 20 }}>{pct0(pTarget)}</Text>
+        <View style={{ position: 'absolute', left: xNow, width: futW, top: tLbl, alignItems: 'center' }}>
+          <Text style={{ color: C.up, fontWeight: '900', fontSize: 20 }}>{pct0(d.p)}</Text>
           <Text style={{ color: C.up, fontSize: 10, fontWeight: '700' }}>cel najpierw</Text>
         </View>
-        <View style={{ position: 'absolute', left: xNow + 6, right: PR + 2, top: midS - 18, alignItems: 'center' }}>
-          <Text style={{ color: C.down, fontWeight: '900', fontSize: 20 }}>{pct0(pRest)}</Text>
+        <View style={{ position: 'absolute', left: xNow, width: futW, top: sLbl, alignItems: 'center' }}>
+          <Text style={{ color: C.down, fontWeight: '900', fontSize: 20 }}>{pct0(1 - d.p)}</Text>
           <Text style={{ color: C.down, fontSize: 10, fontWeight: '700' }}>stop albo brak celu</Text>
         </View>
-        {tag(d.target, C.up, `${up ? '' : ''}${fmtPrice(d.target)} ${sgn(d.movePct)}`)}{tag(d.stop, C.down, `${fmtPrice(d.stop)} ${sgn(d.stopPct)}`)}{tag(now, C.text, fmtPrice(now))}
-        <Text style={{ position: 'absolute', left: xNow + 4, bottom: -18, color: C.mute, fontSize: 10 }}>teraz</Text>
-        <Text style={{ position: 'absolute', right: PR + 2, bottom: -18, color: C.mute, fontSize: 10 }}>+{hzTxt(a.horizonTxt)}</Text>
+        {tags.map((g, i) => (
+          <View key={i} style={{ position: 'absolute', right: 0, top: Math.min(H - 22, Math.max(0, g.y - 11)), width: PR - 6, height: 22, borderRadius: 11, backgroundColor: g.col, justifyContent: 'center', alignItems: 'center' }}>
+            <Text style={{ color: C.bg, fontSize: 10, fontWeight: '900' }} numberOfLines={1}>{g.txt}</Text>
+          </View>
+        ))}
       </View>
     );
   };
@@ -598,7 +604,11 @@ function ScenarioChart({ coin, iv, a, mode }) {
         </View>
       </View>
       <Text style={[s.small, { marginBottom: 10 }]}>Szansa, że w ciągu {hzTxt(a.horizonTxt)} cena dojdzie najpierw do celu, a nie do stopu.</Text>
-      <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ marginBottom: 22 }}>{body()}</View>
+      <View onLayout={e => setW(e.nativeEvent.layout.width)}>{body()}</View>
+      {w ? <View style={{ flexDirection: 'row', marginTop: 4, marginBottom: 8, width: w - PR }}>
+        <Text style={[s.meta, { fontSize: 10, width: (w - PR) * 0.6, textAlign: 'right', paddingRight: 4 }]}>teraz</Text>
+        <Text style={[s.meta, { fontSize: 10, flex: 1, textAlign: 'right' }]}>+{hzTxt(a.horizonTxt)}</Text>
+      </View> : null}
       <Text style={[s.meta, { fontSize: 10 }]}>świece {barIv} · {coin.ex === 'bingx' ? 'BingX' : coin.ex === 'okx' ? 'OKX' : coin.ex === 'bybit' ? 'Bybit' : 'Binance'} · strefy pokazują cel i stop na czas scenariusza</Text>
     </View>
   );
