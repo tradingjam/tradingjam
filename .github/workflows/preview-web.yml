@@ -1,0 +1,38 @@
+name: Podgląd wersji web (bez publikacji)
+
+# Buduje wersję web z wybranej gałęzi i zapisuje ją jako artefakt – nic nie publikuje na stronie.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Projekt Expo
+        run: |
+          npx --yes create-expo-app@latest build --template blank --no-install
+          cp -r app/* build/
+          cd build
+          npm install
+          npx expo install react-dom react-native-web @expo/metro-runtime
+          sed -i "s#https://raw.githubusercontent.com/TWOJ_LOGIN/tradingjam/data/results.json#https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/results.json#" App.js
+          node ../scripts/make-en.js . --switch
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('app.json'));j.expo.experiments={...(j.expo.experiments||{}),baseUrl:'/'+process.argv[1]};fs.writeFileSync('app.json',JSON.stringify(j,null,2))" "${GITHUB_REPOSITORY#*/}"
+      - name: Wersja web
+        run: |
+          cd build
+          npx expo export --platform web --output-dir dist-web
+          node ../scripts/web-meta.js dist-web/index.html "/${GITHUB_REPOSITORY#*/}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-preview
+          path: build/dist-web
+          retention-days: 3
