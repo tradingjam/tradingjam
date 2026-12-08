@@ -15,3 +15,14 @@ jobs:
             --data-urlencode "text=🤖 TradingJam bot podłączony ✅ Od teraz dostaniesz tu każde wejście i wyjście botów (na sucho).")
           echo "HTTP $code"; python3 -c "import json;d=json.load(open('resp.json'));print('ok' if d.get('ok') else 'błąd: '+str(d.get('description')))"
           [ "$code" = "200" ]
+      - name: Wyślij wiadomość testową na kanał EN (jeśli ustawiony)
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID_EN: ${{ secrets.TELEGRAM_CHAT_ID_EN }}
+        run: |
+          if [ -z "$TELEGRAM_CHAT_ID_EN" ]; then echo "Brak sekretu TELEGRAM_CHAT_ID_EN – kanał EN pominięty"; exit 0; fi
+          code=$(curl -s -o resp.json -w "%{http_code}" -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID_EN}" \
+            --data-urlencode "text=🤖 TradingJam bots connected ✅ From now on you'll get every entry and exit of our 3 bots here (paper trading, no real money).")
+          echo "HTTP $code"; python3 -c "import json;d=json.load(open('resp.json'));print('ok' if d.get('ok') else 'błąd: '+str(d.get('description')))"
+          [ "$code" = "200" ]

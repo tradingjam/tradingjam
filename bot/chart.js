@@ -6,6 +6,8 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const fmt = v => v >= 100 ? v.toFixed(2) : v >= 1 ? v.toFixed(4) : v.toPrecision(4);
 
 function chartSVG(k, o) {
+  // wersja angielska (kanał EN): tylko napisy na wykresie
+  const EN = o.lang === 'en', T = w => !EN ? w : ({ 'opór': 'resistance', 'wsparcie': 'support', 'wejście': 'entry', 'wyjście': 'exit', 'cel': 'target', 'stop': 'stop', 'wybicie': 'breakout' })[w] || w;
   const n = Math.min(96, k.c.length), s = k.c.length - n;
   const O = k.o.slice(s), Hh = k.h.slice(s), Lw = k.l.slice(s), Cc = k.c.slice(s), V = (k.v || []).slice(s);
   // EMA20 liczona na całej historii, pokazana na ostatnich n świecach
@@ -31,7 +33,7 @@ function chartSVG(k, o) {
     const [i1, i2] = pts.slice(-2), v1 = arr[i1], v2 = arr[i2], slope = (v2 - v1) / (i2 - i1), xe = n - 1 + FUT, ve = v2 + slope * (xe - i2);
     if (!(ve > lo && ve < hi)) return '';
     return `<line x1="${X(i1)}" y1="${Y(v1)}" x2="${X(xe)}" y2="${Y(ve)}" stroke="${col}" stroke-width="1.8" opacity="0.75"/><circle cx="${X(i1)}" cy="${Y(v1)}" r="4" fill="${col}"/><circle cx="${X(i2)}" cy="${Y(v2)}" r="4" fill="${col}"/>
-      <text x="${X(i2) + 6}" y="${Y(v2) + (label === 'opór' ? -8 : 18)}" font-size="13" font-family="DejaVu Sans, Arial" fill="${col}">${label}</text>`;
+      <text x="${X(i2) + 6}" y="${Y(v2) + (label === 'opór' ? -8 : 18)}" font-size="13" font-family="DejaVu Sans, Arial" fill="${col}">${T(label)}</text>`;
   };
   g += tline(piv(Hh, true), Hh, '#8fa3c7', 'opór') + tline(piv(Lw, false), Lw, '#8fa3c7', 'wsparcie');
   // scenariusz: pola zysku i ryzyka od wejścia (albo poziomu wybicia) w przyszłość + planowany przebieg
@@ -44,7 +46,7 @@ function chartSVG(k, o) {
     g += `<rect x="${x0}" y="${Math.min(yE, Y(o.stop))}" width="${x1 - x0}" height="${Math.abs(Y(o.stop) - yE)}" fill="${C.stop}" opacity="0.18"/>`;
     const mk = (i, v, col, label, up) => `<circle cx="${X(i)}" cy="${Y(v)}" r="8" fill="none" stroke="${col}" stroke-width="3"/><text x="${X(i)}" y="${Y(v) + (up ? -16 : 28)}" text-anchor="middle" font-size="15" font-family="DejaVu Sans, Arial" font-weight="bold" fill="${col}">${esc(label)}</text>`;
     const L = o.side === 'LONG';
-    g += mk(i0, e0, C.entry, 'wejście', !L) + (o.exit > 0 ? mk(i1, o.exit, C.stop, o.exitLabel || 'wyjście', L) : '');
+    g += mk(i0, e0, C.entry, T('wejście'), !L) + (o.exit > 0 ? mk(i1, o.exit, C.stop, T(o.exitLabel || 'wyjście'), L) : '');
   }
   if (!o.post && e0 > 0 && o.target > 0 && o.stop > 0) {
     const yE = Y(e0), yT = Y(o.target), yS = Y(o.stop);
@@ -57,19 +59,19 @@ function chartSVG(k, o) {
     g += `<polygon fill="${C.text}" points="${xt},${yT} ${xt - ah * Math.cos(ang - 0.45)},${yT - ah * Math.sin(ang - 0.45)} ${xt - ah * Math.cos(ang + 0.45)},${yT - ah * Math.sin(ang + 0.45)}"/>`;
     const rr = Math.abs(o.target - e0) / Math.abs(e0 - o.stop), tp = (o.target / e0 - 1) * 100, sl = (o.stop / e0 - 1) * 100;
     g += `<text x="${(xa + xb) / 2}" y="${(yE + yT) / 2 + 5}" text-anchor="middle" font-size="14" font-family="DejaVu Sans, Arial" font-weight="bold" fill="${C.target}">zysk ${Math.abs(tp).toFixed(1)}%</text>`;
-    g += `<text x="${(xa + xb) / 2}" y="${(yE + yS) / 2 + 5}" text-anchor="middle" font-size="14" font-family="DejaVu Sans, Arial" font-weight="bold" fill="${C.stop}">ryzyko ${Math.abs(sl).toFixed(1)}%</text>`;
-    g += `<text x="${(xa + xb) / 2}" y="${PT + PH + 22}" text-anchor="middle" font-size="13" font-family="DejaVu Sans, Arial" fill="${C.dim}">zysk : ryzyko = ${rr.toFixed(1)} : 1</text>`;
+    g += `<text x="${(xa + xb) / 2}" y="${(yE + yS) / 2 + 5}" text-anchor="middle" font-size="14" font-family="DejaVu Sans, Arial" font-weight="bold" fill="${C.stop}">${EN ? 'risk' : 'ryzyko'} ${Math.abs(sl).toFixed(1)}%</text>`;
+    g += `<text x="${(xa + xb) / 2}" y="${PT + PH + 22}" text-anchor="middle" font-size="13" font-family="DejaVu Sans, Arial" fill="${C.dim}">${EN ? 'reward : risk' : 'zysk : ryzyko'} = ${rr.toFixed(1)} : 1</text>`;
   }
   g += `<polyline fill="none" stroke="${C.ema}" stroke-width="2" opacity="0.8" points="${E.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}"/>`;
   const hline = (v, col, label, dash) => v > 0 ? `<line x1="${PL}" x2="${W - PR + 6}" y1="${Y(v)}" y2="${Y(v)}" stroke="${col}" stroke-width="2" ${dash ? 'stroke-dasharray="8 6"' : ''}/>
     <rect x="${W - PR + 8}" y="${Y(v) - 13}" width="${PR - 12}" height="26" rx="5" fill="${col}"/>
     <text x="${W - PR + 14}" y="${Y(v) + 5}" font-size="14" font-family="DejaVu Sans, Arial" font-weight="bold" fill="${C.bg}">${esc(label)} ${fmt(v)}</text>` : '';
-  g += hline(o.target, C.target, 'cel', true) + hline(o.stop, C.stop, 'stop', true) + hline(o.lvl, C.lvl, 'wybicie', true) + (o.entry ? hline(o.entry, C.entry, o.entryLabel || 'wejście', !!o.entryLabel && o.entryLabel !== 'wejście') : '');
+  g += hline(o.target, C.target, T('cel'), true) + hline(o.stop, C.stop, 'stop', true) + hline(o.lvl, C.lvl, T('wybicie'), true) + (o.entry ? hline(o.entry, C.entry, T(o.entryLabel || 'wejście'), !!o.entryLabel && o.entryLabel !== 'wejście') : '');
   const sideCol = o.side === 'LONG' ? C.up : C.down;
   const head = `<text x="${PL}" y="40" font-size="30" font-family="DejaVu Sans, Arial" font-weight="bold" fill="${C.text}">${esc(o.base)} <tspan fill="${sideCol}">${esc(o.side)}</tspan> <tspan font-size="20" fill="${C.dim}" font-weight="normal">· ${esc(o.status)}</tspan></text>
     <text x="${PL}" y="70" font-size="16" font-family="DejaVu Sans, Arial" fill="${C.dim}">${esc(o.sub || '')}</text>
-    <text x="${W - PR}" y="40" text-anchor="end" font-size="16" font-family="DejaVu Sans, Arial" fill="${C.dim}">świece 1h (4 dni) · ${o.venueName || 'BingX'} · tradingjam</text>
-    <text x="${PL}" y="${VT - 8}" font-size="13" font-family="DejaVu Sans, Arial" fill="${C.dim}">wolumen · linia pomarańczowa = EMA20</text>`;
+    <text x="${W - PR}" y="40" text-anchor="end" font-size="16" font-family="DejaVu Sans, Arial" fill="${C.dim}">${EN ? '1h candles (4 days)' : 'świece 1h (4 dni)'} · ${o.venueName || 'BingX'} · tradingjam</text>
+    <text x="${PL}" y="${VT - 8}" font-size="13" font-family="DejaVu Sans, Arial" fill="${C.dim}">${EN ? 'volume · orange line = EMA20' : 'wolumen · linia pomarańczowa = EMA20'}</text>`;
   const foot = `<text x="${PL}" y="${H - 22}" font-size="15" font-family="DejaVu Sans, Arial" fill="${C.text}">${esc(o.checks || '')}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${C.bg}"/>${head}${g}${foot}</svg>`;
 }

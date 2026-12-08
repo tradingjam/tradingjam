@@ -940,21 +940,31 @@ function chartCaption(o) {
   const acct = (o.sub || '').match(/konto (.*)$/);
   return [`📊 ${o.base} ${o.side} · ${o.status}`, acct ? `konto ${acct[1]}` : null, lv, o.checks || null].filter(Boolean).join('\n');
 }
+// kanał PL: TELEGRAM_CHAT_ID; kanał EN (opcjonalny): TELEGRAM_CHAT_ID_EN – te same wykresy i opisy po angielsku
+async function sendPhotoTo(token, chat, png, caption, text) {
+  const fd = new FormData(); fd.append('chat_id', chat);
+  const long = text && text.length > 1000;
+  fd.append('caption', text && !long ? text : caption);
+  fd.append('photo', new Blob([png], { type: 'image/png' }), 'chart.png');
+  const r = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: fd });
+  console.log('Telegram wykres:', r.ok ? 'wysłano' : 'błąd ' + r.status);
+  if (long) { const m = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: text.slice(0, 4000) }) }); console.log('Telegram opis:', m.ok ? 'wysłano' : 'błąd ' + m.status); }
+}
 async function sendCharts() {
-  const token = process.env.TELEGRAM_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
+  const token = process.env.TELEGRAM_TOKEN, chat = process.env.TELEGRAM_CHAT_ID, chatEn = process.env.TELEGRAM_CHAT_ID_EN;
   if (!token || !chat || !PHOTOS.length) return;
   const { chartSVG, renderPng } = require('./chart.js');
+  const { en } = require('./tg-en.js');
   for (const ph of PHOTOS) {
     try {
       const png = renderPng(chartSVG(ph.k, ph.o)); if (!png) { console.log('Telegram: brak modułu do wykresów – pomijam zdjęcia'); return; }
-      const fd = new FormData(); fd.append('chat_id', chat);
-      const long = ph.text && ph.text.length > 1000;
-      fd.append('caption', ph.text && !long ? ph.text : chartCaption(ph.o));
-      fd.append('photo', new Blob([png], { type: 'image/png' }), 'wykres.png');
-      const r = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: fd });
-      console.log('Telegram wykres:', r.ok ? 'wysłano' : 'błąd ' + r.status);
-      if (long) { const m = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: ph.text.slice(0, 4000) }) }); console.log('Telegram opis:', m.ok ? 'wysłano' : 'błąd ' + m.status); }
+      await sendPhotoTo(token, chat, png, chartCaption(ph.o), ph.text);
     } catch (e) { console.log('Telegram wykres: nie udało się'); }
+    if (chatEn) try {
+      const oe = { ...ph.o, lang: 'en', status: en(ph.o.status), sub: en(ph.o.sub), checks: en(ph.o.checks), entryLabel: ph.o.entryLabel };
+      const png = renderPng(chartSVG(ph.k, oe));
+      if (png) await sendPhotoTo(token, chatEn, png, en(chartCaption(ph.o)), en(ph.text));
+    } catch (e) { console.log('Telegram EN wykres: nie udało się'); }
   }
 }
 
@@ -974,12 +984,15 @@ function buildNotice(state, logLen, now) {
   return `🤖 TradingJam bot (na sucho) · ${hhmm}\n\n${out.join('\n')}\n\nSalda: ${bal}`.slice(0, 4000);
 }
 async function sendTelegram(text) {
-  const token = process.env.TELEGRAM_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
+  const token = process.env.TELEGRAM_TOKEN, chat = process.env.TELEGRAM_CHAT_ID, chatEn = process.env.TELEGRAM_CHAT_ID_EN;
   if (!text || !token || !chat) return;
-  try {
-    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }) });
-    console.log('Telegram:', r.ok ? 'wysłano' : 'błąd ' + r.status);
-  } catch (e) { console.log('Telegram: nie udało się wysłać'); }
+  const { en } = require('./tg-en.js');
+  for (const [c, t] of [[chat, text], ...(chatEn ? [[chatEn, en(text)]] : [])]) {
+    try {
+      const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: c, text: t, disable_web_page_preview: true }) });
+      console.log('Telegram' + (c === chatEn ? ' EN' : '') + ':', r.ok ? 'wysłano' : 'błąd ' + r.status);
+    } catch (e) { console.log('Telegram: nie udało się wysłać'); }
+  }
 }
 
 if (require.main === module) main().catch(e => { console.error('Bot – błąd:', e.message); process.exit(1); });
