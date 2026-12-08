@@ -773,6 +773,8 @@ async function main() {
         if (fl.includes('BL') && x.side === 'L' && !(x.btc != null && x.btc > 0)) continue;   // LONG tylko gdy BTC nad EMA50
         if (fl.includes('BL5') && x.side === 'L' && !(x.btc != null && x.btc > 0.5)) continue; // LONG tylko gdy BTC wyraźnie nad EMA50
         if (fl.includes('NL') && x.side === 'L') continue;
+        if (fl.includes('BTA') && x.btc != null && (x.side === 'L' ? x.btc < -0.5 : x.btc > 0.5)) continue;   // odrzuć wyraźnie pod prąd BTC
+        if (fl.includes('BTW') && !(x.btc != null && (x.side === 'L' ? x.btc > 0.5 : x.btc < -0.5))) continue; // tylko wyraźnie z trendem BTC
         if (fl.includes('V2') && !(x.qv >= 2e6)) continue;    // minimalny obrót coina (24 godz., w chwili sygnału)
         if (fl.includes('V5') && !(x.qv >= 5e6)) continue;
         if (fl.includes('V10') && !(x.qv >= 10e6)) continue;
@@ -874,6 +876,12 @@ async function main() {
     for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [f, nm] of VLN) for (const sl of ['', '+SL']) {
       const r = fhSim(picks, LB + '|LT' + f + sl, a, b, 2, 0);
       console.log(`VOL ${lbl.padEnd(10)} ${nm.padEnd(28)} ${sl ? 'z poślizgiem ' : 'bez poślizgu'}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · suma ${(r.avR * r.n).toFixed(1)}R · ${r.geo >= 0 ? '+' : ''}${r.geo.toFixed(1)}% / mies. · maks. spadek ${r.dd.toFixed(1)}%`);
+    }
+    console.log('\n--- Trend BTC (EMA50, w ATR): granie z trendem zamiast pod prąd ---');
+    const TRN = [['', 'bez filtra (jak teraz)'], ['+BTA', 'odrzuć wyraźnie pod prąd BTC'], ['+BT0', 'tylko w kierunku BTC'], ['+BTW', 'tylko z wyraźnym trendem BTC']];
+    for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ost. 30 dni', to - 30 * 864e5, to]]) for (const [f, nm] of TRN) for (const sl of ['', '+SL']) {
+      const r = fhSim(picks, LB + '|LT' + f + sl, a, b, 2, 0);
+      console.log(`TRD ${lbl.padEnd(11)} ${nm.padEnd(30)} ${sl ? 'z poślizgiem ' : 'bez poślizgu'}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · suma ${(r.avR * r.n).toFixed(1)}R · LONG ${r.nL} ${r.rL >= 0 ? '+' : ''}${r.rL.toFixed(1)}R · SHORT ${r.nS} ${r.rS >= 0 ? '+' : ''}${r.rS.toFixed(1)}R · maks. spadek ${r.dd.toFixed(1)}%`);
     }
     console.log('\n--- Idealny bot: elementy dokładane po kolei ---');
     const IDN = [['F', 'F kopia aplikacji (start)'], ['H', '+ ciągnięcie zysku'], ['H|LT', '+ filtr podwójnego dołka'], ['Hbe|LT', '+ stop na wejście po 3 godz. bez +0,5R'],
