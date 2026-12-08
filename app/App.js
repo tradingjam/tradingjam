@@ -197,6 +197,20 @@ function FactorsBox() {
   );
 }
 
+// Trend BTC na każdym horyzoncie (z wyników skanu) – tylko do oznaczenia scenariuszy pod prąd, nie zmienia modelu ani wyników
+let BTC_TR = {};
+function setBtcTrend(data) {
+  const btc = data && data.coins ? (data.coins.find(c => c.base === 'BTC' && c.ex === 'binance') || data.coins.find(c => c.base === 'BTC')) : null;
+  const out = {}; if (btc && btc.res) for (const r of Object.values(btc.res)) if (r && r.raw && r.horizonTxt && typeof r.raw.trend === 'number') out[r.horizonTxt] = r.raw.trend;
+  BTC_TR = out;
+}
+// pod prąd = LONG przy BTC wyraźnie pod średnią EMA 50 (< −0,5 ATR) albo SHORT przy BTC wyraźnie nad nią (> +0,5 ATR) – jak w zakładce Wyniki
+const btcAgainst = (dir, h) => { const t = BTC_TR[h]; return typeof t === 'number' && ((dir === 'LONG' && t < -0.5) || (dir === 'SHORT' && t > 0.5)); };
+const BtcBadge = ({ dir, h }) => (btcAgainst(dir, h) ? (
+  <View style={[s.badge, { borderColor: C.warn, backgroundColor: C.warn + '22' }]}>
+    <Text style={{ color: C.warn, fontSize: 10, fontWeight: '800' }}>⚠️ pod prąd BTC</Text>
+  </View>
+) : null);
 const LiquidityBadge = ({ coin }) => (E.isIlliquid(coin) ? (
   <View style={[s.badge, { borderColor: C.warn, backgroundColor: C.warn + '22' }]}>
     <Text style={{ color: C.warn, fontSize: 10, fontWeight: '800' }}>💧 mały obrót</Text>
@@ -463,7 +477,7 @@ function TopRow({ rank, row, horizonTxt, onPress }) {
         <Text style={s.rank}>{rank}</Text>
         <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', rowGap: 4 }}>
-            <Text style={s.sym}>{coin.base}</Text><CatBadge coin={coin} /><ExBadges coin={coin} /><ExtremeBadge coin={coin} /><LiquidityBadge coin={coin} /><RegimeBadge a={row.a} />
+            <Text style={s.sym}>{coin.base}</Text><CatBadge coin={coin} /><ExBadges coin={coin} /><ExtremeBadge coin={coin} /><LiquidityBadge coin={coin} /><RegimeBadge a={row.a} /><BtcBadge dir={d.dir} h={horizonTxt} />
           </View>
           <Text style={s.small}>{fmtPrice(coin.price)} $ · 24h <Text style={{ color: coin.chg >= 0 ? C.up : C.down }}>{sgn(coin.chg)}</Text></Text>
         </View>
@@ -497,6 +511,7 @@ function ScenarioCard({ coin, d, horizonTxt }) {
         <Text style={{ color: col, fontSize: 24, fontWeight: '900' }}>{pct1(d.p)}</Text>
         {aboveBE(d) ? <Text style={{ color: C.up, fontWeight: '700' }}>✓ powyżej progu</Text> : null}
       </View>
+      {btcAgainst(d.dir, horizonTxt) ? <Text style={[s.small, { color: C.warn, fontWeight: '700' }]}>⚠️ Pod prąd BTC: {d.dir === 'SHORT' ? 'BTC jest w trendzie wzrostowym, a to SHORT' : 'BTC jest w trendzie spadkowym, a to LONG'}. Takie scenariusze trafiają u nas rzadziej – sprawdź „Względem trendu BTC” w zakładce Wyniki.</Text> : null}
       <Text style={s.li}>Cel: {fmtPrice(d.target)} ({sgn(d.movePct)}) · Stop: {fmtPrice(d.stop)} ({sgn(d.stopPct)}) · w {horizonTxt}</Text>
       <Text style={s.small}>Przykład na każde 100 $ pozycji: cel <Text style={{ color: C.up }}>+{Math.abs(d.movePct).toFixed(2)} $</Text> · stop <Text style={{ color: C.down }}>−{Math.abs(d.stopPct).toFixed(2)} $</Text> (układ {E.MODE_RR[d.mode]})</Text>
       <Text style={s.small}>Normalnie {coin.base} robi taki ruch w {pct0(d.hist)} przypadków – teraz {d.p >= d.hist ? 'częściej' : 'rzadziej'} o {Math.abs((d.p - d.hist) * 100).toFixed(1)} pkt proc. Próg opłacalności: {pct0(breakEven(d))}.</Text>
@@ -870,6 +885,7 @@ export default function App() {
   const [consent, setConsent] = useState(readConsent());
   const [botView, setBotView] = useState(() => { try { return typeof location !== 'undefined' && location.hash === '#bot'; } catch (e) { return false; } });
   const [data, setData] = useState(null);        // { generatedAt, coins, source }
+  setBtcTrend(data); // trend BTC do etykiety „pod prąd BTC”
   const [extra, setExtra] = useState([]);        // coiny przeanalizowane na żądanie
   const [status, setStatus] = useState('');      // komunikat ładowania
   const [err, setErr] = useState(null);
