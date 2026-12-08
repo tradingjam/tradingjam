@@ -1,11 +1,11 @@
 name: Podgląd wersji web (bez publikacji)
 
-# Buduje wersję web z wybranej gałęzi i zapisuje ją jako artefakt – nic nie publikuje na stronie.
+# Buduje wersję web z wybranej gałęzi i zapisuje ją na gałęzi preview-web – nic nie publikuje na stronie (strona = gałąź gh-pages).
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -31,8 +31,9 @@ jobs:
           cd build
           npx expo export --platform web --output-dir dist-web
           node ../scripts/web-meta.js dist-web/index.html "/${GITHUB_REPOSITORY#*/}"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: web-preview
-          path: build/dist-web
-          retention-days: 3
+      - name: Zapis na gałąź preview-web (nie jest publikowana jako strona)
+        run: |
+          cd build/dist-web
+          git init -q && git config user.name "tradingjam-bot" && git config user.email "tradingjam-bot@users.noreply.github.com"
+          git checkout -q -b preview-web && git add -A && git commit -q -m "Podgląd $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" preview-web
