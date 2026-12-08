@@ -82,15 +82,22 @@ function applyTheme(t) {
 const dirColor = d => (d === 'LONG' ? C.up : C.down);
 
 // ---------- Małe komponenty ----------
-function Sparkline({ data, h = 32 }) {
+function Sparkline({ data, h = 32, label }) {
   if (!data || data.length < 2) return <View style={{ height: h }} />;
   const mn = Math.min(...data), mx = Math.max(...data); const rng = mx - mn || 1;
   const col = data[data.length - 1] >= data[0] ? C.up : C.down;
+  // wykres „pole pod linią”: wąskie kolumny bez przerw, jasna krawędź u góry (styl aplikacji bankowych)
   return (
-    <View style={{ height: h, flexDirection: 'row', alignItems: 'flex-end', gap: 1 }}>
-      {data.map((v, i) => (
-        <View key={i} style={{ flex: 1, height: 3 + ((v - mn) / rng) * (h - 3), backgroundColor: col, opacity: 0.3 + 0.7 * (i / data.length), borderRadius: 1 }} />
-      ))}
+    <View>
+      <View style={{ height: h, flexDirection: 'row', alignItems: 'flex-end' }}>
+        {data.map((v, i) => {
+          const hh = 4 + ((v - mn) / rng) * (h - 4);
+          return (
+            <View key={i} style={{ flex: 1, height: hh, backgroundColor: col + '24', borderTopWidth: 2, borderTopColor: col, opacity: 0.45 + 0.55 * (i / data.length) }} />
+          );
+        })}
+      </View>
+      {label ? <Text style={[s.meta, { fontSize: 10, marginTop: 4, textAlign: 'right' }]}>{label}</Text> : null}
     </View>
   );
 }
@@ -471,32 +478,44 @@ function TopRow({ rank, row, horizonTxt, onPress }) {
   const { coin, d } = row;
   const dim = d.weak || d.tooWide || E.isExtreme(coin) || E.isIlliquid(coin) || !!(row.a && row.a.regime);
   const col = dim ? C.mute : dirColor(d.dir);
+  const tile = (lbl, val, c) => (
+    <View style={s.tile}><Text style={s.tileL}>{lbl}</Text><Text style={[s.tileV, { color: c }]}>{val}</Text></View>
+  );
   return (
     <TouchableOpacity activeOpacity={0.85} onPress={onPress} style={[s.card, dim && { opacity: 0.75 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text style={s.rank}>{rank}</Text>
-        <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', rowGap: 4 }}>
-            <Text style={s.sym}>{coin.base}</Text><CatBadge coin={coin} /><ExBadges coin={coin} /><ExtremeBadge coin={coin} /><LiquidityBadge coin={coin} /><RegimeBadge a={row.a} /><BtcBadge dir={d.dir} h={horizonTxt} />
-          </View>
-          <Text style={s.small}>{fmtPrice(coin.price)} $ · 24h <Text style={{ color: coin.chg >= 0 ? C.up : C.down }}>{sgn(coin.chg)}</Text></Text>
+        <View style={[s.avatar, { backgroundColor: col + '22' }]}>
+          <Text style={[s.avatarT, { color: col }]}>{coin.base.slice(0, 2)}</Text>
+          <View style={s.avatarRank}><Text style={s.avatarRankT}>{rank}</Text></View>
+        </View>
+        <View style={{ flex: 1, minWidth: 0, marginHorizontal: 12 }}>
+          <Text style={s.sym} numberOfLines={1}>{coin.base}</Text>
+          <Text style={[s.meta, { marginTop: 2 }]}>{fmtPrice(coin.price)} $ · <Text style={{ color: coin.chg >= 0 ? C.up : C.down, fontWeight: '700' }}>{sgn(coin.chg)}</Text> 24h</Text>
         </View>
         <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
-          <View style={[s.dirPill, { backgroundColor: col }]}><Text style={s.dirPillT}>{d.dir}</Text></View>
+          <View style={[s.dirPill, { backgroundColor: col + '26' }]}><Text style={[s.dirPillT, { color: col }]}>{d.dir}</Text></View>
           <Text style={[s.bigPct, { color: col }]}>{pct0(d.p)}</Text>
         </View>
       </View>
-      <View style={{ marginTop: 8 }}><Sparkline data={coin.spark} h={24} /></View>
-      {d.tooWide ? null : <Text style={[s.meta, { marginTop: 8 }]}>{d.auto ? <Text style={{ color: C.accent, fontWeight: '700' }}>Układ {E.MODE_RR[d.mode]} · </Text> : null}Cel {sgn(d.movePct)} ({fmtPrice(d.target)}) · Stop {sgn(d.stopPct)} · w {horizonTxt}</Text>}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', rowGap: 4, marginTop: 10 }}>
+        <CatBadge coin={coin} /><ExBadges coin={coin} /><ExtremeBadge coin={coin} /><LiquidityBadge coin={coin} /><RegimeBadge a={row.a} /><BtcBadge dir={d.dir} h={horizonTxt} />
+      </View>
+      <View style={{ marginTop: 12 }}><Sparkline data={coin.spark} h={40} label="cena · ostatnie 48 godz." /></View>
+      {d.tooWide ? null : (
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          {tile('Cel', sgn(d.movePct), C.up)}{tile('Stop', sgn(d.stopPct), C.down)}{tile('Czas', horizonTxt, C.text)}
+        </View>
+      )}
+      {d.auto && !d.tooWide ? <Text style={[s.meta, { color: C.accent, fontWeight: '700', marginTop: 6 }]}>Układ {E.MODE_RR[d.mode]}</Text> : null}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
         <Text style={s.meta}>normalnie {pct0(d.hist)}{d.hiHit !== null && d.hiN >= 20 ? ` · trafność ${pct0(d.hiHit)}` : ''}</Text>
         {d.weak
           ? <Text style={[s.meta, { color: C.warn }]}>{weakShort(E.weakWhy(d))}</Text>
-          : aboveBE(d) ? <Text style={[s.meta, { color: C.up }]}>✓ powyżej progu {pct0(breakEven(d))}</Text>
+          : aboveBE(d) ? <Text style={[s.meta, { color: C.up, fontWeight: '700' }]}>✓ powyżej progu {pct0(breakEven(d))}</Text>
             : <Text style={s.meta}>{d.p >= breakEven(d) - 0.005 ? 'na granicy progu' : 'poniżej progu'} {pct0(breakEven(d))}</Text>}
       </View>
       <VerdictBox d={d} coin={coin} a={row.a} compact />
-      {row.tier !== undefined ? (() => { const rr = E.rankReason(row); return <Text style={[s.meta, { marginTop: 4, color: rr.good ? C.accent : C.mute, fontWeight: '600' }]}>{rr.text}</Text>; })() : null}
+      {row.tier !== undefined ? (() => { const rr = E.rankReason(row); return <View style={[s.reason, { backgroundColor: (rr.good ? C.accent : C.mute) + '1f' }]}><Text style={[s.meta, { color: rr.good ? C.accent : C.mute, fontWeight: '700' }]}>{rr.text}</Text></View>; })() : null}
     </TouchableOpacity>
   );
 }
@@ -607,7 +626,7 @@ function Detail({ coin, iv0, mode0, onBack }) {
         </View>
       ) : null}
       {(coin.exs || []).length > 1 ? <Text style={s.small}>Dostępny na: {coin.exs.map(e => (EX[e] || [e])[0]).join(', ')} · analiza z {(EX[coin.ex] || [coin.ex])[0]}</Text> : null}
-      <View style={{ marginVertical: 12 }}><Sparkline data={coin.spark} h={48} /></View>
+      <View style={{ marginVertical: 12 }}><Sparkline data={coin.spark} h={56} label="cena · ostatnie 48 godz." /></View>
       <Text style={s.label}>Horyzont</Text>
       <Chips items={HORIZONS} value={iv} onChange={setIv} />
       <Text style={s.small}>{HORIZON_INFO[iv]}</Text>
@@ -1154,26 +1173,34 @@ const makeStyles = () => StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   page: { padding: 16, paddingTop: Platform.OS === 'android' ? 40 : 16, paddingBottom: 40 },
   title: { color: C.text, fontSize: 26, fontWeight: '800' },
-  box: { borderWidth: 1, borderRadius: 10, padding: 10, backgroundColor: C.card2 },
+  box: { borderWidth: 1, borderRadius: 16, padding: 12, backgroundColor: C.card2 },
   label: { color: C.mute, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 10 },
   h2: { color: C.text, fontSize: 18, fontWeight: '800', marginTop: 12, marginBottom: 2 },
   h3: { color: C.text, fontWeight: '700', fontSize: 14, marginTop: 16, marginBottom: 8 },
   small: { color: C.mute, fontSize: 12, marginTop: 3, lineHeight: 17 },
   meta: { color: C.mute, fontSize: 12 },
   li: { color: C.text, fontSize: 13, marginBottom: 5, lineHeight: 18 },
-  card: { backgroundColor: C.card, borderRadius: 12, padding: 14, marginTop: 10, borderWidth: 1, borderColor: C.dark ? C.line : C.line, ...(C.dark ? {} : { shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }) },
+  card: { backgroundColor: C.card, borderRadius: 22, padding: 16, marginTop: 12, borderWidth: 1, borderColor: C.dark ? C.line : C.line, ...(C.dark ? {} : { shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }) },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line },
   rank: { color: C.mute, fontSize: 18, fontWeight: '800', width: 30 },
-  sym: { color: C.text, fontSize: 18, fontWeight: '800' },
-  bigPct: { fontSize: 26, fontWeight: '900', marginTop: 2 },
-  dirPill: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 },
-  dirPillT: { color: C.bg, fontWeight: '900', fontSize: 12 },
-  badge: { borderWidth: 1, borderRadius: 5, paddingHorizontal: 5, paddingVertical: 1 },
-  chip: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 8, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line },
+  sym: { color: C.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.3 },
+  avatar: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  avatarT: { fontSize: 15, fontWeight: '900', letterSpacing: -0.5 },
+  avatarRank: { position: 'absolute', right: -4, bottom: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: C.card2, borderWidth: 2, borderColor: C.card, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
+  avatarRankT: { color: C.text, fontSize: 10, fontWeight: '900' },
+  tile: { flex: 1, backgroundColor: C.card2, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 10 },
+  tileL: { color: C.mute, fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  tileV: { fontSize: 15, fontWeight: '800', marginTop: 2 },
+  reason: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, marginTop: 8 },
+  bigPct: { fontSize: 30, fontWeight: '900', marginTop: 4, letterSpacing: -1 },
+  dirPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  dirPillT: { color: C.bg, fontWeight: '900', fontSize: 11, letterSpacing: 0.5 },
+  badge: { borderWidth: 0, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line },
   chipOn: { backgroundColor: C.accent, borderColor: C.accent },
   chipTxt: { color: C.text, fontSize: 13, fontWeight: '600' },
-  input: { backgroundColor: C.card, color: C.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: C.line, marginTop: 12, marginBottom: 4 },
-  btn: { backgroundColor: C.accent, borderRadius: 10, padding: 14, alignItems: 'center' },
+  input: { backgroundColor: C.card, color: C.text, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: C.line, marginTop: 12, marginBottom: 4 },
+  btn: { backgroundColor: C.accent, borderRadius: 999, padding: 14, alignItems: 'center' },
   btnT: { color: C.bg, fontWeight: '800' },
   tabbar: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.card },
   tabBtn: { flex: 1, alignItems: 'center', paddingTop: 12, paddingBottom: 10 },
