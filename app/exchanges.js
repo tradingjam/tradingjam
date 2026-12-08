@@ -249,7 +249,7 @@ const getKlines = (ex, sym, iv, total) => (ex === 'bingx' ? bingxKlines(sym, iv,
 
 // Pełna analiza jednego coina na wszystkich interwałach (używa silnika E)
 async function analyzeCoin(E, ticker, onProgress, opts = {}) {
-  const res = {}; let spark = []; let k1h = null; let k4h = null; let err4h = null; let ageDays = null; let k1d = null; let err1d = null; let ext1d = null;
+  const res = {}; let spark = []; let ohlc = null; let k1h = null; let k4h = null; let err4h = null; let ageDays = null; let k1d = null; let err1d = null; let ext1d = null;
   const NEED_DAYS = { '1h': 9, '4h': 16, '1d': 50, '30d': 80 }; // ile dni historii potrzeba na dany horyzont
   const HZ = { '1h': '24 godz.', '4h': '3 dni', '1d': '14 dni', '30d': '30 dni' };
   // Kontekst rynku i wyższy interwał (tylko w skanerze): BTC dla 24 godz. i 3 dni, świece 4h w modelu 24 godz.
@@ -276,7 +276,8 @@ async function analyzeCoin(E, ticker, onProgress, opts = {}) {
       const k = iv === '4h' && pre4 ? pre4 : await getKlines(ticker.ex, ticker.sym, iv, E.HISTORY);
       if (iv === '1d') k1d = k;
       if (iv === '1h') k1h = k;
-      if (iv === '1h') { spark = k.c.slice(-48).map(x => +x.toPrecision(6)); if (k.t.length) ageDays = Math.max(1, Math.round((Date.now() - k.t[0]) / 864e5)); }
+      if (iv === '1h') { spark = k.c.slice(-48).map(x => +x.toPrecision(6)); ohlc = { o: k.o.slice(-48).map(x => +x.toPrecision(5)), h: k.h.slice(-48).map(x => +x.toPrecision(5)), l: k.l.slice(-48).map(x => +x.toPrecision(5)) }; // świece do wykresu scenariusza w aplikacji (zamknięcia = spark)
+ if (k.t.length) ageDays = Math.max(1, Math.round((Date.now() - k.t[0]) / 864e5)); }
       if (iv === '4h') k4h = k;
       await sleep(0);
       if (iv === '1d' && k.c.length < E.MIN_DAILY && k4h && k4h.c.length >= 300) {
@@ -308,7 +309,7 @@ async function analyzeCoin(E, ticker, onProgress, opts = {}) {
     } catch (e) { res[iv] = { error: e.message || 'Błąd pobierania' }; if (iv === '4h') err4h = res[iv].error; if (iv === '1d') err1d = res[iv].error; }
     if (onProgress) onProgress(iv);
   }
-  const out = { ...ticker, cat: E.catOf(ticker.base), est: ticker.ex !== 'binance', exs: [ticker.ex], spark, res };
+  const out = { ...ticker, cat: E.catOf(ticker.base), est: ticker.ex !== 'binance', exs: [ticker.ex], spark, ohlc, res };
   // ścieżka ceny (świece 1h) do rozliczania historii wyników – tylko na żądanie skanera
   if (opts.path && k1h) { const n = Math.min(k1h.t.length, 800); out._path = { t: k1h.t.slice(-n), h: k1h.h.slice(-n), l: k1h.l.slice(-n), c: k1h.c.slice(-n) }; }
   return out;

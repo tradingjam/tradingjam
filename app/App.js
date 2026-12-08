@@ -530,12 +530,16 @@ function ScenarioChart({ coin, iv, a, mode }) {
   const first = L.weak === S.weak ? (L.p >= S.p ? 'LONG' : 'SHORT') : (L.weak ? 'SHORT' : 'LONG');
   const [side, setSide] = useState(first);
   const [k, setK] = useState(null); const [err, setErr] = useState(false); const [w, setW] = useState(0);
-  const barIv = a.src || iv;
+  // świece: najpierw z danych skanu (48 świec 1h – działa dla każdej giełdy, także w przeglądarce), inaczej prosto z giełdy
+  const srv = coin.ohlc && coin.spark && coin.ohlc.h && coin.ohlc.h.length === coin.spark.length && coin.spark.length > 20;
+  const barIv = srv ? '1h' : (a.src || iv);
   useEffect(() => {
-    let alive = true; setK(null); setErr(false);
+    let alive = true; setErr(false);
+    if (srv) { setK({ o: coin.ohlc.o, h: coin.ohlc.h, l: coin.ohlc.l, c: coin.spark }); return () => { alive = false; }; }
+    setK(null);
     X.getKlines(coin.ex, coin.sym, barIv, 200).then(x => { if (alive) { if (x && x.c && x.c.length > 20) setK(x); else setErr(true); } }).catch(() => alive && setErr(true));
     return () => { alive = false; };
-  }, [coin.ex, coin.sym, barIv]);
+  }, [coin.ex, coin.sym, barIv, srv]);
   const d = side === 'LONG' ? L : S;
   if (d.tooWide) return null;
   const H = 280, PR = 80, N = 48, HB = Math.max(6, Math.round((HZ_H[iv] || 24) / (BAR_H[barIv] || 1)));
