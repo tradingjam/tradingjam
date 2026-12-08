@@ -554,6 +554,9 @@ function ScenarioChart({ coin, iv, a, mode }) {
     const rec = idx.slice(-24);
     let lo = Math.min(d.stop, d.target, now, base, ...rec.map(i => k.l[i])), hi = Math.max(d.stop, d.target, now, base, ...rec.map(i => k.h[i]));
     const span0 = hi - lo; lo -= span0 * 0.2; hi += span0 * 0.2;
+    // strefy celu i stopu zawsze zajmują min. ok. 45% wysokości – dalekie świece mogą wtedy wyjść poza kadr
+    const zLo = Math.min(d.stop, d.target, now), zHi = Math.max(d.stop, d.target, now), zSpan = zHi - zLo;
+    if (zSpan > 0 && zSpan / (hi - lo) < 0.45) { const rng = zSpan / 0.45, mid2 = (zLo + zHi) / 2; lo = mid2 - rng / 2; hi = mid2 + rng / 2; }
     const plotW = w - PR, histW = plotW * 0.6, futW = plotW - histW, cw = histW / idx.length;
     const Y = v => (hi - v) / (hi - lo) * H, xNow = histW;
     const box = (y1, y2, col) => ({ position: 'absolute', left: xNow, width: futW, top: Math.min(Y(y1), Y(y2)), height: Math.max(2, Math.abs(Y(y1) - Y(y2))), backgroundColor: col + '30' });
