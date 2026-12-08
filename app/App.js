@@ -542,7 +542,7 @@ function ScenarioChart({ coin, iv, a, mode }) {
   }, [coin.ex, coin.sym, barIv, srv]);
   const d = side === 'LONG' ? L : S;
   if (d.tooWide) return null;
-  const H = 280, PR = 80, N = 48, HB = Math.max(6, Math.round((HZ_H[iv] || 24) / (BAR_H[barIv] || 1)));
+  const H = 320, PR = 80, N = 48, HB = Math.max(6, Math.round((HZ_H[iv] || 24) / (BAR_H[barIv] || 1)));
   const body = () => {
     if (err) return <Text style={[s.small, { textAlign: 'center', marginTop: 40 }]}>Nie udało się pobrać świec z giełdy.</Text>;
     if (!k || !w) return <Text style={[s.small, { textAlign: 'center', marginTop: 40 }]}>Ładowanie wykresu…</Text>;
@@ -554,9 +554,13 @@ function ScenarioChart({ coin, iv, a, mode }) {
     const rec = idx.slice(-24);
     let lo = Math.min(d.stop, d.target, now, base, ...rec.map(i => k.l[i])), hi = Math.max(d.stop, d.target, now, base, ...rec.map(i => k.h[i]));
     const span0 = hi - lo; lo -= span0 * 0.2; hi += span0 * 0.2;
-    // strefy celu i stopu zawsze zajmują min. ok. 45% wysokości – dalekie świece mogą wtedy wyjść poza kadr
+    // strefy min. ok. 25% wysokości, ale ostatnie 24 świece zawsze w całości widoczne (wyjść poza kadr mogą tylko starsze, dalekie świece)
     const zLo = Math.min(d.stop, d.target, now), zHi = Math.max(d.stop, d.target, now), zSpan = zHi - zLo;
-    if (zSpan > 0 && zSpan / (hi - lo) < 0.45) { const rng = zSpan / 0.45, mid2 = (zLo + zHi) / 2; lo = mid2 - rng / 2; hi = mid2 + rng / 2; }
+    if (zSpan > 0 && zSpan / (hi - lo) < 0.25) {
+      const rLo = Math.min(zLo, ...rec.map(i => k.l[i])), rHi = Math.max(zHi, ...rec.map(i => k.h[i]));
+      const need = Math.max(zSpan / 0.25, (rHi - rLo) * 1.25), mid2 = (rLo + rHi) / 2;
+      if (need < hi - lo) { lo = mid2 - need / 2; hi = mid2 + need / 2; }
+    }
     const plotW = w - PR, histW = plotW * 0.6, futW = plotW - histW, cw = histW / idx.length;
     const Y = v => (hi - v) / (hi - lo) * H, xNow = histW;
     const box = (y1, y2, col) => ({ position: 'absolute', left: xNow, width: futW, top: Math.min(Y(y1), Y(y2)), height: Math.max(2, Math.abs(Y(y1) - Y(y2))), backgroundColor: col + '30' });
