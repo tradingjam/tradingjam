@@ -550,5 +550,14 @@
  "Czas": "Time",
  "↗ wzrostowy": "↗ uptrend",
  "↘ spadkowy": "↘ downtrend",
- "'rzadziej'} o {": "'less often'} by {"
+ "'rzadziej'} o {": "'less often'} by {",
+ "Nie udało się pobrać świec z giełdy.": "Could not load candles from the exchange.",
+ "Ładowanie wykresu…": "Loading chart…",
+ "cel najpierw": "target first",
+ "stop albo brak celu": "stop or no target",
+ "📈 Scenariusz na wykresie": "📈 Scenario on the chart",
+ "Szansa, że w ciągu ": "Chance that within ",
+ " cena dojdzie najpierw do celu, a nie do stopu.": " the price hits the target before the stop.",
+ " · strefy pokazują cel i stop na czas scenariusza": " · zones show the target and stop for the scenario's time",
+ "świece {barIv}": "candles {barIv}"
 }

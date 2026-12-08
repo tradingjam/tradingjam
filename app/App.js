@@ -523,6 +523,87 @@ function TopRow({ rank, row, horizonTxt, onPress }) {
   );
 }
 
+// ---------- Wykres scenariusza w szczegółach coina (świece z giełdy + cel/stop na czas scenariusza) ----------
+const HZ_H = { '1h': 24, '4h': 72, '1d': 336 }, BAR_H = { '1h': 1, '4h': 4, '1d': 24 };
+function ScenarioChart({ coin, iv, a, mode }) {
+  const L = E.dirOf(a, mode, 'long'), S = E.dirOf(a, mode, 'short');
+  const first = L.weak === S.weak ? (L.p >= S.p ? 'LONG' : 'SHORT') : (L.weak ? 'SHORT' : 'LONG');
+  const [side, setSide] = useState(first);
+  const [k, setK] = useState(null); const [err, setErr] = useState(false); const [w, setW] = useState(0);
+  const barIv = a.src || iv;
+  useEffect(() => {
+    let alive = true; setK(null); setErr(false);
+    X.getKlines(coin.ex, coin.sym, barIv, 200).then(x => { if (alive) { if (x && x.c && x.c.length > 20) setK(x); else setErr(true); } }).catch(() => alive && setErr(true));
+    return () => { alive = false; };
+  }, [coin.ex, coin.sym, barIv]);
+  const d = side === 'LONG' ? L : S;
+  if (d.tooWide) return null;
+  const H = 280, PR = 92, N = 56, HB = Math.max(6, Math.round((HZ_H[iv] || 24) / (BAR_H[barIv] || 1)));
+  const body = () => {
+    if (err) return <Text style={[s.small, { textAlign: 'center', marginTop: 40 }]}>Nie udało się pobrać świec z giełdy.</Text>;
+    if (!k || !w) return <Text style={[s.small, { textAlign: 'center', marginTop: 40 }]}>Ładowanie wykresu…</Text>;
+    const n0 = Math.max(0, k.c.length - N), idx = []; for (let i = n0; i < k.c.length; i++) idx.push(i);
+    const now = k.c[k.c.length - 1], up = d.dir === 'LONG';
+    let lo = Math.min(d.stop, d.target, ...idx.map(i => k.l[i])), hi = Math.max(d.stop, d.target, ...idx.map(i => k.h[i]));
+    const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+    const plotW = w - PR, slots = idx.length + HB, cw = plotW / slots;
+    const Y = v => (hi - v) / (hi - lo) * H, xNow = idx.length * cw;
+    const pTarget = d.p, pRest = 1 - d.p;
+    const box = (y1, y2, col) => ({ position: 'absolute', left: xNow, width: plotW - xNow, top: Math.min(Y(y1), Y(y2)), height: Math.abs(Y(y1) - Y(y2)), backgroundColor: col + '2b' });
+    const hline = (v, col, dashed) => <View style={{ position: 'absolute', left: dashed ? 0 : xNow, right: PR - 6, top: Y(v), borderTopWidth: 2, borderTopColor: col, borderStyle: dashed ? 'dashed' : 'solid' }} />;
+    const tag = (v, col, txt) => (
+      <View style={{ position: 'absolute', right: 0, top: Y(v) - 11, width: PR - 4, height: 22, borderRadius: 6, backgroundColor: col, justifyContent: 'center', paddingHorizontal: 5 }}>
+        <Text style={{ color: C.bg, fontSize: 10, fontWeight: '900' }} numberOfLines={1}>{txt}</Text>
+      </View>
+    );
+    const midT = (Y(now) + Y(d.target)) / 2, midS = (Y(now) + Y(d.stop)) / 2;
+    return (
+      <View style={{ height: H }}>
+        <View style={box(now, d.target, C.up)} /><View style={box(now, d.stop, C.down)} />
+        {idx.map((i, j) => {
+          const o = k.o[i], c = k.c[i], g = c >= o, col = g ? C.up : C.down, x = j * cw;
+          return (
+            <View key={i}>
+              <View style={{ position: 'absolute', left: x + cw / 2 - 0.5, width: 1, top: Y(k.h[i]), height: Math.max(1, Y(k.l[i]) - Y(k.h[i])), backgroundColor: col }} />
+              <View style={{ position: 'absolute', left: x + cw * 0.18, width: Math.max(1, cw * 0.64), top: Y(Math.max(o, c)), height: Math.max(1, Math.abs(Y(o) - Y(c))), backgroundColor: col }} />
+            </View>
+          );
+        })}
+        <View style={{ position: 'absolute', left: xNow, top: 0, bottom: 0, borderLeftWidth: 1, borderLeftColor: C.mute, borderStyle: 'dashed' }} />
+        {hline(d.target, C.up)}{hline(d.stop, C.down)}{hline(now, C.text, true)}
+        <View style={{ position: 'absolute', left: xNow + 6, right: PR + 2, top: midT - 18, alignItems: 'center' }}>
+          <Text style={{ color: C.up, fontWeight: '900', fontSize: 20 }}>{pct0(pTarget)}</Text>
+          <Text style={{ color: C.up, fontSize: 10, fontWeight: '700' }}>cel najpierw</Text>
+        </View>
+        <View style={{ position: 'absolute', left: xNow + 6, right: PR + 2, top: midS - 18, alignItems: 'center' }}>
+          <Text style={{ color: C.down, fontWeight: '900', fontSize: 20 }}>{pct0(pRest)}</Text>
+          <Text style={{ color: C.down, fontSize: 10, fontWeight: '700' }}>stop albo brak celu</Text>
+        </View>
+        {tag(d.target, C.up, `${up ? '' : ''}${fmtPrice(d.target)} ${sgn(d.movePct)}`)}{tag(d.stop, C.down, `${fmtPrice(d.stop)} ${sgn(d.stopPct)}`)}{tag(now, C.text, fmtPrice(now))}
+        <Text style={{ position: 'absolute', left: xNow + 4, bottom: -18, color: C.mute, fontSize: 10 }}>teraz</Text>
+        <Text style={{ position: 'absolute', right: PR + 2, bottom: -18, color: C.mute, fontSize: 10 }}>+{hzTxt(a.horizonTxt)}</Text>
+      </View>
+    );
+  };
+  return (
+    <View style={s.card}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={{ color: C.text, fontWeight: '800', fontSize: 15 }}>📈 Scenariusz na wykresie</Text>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {['LONG', 'SHORT'].map(x => (
+            <TouchableOpacity key={x} onPress={() => setSide(x)} style={[s.dirPill, { backgroundColor: side === x ? dirColor(x) + '33' : C.card2 }]}>
+              <Text style={[s.dirPillT, { color: side === x ? dirColor(x) : C.mute }]}>{x}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+      <Text style={[s.small, { marginBottom: 10 }]}>Szansa, że w ciągu {hzTxt(a.horizonTxt)} cena dojdzie najpierw do celu, a nie do stopu.</Text>
+      <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ marginBottom: 22 }}>{body()}</View>
+      <Text style={[s.meta, { fontSize: 10 }]}>świece {barIv} · {coin.ex === 'bingx' ? 'BingX' : coin.ex === 'okx' ? 'OKX' : coin.ex === 'bybit' ? 'Bybit' : 'Binance'} · strefy pokazują cel i stop na czas scenariusza</Text>
+    </View>
+  );
+}
+
 // Karta jednego scenariusza w szczegółach
 function ScenarioCard({ coin, d, horizonTxt }) {
   const col = d.weak ? C.mute : dirColor(d.dir);
@@ -652,6 +733,7 @@ function Detail({ coin, iv0, mode0, onBack }) {
             return wl && wl === ws && wl === 'short' ? <WeakNote coin={coin} why={wl} n={a.nTrain} />
               : <>{wl ? <WeakNote coin={coin} why={wl} sides="LONG" d={L} n={a.nTrain} /> : null}{ws ? <WeakNote coin={coin} why={ws} sides="SHORT" d={S} n={a.nTrain} /> : null}</>;
           })()}
+          <ScenarioChart coin={coin} iv={iv} a={a} mode={mode} />
           {(() => {
             const L = E.dirOf(a, mode, 'long'), S = E.dirOf(a, mode, 'short');
             if (L.tooWide || S.tooWide) return null;
