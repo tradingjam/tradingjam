@@ -885,6 +885,44 @@ async function main() {
       const r = fhSim(picks, LB + '|LT' + f + sl, a, b, 2, 0);
       console.log(`VOL ${lbl.padEnd(10)} ${nm.padEnd(28)} ${sl ? 'z poślizgiem ' : 'bez poślizgu'}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · suma ${(r.avR * r.n).toFixed(1)}R · ${r.geo >= 0 ? '+' : ''}${r.geo.toFixed(1)}% / mies. · maks. spadek ${r.dd.toFixed(1)}%`);
     }
+    // ---- KALIBRACJA: ile model obiecuje, a ile trafia (wszystkie sygnały, cel 2:1 bez ciągnięcia – jak w zakładce Wyniki) ----
+    {
+      const all = []; for (const c of coins) for (const x of c.recs.fh || []) if (x.RF !== undefined && x.RF !== null && x.p != null && x.prior != null) all.push({ ...x, coin: c.coin, lift: x.p - x.prior, hit: x.RF > 0 ? 1 : 0 });
+      const T = all.filter(x => x.t >= from && x.t <= to);
+      console.log(`\n--- KALIBRACJA (${T.length} sygnałów) ---`);
+      for (const [a0, b0] of [[0, 0.30], [0.30, 0.35], [0.35, 0.40], [0.40, 0.45], [0.45, 0.50], [0.50, 1]]) {
+        const g = T.filter(x => x.p >= a0 && x.p < b0); if (!g.length) continue;
+        const ap = g.reduce((q, x) => q + x.p, 0) / g.length, hr = g.reduce((q, x) => q + x.hit, 0) / g.length, pr = g.reduce((q, x) => q + x.prior, 0) / g.length;
+        console.log(`CAL p ${(a0 * 100).toFixed(0)}–${(b0 * 100).toFixed(0)}%: ${String(g.length).padStart(6)} · model ${(ap * 100).toFixed(1)}% · trafia ${(hr * 100).toFixed(1)}% · norma ${(pr * 100).toFixed(1)}%`);
+      }
+      // współczynnik k: rzeczywista przewaga ≈ k × obiecana przewaga (dla sygnałów ponad normą)
+      const fitK = arr => { let num = 0, den = 0; for (const x of arr) if (x.lift > 0) { num += (x.hit - x.prior) * x.lift; den += x.lift * x.lift; } return den ? num / den : 0; };
+      const half = (from + to) / 2, K1 = fitK(T.filter(x => x.t < half)), K = fitK(T);
+      console.log(`CAL k (cały test) = ${K.toFixed(2)} · k (1. połowa) = ${K1.toFixed(2)} → procent skalibrowany = norma + k × (model − norma)`);
+      // symulacja zakładki Wyniki: co godzinę TOP 10 wg przewagi, 1 sygnał na coin i kierunek na czas scenariusza, cel 2:1, koszty w RF; opcjonalnie poślizg
+      const slipT = q => !(q > 0) ? 0.002 : q >= 50e6 ? 0.0005 : q >= 10e6 ? 0.001 : q >= 2e6 ? 0.002 : 0.004;
+      const byT2 = new Map(); for (const x of T) { if (!byT2.has(x.t)) byT2.set(x.t, []); byT2.get(x.t).push(x); }
+      const times = [...byT2.keys()].sort((p, q) => p - q);
+      const appSim = (f, kk, a1, b1) => { const blocked = new Map(); let n = 0, w = 0, R = 0, Rs = 0;
+        for (const t of times) { if (t < a1 || t > b1) continue; let m = 0;
+          for (const x of byT2.get(t).filter(x => f(x, kk)).sort((p, q) => q.lift - p.lift)) { if (m >= 10) break; const k2 = x.coin + x.side; if ((blocked.get(k2) || 0) > t) continue; blocked.set(k2, t + H * STEP); m++; n++; w += x.hit; R += x.RF; Rs += x.RF - 2 * slipT(x.qv) / Math.max(x.sf, 1e-4); } }
+        return { n, hit: n ? w / n : 0, R, Rs }; };
+      const pc = (x, kk) => x.prior + kk * (x.p - x.prior);
+      const against = x => x.btc != null && (x.side === 'L' ? x.btc < -0.5 : x.btc > 0.5);
+      const RULES = [
+        ['jak teraz (przewaga ≥ 8 pkt, test zdany)', x => x.rskill !== null && x.rskill >= 0.01 && x.p > BE + 0.02 && x.lift >= liftMin && x.sf >= MINSTOP],
+        ['skalibrowany > próg + 2 pkt', (x, kk) => x.sf >= MINSTOP && x.rskill !== null && x.rskill >= 0.01 && pc(x, kk) > BE + 0.02],
+        ['skalibrowany > próg + 4 pkt', (x, kk) => x.sf >= MINSTOP && x.rskill !== null && x.rskill >= 0.01 && pc(x, kk) > BE + 0.04],
+        ['skalibrowany > próg + 2 pkt + trend BTC', (x, kk) => x.sf >= MINSTOP && x.rskill !== null && x.rskill >= 0.01 && pc(x, kk) > BE + 0.02 && !against(x)],
+        ['jak teraz + trend BTC', x => x.rskill !== null && x.rskill >= 0.01 && x.p > BE + 0.02 && x.lift >= liftMin && x.sf >= MINSTOP && !against(x)],
+        ['jak teraz + trend BTC + obrót ≥ 5 mln $', x => x.rskill !== null && x.rskill >= 0.01 && x.p > BE + 0.02 && x.lift >= liftMin && x.sf >= MINSTOP && !against(x) && x.qv >= 5e6],
+      ];
+      // k liczone na 1. połowie i sprawdzane na 2. (uczciwy test), oraz na całości
+      for (const [lbl, a1, b1, kk] of [['cały test', from, to, K], ['1. połowa', from, half, K1], ['2. połowa (k z 1. połowy)', half, to, K1]]) for (const [nm, f] of RULES) {
+        const r = appSim(f, kk, a1, b1);
+        console.log(`CALR ${lbl.padEnd(26)} ${nm.padEnd(42)}: ${String(r.n).padStart(5)} scen. · trafione ${(r.hit * 100).toFixed(0)}% · suma ${r.R.toFixed(1)}R · śr. ${(r.n ? r.R / r.n : 0).toFixed(2)}R · z poślizgiem ${r.Rs.toFixed(1)}R`);
+      }
+    }
     console.log('\n--- Sortowanie TOP 10: przewaga nad normą (jak teraz) vs oczekiwany wynik po kosztach vs to samo + kara za grę pod prąd BTC ---');
     const PK = { lift: picks, ev: pickBy('ev'), evb: pickBy('evb') }, PKN = { lift: 'przewaga nad normą (jak teraz)', ev: 'wynik po kosztach', evb: 'wynik po kosztach + trend BTC' };
     for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ost. 30 dni', to - 30 * 864e5, to]]) for (const key of ['lift', 'ev', 'evb']) for (const sl of ['', '+SL']) {
