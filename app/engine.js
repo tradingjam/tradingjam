@@ -667,6 +667,34 @@ function resolvePick(pk, path, now = Date.now()) {
   }
   return pk;
 }
+// Ten sam scenariusz rozegrany „z ciągnięciem zysku” (jak boty): wejście po cenie z zapisu, ten sam stop,
+// po dojściu do celu stop idzie 1R za najlepszą ceną, pozycja trwa najwyżej 2× dłużej niż scenariusz.
+// Wynik w polach rt (R), rtAt (czas zamknięcia), rtHow. Nie zmienia r ani status (wynik aplikacji liczony jak dotąd).
+function resolveTrail(pk, path, now = Date.now()) {
+  if (!pk || pk.rt !== undefined || pk.noData || !path || !path.t || !(pk.price > 0) || !(pk.stop > 0)) return pk;
+  const long = pk.dir === 'LONG', B = 36e5, rd = Math.abs(pk.price - pk.stop), end = pk.t + 2 * (pk.end - pk.t);
+  let stop = pk.stop, best = pk.price, trailing = false, last = null;
+  for (let i = 0; i < path.t.length; i++) {
+    const t = path.t[i];
+    if (t + B <= pk.t) continue;
+    if (t + B > end || t + B > now) break;
+    const entryBar = t < pk.t;
+    if (long ? path.l[i] <= stop : path.h[i] >= stop) {
+      const gap = !entryBar && (long ? path.o && path.o[i] < stop : path.o && path.o[i] > stop);
+      const px = gap ? path.o[i] : stop;
+      return { ...pk, rt: +((long ? px - pk.price : pk.price - px) / rd).toFixed(2), rtAt: t + B, rtHow: trailing ? 'trail' : 'stop' };
+    }
+    if (!entryBar) {
+      last = i;
+      best = long ? Math.max(best, path.h[i]) : Math.min(best, path.l[i]);
+      if (long ? best >= pk.target : best <= pk.target) { const ns = long ? best - rd : best + rd; if (long ? ns > stop : ns < stop) { stop = ns; trailing = true; } }
+    }
+  }
+  const lastT = path.t.length ? path.t[path.t.length - 1] : 0;
+  if (now >= end && lastT + B >= end && last !== null) { const px = path.c[last]; return { ...pk, rt: +((long ? px - pk.price : pk.price - px) / rd).toFixed(2), rtAt: end, rtHow: 'time' }; }
+  if (now > end + 3 * 864e5) return { ...pk, rt: null, rtAt: end, rtHow: 'nodata' };
+  return pk;
+}
 // Jeden scenariusz na coin + kierunek + horyzont w oknie horyzontu (pierwszy wpis) – bez tego ten sam
 // sygnał wybity stopem i powtórzony godzinę później liczyłby się kilka razy
 function dedupeHistory(list) {
@@ -688,6 +716,11 @@ function historyStats(list0, iv) {
   return { n: cl.length, win, loss, exp, open: list.filter(p => p.iv === iv && p.status === 'open').length, hit: win + loss ? win / (win + loss) : null, sumR };
 }
 
+// Podsumowanie wersji z ciągnięciem zysku: tylko scenariusze, dla których rt jest już policzone
+function trailStats(list0, iv) {
+  const cl = dedupeHistory(list0).filter(p => p.iv === iv && typeof p.rt === 'number');
+  return { n: cl.length, sumR: cl.reduce((a, p) => a + p.rt, 0), pending: dedupeHistory(list0).filter(p => p.iv === iv && p.rt === undefined && !p.noData).length };
+}
 // Rozbicie wyników na grupy (przewaga, kierunek, zgodność z BTC, giełda)
 function historyBreakdown(list0, iv) {
   const list = dedupeHistory(list0);
@@ -715,4 +748,4 @@ const HOW_P = [
   'Wynik jest sprawdzany na danych, których model nie widział przy nauce – tylko wtedy scenariusz może być zielony.',
   'Dlatego procent może czasem kłócić się z tym, co widać na wykresie.',
 ];
-module.exports = { RULES2_T, rules2Fail, btcTrendOf, trendSignal, TREND_SIG, HOW_P, tightStop, MIN_STOP_PCT, withDailyExt, extCtx, evOf, RW_OF, UNPROVEN_IV, dedupeHistory, _internal, historyBreakdown, btcContext, HORIZON_MS, resolvePick, historyStats, rankReason, liftOf, LOW_QV, isIlliquid, REGIME_X, FACTORS, BIG, MODE_BE, MODE_RR, verdict, ALT_CFG, MIN_DAILY, EXTREME_PCT, isExtreme, weakWhy, SAFE, BREAK_EVEN, CATS, catOf, cleanBase, CFG, HISTORY, VALID_N, EDGE_MIN, parseKlines, analyze, reasons, compact, dirOf, rankTop };
+module.exports = { resolveTrail, trailStats, RULES2_T, rules2Fail, btcTrendOf, trendSignal, TREND_SIG, HOW_P, tightStop, MIN_STOP_PCT, withDailyExt, extCtx, evOf, RW_OF, UNPROVEN_IV, dedupeHistory, _internal, historyBreakdown, btcContext, HORIZON_MS, resolvePick, historyStats, rankReason, liftOf, LOW_QV, isIlliquid, REGIME_X, FACTORS, BIG, MODE_BE, MODE_RR, verdict, ALT_CFG, MIN_DAILY, EXTREME_PCT, isExtreme, weakWhy, SAFE, BREAK_EVEN, CATS, catOf, cleanBase, CFG, HISTORY, VALID_N, EDGE_MIN, parseKlines, analyze, reasons, compact, dirOf, rankTop };

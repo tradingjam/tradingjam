@@ -570,5 +570,12 @@
  "na 24 godz. tylko zgodnie z wyraźnym trendem BTC": "on 24h only with a clear BTC trend",
  "na 24 godz. za mała zmienność coina": "on 24h coin volatility is too low",
  "na 24 godz. obrót poniżej 5 mln $": "on 24h volume below $5M",
- "na 3 dni bez gry pod prąd trendu BTC": "on 3 days no trades against the BTC trend"
+ "na 3 dni bez gry pod prąd trendu BTC": "on 3 days no trades against the BTC trend",
+ "Z ciągnięciem zysku (jak boty)": "With profit trailing (like the bots)",
+ "Te same scenariusze, ale po dojściu do celu stop idzie 1R za ceną, a pozycja może trwać do 2× dłużej. Wynik ": "The same scenarios, but after the target is hit the stop trails 1R behind the price and the position can last up to 2× longer. Result of ",
+ " rozliczonych: ": " settled: ",
+ "Te same scenariusze, ale po dojściu do celu stop idzie 1R za ceną, a pozycja może trwać do 2× dłużej. Pierwsze wyniki pojawią się po kolejnych skanach.": "The same scenarios, but after the target is hit the stop trails 1R behind the price and the position can last up to 2× longer. First results will appear after the next scans.",
+ "Pozycja z ciągnięciem trwa dłużej, więc rozlicza się później niż wynik powyżej. Bez opłat i poślizgu.": "A trailed position lasts longer, so it settles later than the result above. No fees or slippage.",
+ "z ciągnięciem ": "trailed ",
+ "W trakcie: ": "In progress: "
 }
