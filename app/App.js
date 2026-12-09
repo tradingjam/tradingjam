@@ -278,6 +278,68 @@ function MaBox({ a }) {
   );
 }
 
+
+// ---------- Ekran startowy: wybór horyzontu, kierunku i kategorii (styl kart jak w aplikacjach bankowych) ----------
+const CAT_ICON = { all: '🌐', meme: '🐸', ai: '🤖', l1: '🏛️', l2: '⚡', defi: '🏦', gaming: '🎮', rwa: '🏠', depin: '📡', exchange: '💱', other: '✨' };
+const HZ_SUB = { '1h': 'krótki trading', '4h': 'swing kilkudniowy', '1d': 'pozycja na 2 tyg.' };
+function HorizonHero({ iv, onChange, counts }) {
+  return (
+    <View style={[s.card, { padding: 12 }]}>
+      <Text style={[s.label, { marginTop: 0, marginLeft: 4 }]}>Zielone scenariusze teraz</Text>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        {HORIZONS.map(([k, t]) => {
+          const on = iv === k, n = counts[k] || 0;
+          return (
+            <TouchableOpacity key={k} onPress={() => onChange(k)} activeOpacity={0.8}
+              style={{ flex: 1, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 10, backgroundColor: on ? C.accent : C.card2, borderWidth: 1, borderColor: on ? C.accent : C.line }}>
+              <Text style={{ color: on ? C.bg : C.mute, fontSize: 12, fontWeight: '700' }}>{t}</Text>
+              <Text style={{ color: on ? C.bg : n ? C.up : C.text, fontSize: 28, fontWeight: '900', letterSpacing: -1, marginTop: 2 }}>{n}</Text>
+              <Text style={{ color: on ? C.bg : C.mute, fontSize: 11, opacity: on ? 0.8 : 1 }} numberOfLines={1}>{HZ_SUB[k]}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, marginHorizontal: 4 }}>
+        <View style={[s.badge, { backgroundColor: C.up + '22' }]}><Text style={{ color: C.up, fontSize: 11, fontWeight: '800' }}>2:1</Text></View>
+        <Text style={[s.meta, { flex: 1 }]}>ryzykujesz 10 $ → możesz zarobić 20 $ · opłaca się od 33% trafień</Text>
+      </View>
+    </View>
+  );
+}
+function Segmented({ items, value, onChange }) {
+  return (
+    <View style={{ flexDirection: 'row', backgroundColor: C.card2, borderRadius: 999, padding: 4, borderWidth: 1, borderColor: C.line, marginTop: 12 }}>
+      {items.map(([k, t, col]) => {
+        const on = value === k;
+        return (
+          <TouchableOpacity key={k} onPress={() => onChange(k)} activeOpacity={0.8}
+            style={{ flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 999, backgroundColor: on ? C.card : 'transparent', ...(on && !C.dark ? { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } } : {}) }}>
+            <Text style={{ color: on ? (col || C.text) : C.mute, fontWeight: on ? '800' : '600', fontSize: 13 }}>{t}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+function CatScroller({ items, value, onChange }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingVertical: 4, paddingRight: 8 }} style={{ marginTop: 14 }}>
+      {items.map(([k, label, n]) => {
+        const on = value === k, col = k === 'all' ? C.accent : (E.CATS[k] || E.CATS.other).color;
+        return (
+          <TouchableOpacity key={k} onPress={() => onChange(k)} activeOpacity={0.8} style={{ alignItems: 'center', width: 66 }}>
+            <View style={{ width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: col + (on ? '44' : '1f'), borderWidth: 2, borderColor: on ? col : 'transparent' }}>
+              <Text style={{ fontSize: 22 }}>{CAT_ICON[k] || '✨'}</Text>
+            </View>
+            <Text style={{ color: on ? C.text : C.mute, fontSize: 11, fontWeight: on ? '800' : '600', marginTop: 5, textAlign: 'center' }} numberOfLines={1}>{label}</Text>
+            <Text style={{ color: C.mute, fontSize: 10 }}>{n}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
 function Legend() {
   const [open, setOpen] = useState(false);
   const items = [
@@ -1129,9 +1191,10 @@ export default function App() {
 
   const catItems = useMemo(() => {
     const n = {}; for (const c of coins) { const k = catKey(c); n[k] = (n[k] || 0) + 1; }
-    return [['all', 'Wszystkie kategorie'], ...Object.keys(E.CATS).filter(k => n[k]).map(k => [k, `${E.CATS[k].label} (${n[k]})`])];
+    return [['all', 'Wszystkie', coins.length], ...Object.keys(E.CATS).filter(k => n[k]).map(k => [k, E.CATS[k].label, n[k]])];
   }, [coins]);
   const coinsCat = useMemo(() => (catF === 'all' ? coins : coins.filter(c => catKey(c) === catF)), [coins, catF]);
+  const greenN = useMemo(() => { const o = {}; for (const [k] of HORIZONS) o[k] = E.rankTop(coinsCat, k, dir, 10, 'big', { rules: 2, btcTrend: E.btcTrendOf(coins, k) }).filter(r => r.tier === 0).length; return o; }, [coinsCat, coins, dir]);
   const top = useMemo(() => E.rankTop(coinsCat, iv, dir, 10, mode, { rules: 2, btcTrend: E.btcTrendOf(coins, iv) }), [coinsCat, coins, iv, dir, mode]);
   const horizonTxt = E.CFG[iv].horizonTxt;
 
@@ -1197,22 +1260,20 @@ export default function App() {
         ) : null}
 
         {tab === 'top' || tab === 'all' ? (
-          <TouchableOpacity onPress={() => setTab('guide')} style={[s.box, { borderColor: C.accent, marginTop: 10 }]}>
-            <Text style={{ color: C.accent, fontWeight: '800' }}>📘 Pierwszy raz? Przeczytaj Poradnik (2 min)</Text>
-            <Text style={s.small}>Dowiesz się, co znaczą procenty, cel, stop i próg opłacalności oraz jak czytać wyniki.</Text>
+          <TouchableOpacity onPress={() => setTab('guide')} activeOpacity={0.8} style={[s.card, { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }]}>
+            <View style={[s.avatar, { width: 40, height: 40, borderRadius: 20, backgroundColor: C.accent + '22' }]}><Text style={{ fontSize: 18 }}>📘</Text></View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: C.text, fontWeight: '800' }}>Pierwszy raz tutaj?</Text>
+              <Text style={s.meta}>Poradnik w 2 minuty: procenty, cel, stop, próg</Text>
+            </View>
+            <Text style={{ color: C.mute, fontSize: 22 }}>›</Text>
           </TouchableOpacity>
         ) : null}
         {tab === 'guide' ? <Guide /> : tab === 'support' ? <Support /> : tab === 'results' ? <Results /> : <>
-        <View style={{ marginTop: 12 }}>
-          <Text style={s.label}>Horyzont prognozy</Text>
-          <Chips items={HORIZONS} value={iv} onChange={setIv} />
-          <Text style={s.small}>{HORIZON_INFO[iv]}</Text>
-          <Text style={s.label}>Ile możesz zarobić, a ile stracić</Text>
-          <Text style={s.small}>{MODE_INFO.big}</Text>
-          <Text style={s.label}>Kierunek</Text>
-          <Chips items={[['all', 'Long i Short'], ['long', '▲ Tylko LONG (wzrost)'], ['short', '▼ Tylko SHORT (spadek)']]} value={dir} onChange={setDir} />
-          <Text style={s.label}>Kategoria</Text>
-          <Chips items={catItems} value={catF} onChange={setCatF} />
+        <View>
+          <HorizonHero iv={iv} onChange={setIv} counts={greenN} />
+          <Segmented items={[['all', 'Long i Short'], ['long', '▲ LONG', C.up], ['short', '▼ SHORT', C.down]]} value={dir} onChange={setDir} />
+          <CatScroller items={catItems} value={catF} onChange={setCatF} />
         </View>
         <Legend />
 
