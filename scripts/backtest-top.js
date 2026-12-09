@@ -745,9 +745,17 @@ async function main() {
       if (!byT.has(x.t)) byT.set(x.t, new Map()); const m = byT.get(x.t), prev = m.get(c.coin);
       if (!prev || lift > prev.lift) m.set(c.coin, { ...x, lift, coin: c.coin });
     }
-    const picks = []; const blocked = new Map();
-    for (const t of [...byT.keys()].sort((a, b) => a - b)) { let n = 0;
-      for (const x of [...byT.get(t).values()].sort((a, b) => b.lift - a.lift)) { if (n >= TOPN) break; const key = x.coin + x.side; if ((blocked.get(key) || 0) > t) continue; blocked.set(key, t + H * STEP); n++; picks.push(x); } }
+    // sposoby sortowania TOP 10: lift = przewaga nad normą (jak teraz), ev = oczekiwany wynik po kosztach, evb = ev z karą za grę pod prąd BTC
+    const slipT = q => !(q > 0) ? 0.002 : q >= 50e6 ? 0.0005 : q >= 10e6 ? 0.001 : q >= 2e6 ? 0.002 : 0.004;
+    const RR = (1 - BE) / BE;
+    const evNet = x => x.p * RR - (1 - x.p) - 2 * slipT(x.qv) / Math.max(x.sf, 1e-4);
+    const against = x => x.btc != null && (x.side === 'L' ? x.btc < -0.5 : x.btc > 0.5);
+    const SCORE = { lift: x => x.lift, ev: evNet, evb: x => evNet(x) - (against(x) ? 0.3 : 0) };
+    const pickBy = key => { const out = []; const blocked = new Map();
+      for (const t of [...byT.keys()].sort((a, b) => a - b)) { let n = 0;
+        for (const x of [...byT.get(t).values()].sort((a, b) => SCORE[key](b) - SCORE[key](a))) { if (n >= TOPN) break; const k2 = x.coin + x.side; if ((blocked.get(k2) || 0) > t) continue; blocked.set(k2, t + H * STEP); n++; out.push(x); } }
+      return out; };
+    const picks = pickBy('lift');
     const fhSim = (P, which, from, to, perHour = 0, maxDir = 0) => {
       const ev = P.filter(x => x.t >= from && x.t <= to).sort((a, b) => a.t - b.t);
       let bal = 1000, open = [], day = '', dayStart = bal, halted = false, peak = bal, dd = 0; const trades = [], curve = [[from, bal]];
@@ -876,6 +884,12 @@ async function main() {
     for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [f, nm] of VLN) for (const sl of ['', '+SL']) {
       const r = fhSim(picks, LB + '|LT' + f + sl, a, b, 2, 0);
       console.log(`VOL ${lbl.padEnd(10)} ${nm.padEnd(28)} ${sl ? 'z poślizgiem ' : 'bez poślizgu'}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · suma ${(r.avR * r.n).toFixed(1)}R · ${r.geo >= 0 ? '+' : ''}${r.geo.toFixed(1)}% / mies. · maks. spadek ${r.dd.toFixed(1)}%`);
+    }
+    console.log('\n--- Sortowanie TOP 10: przewaga nad normą (jak teraz) vs oczekiwany wynik po kosztach vs to samo + kara za grę pod prąd BTC ---');
+    const PK = { lift: picks, ev: pickBy('ev'), evb: pickBy('evb') }, PKN = { lift: 'przewaga nad normą (jak teraz)', ev: 'wynik po kosztach', evb: 'wynik po kosztach + trend BTC' };
+    for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ost. 30 dni', to - 30 * 864e5, to]]) for (const key of ['lift', 'ev', 'evb']) for (const sl of ['', '+SL']) {
+      const r = fhSim(PK[key], LB + '|LT' + sl, a, b, 2, 0);
+      console.log(`RNK ${lbl.padEnd(11)} ${PKN[key].padEnd(32)} ${sl ? 'z poślizgiem ' : 'bez poślizgu'}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · suma ${(r.avR * r.n).toFixed(1)}R · ${r.geo >= 0 ? '+' : ''}${r.geo.toFixed(1)}% / mies. · maks. spadek ${r.dd.toFixed(1)}%`);
     }
     console.log('\n--- Trend BTC (EMA50, w ATR): granie z trendem zamiast pod prąd ---');
     const TRN = [['', 'bez filtra (jak teraz)'], ['+BTA', 'odrzuć wyraźnie pod prąd BTC'], ['+BT0', 'tylko w kierunku BTC'], ['+BTW', 'tylko z wyraźnym trendem BTC']];
