@@ -281,7 +281,7 @@ function MaBox({ a }) {
 
 // ---------- Ekran startowy: wybór horyzontu, kierunku i kategorii (styl kart jak w aplikacjach bankowych) ----------
 const CAT_ICON = { all: '🌐', meme: '🐸', ai: '🤖', l1: '🏛️', l2: '⚡', defi: '🏦', gaming: '🎮', rwa: '🏠', depin: '📡', exchange: '💱', other: '✨' };
-const HZ_SUB = { '1h': 'krótki trading', '4h': 'swing kilkudniowy', '1d': 'pozycja na 2 tyg.' };
+const HZ_SUB = { '1h': 'krótki trading', '4h': 'kilka dni', '1d': 'dłuższa pozycja' };
 function HorizonHero({ iv, onChange, counts }) {
   return (
     <View style={[s.card, { padding: 12 }]}>
@@ -1264,7 +1264,7 @@ export default function App() {
             <View style={[s.avatar, { width: 40, height: 40, borderRadius: 20, backgroundColor: C.accent + '22' }]}><Text style={{ fontSize: 18 }}>📘</Text></View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: C.text, fontWeight: '800' }}>Pierwszy raz tutaj?</Text>
-              <Text style={s.meta}>Poradnik w 2 minuty: procenty, cel, stop, próg</Text>
+              <Text style={s.meta}>Poradnik w 2 min: procenty, cel i stop</Text>
             </View>
             <Text style={{ color: C.mute, fontSize: 22 }}>›</Text>
           </TouchableOpacity>
@@ -1292,7 +1292,12 @@ export default function App() {
             {iv === '1d' ? (
               <Text style={[s.small, { marginBottom: 6 }]}>14 dni: na zielono tylko scenariusze zgodne z trendem coina (LONG, gdy cena jest nad swoją średnią; SHORT, gdy pod nią). Model korzysta też z dodatkowych wskaźników długiego trendu (średnia z 200 dni, zakres 3 miesięcy, siła względem BTC). W teście na historii 120 coinów: ok. 42% trafień przy progu 33%, średnio +0,23R na scenariusz.</Text>
             ) : null}
-            <Text style={[s.small, { marginBottom: 6 }]}>Kolejność: najpierw scenariusze, które wyraźnie przeszły test na historii, są powyżej progu i mają przewagę ≥ +8 pkt (14 dni: ≥ +5 pkt) – od największej przewagi nad normą (jak bardzo obecny wykres zwiększa szansę w porównaniu ze zwykłym zachowaniem coina). Coiny z ostrzeżeniami są na końcu.</Text>
+            {top.length && !top.some(r => r.tier === 0) ? (
+              <View style={[s.box, { borderColor: C.line, marginBottom: 8 }]}>
+                <Text style={{ color: C.text, fontWeight: '800' }}>Teraz brak zielonych scenariuszy na {horizonTxt}</Text>
+                <Text style={s.small}>Żaden coin nie spełnia wszystkich warunków. Poniżej najlepsze z pozostałych – tylko informacyjnie. Sprawdź inne horyzonty albo zajrzyj za godzinę.</Text>
+              </View>
+            ) : <Text style={[s.small, { marginBottom: 6 }]}>Najpierw zielone (przeszły test na historii i reguły aplikacji), potem pozostałe, na końcu coiny z ostrzeżeniami.</Text>}
             {top.length === 0 && !status ? <Text style={s.small}>{coins.length ? 'Dane dla tego rodzaju celu pojawią się po najbliższym skanie (co godzinę).' : 'Brak wyników.'}</Text> : null}
             {top.map((row, i) => (
               <TopRow key={row.coin.ex + row.coin.sym} rank={i + 1} row={row} horizonTxt={horizonTxt} onPress={() => setSel(row.coin)} />
