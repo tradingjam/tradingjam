@@ -1,0 +1,16 @@
+name: pattern-scan
+on:
+  workflow_dispatch:
+    inputs:
+      ivs: { description: 'interwały', default: '1h,4h' }
+      extra: { description: 'dodatkowe symbole', default: 'BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,DOGEUSDT,ADAUSDT,AVAXUSDT,LINKUSDT,SUIUSDT,PEPEUSDT,WIFUSDT,HYPEUSDT,TAOUSDT,ENAUSDT,ONDOUSDT,FETUSDT,RENDERUSDT,INJUSDT,NEARUSDT,APTUSDT' }
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: curl -sf "https://raw.githubusercontent.com/${{ github.repository }}/data/history.json" -o history.json || echo '[]' > history.json
+      - run: node scripts/pattern-scan.js
+        env: { IVS: '${{ inputs.ivs }}', EXTRA: '${{ inputs.extra }}' }
