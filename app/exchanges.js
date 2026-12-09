@@ -311,7 +311,7 @@ async function analyzeCoin(E, ticker, onProgress, opts = {}) {
   }
   const out = { ...ticker, cat: E.catOf(ticker.base), est: ticker.ex !== 'binance', exs: [ticker.ex], spark, ohlc, res };
   // ścieżka ceny (świece 1h) do rozliczania historii wyników – tylko na żądanie skanera
-  if (opts.path && k1h) { const n = Math.min(k1h.t.length, 800); out._path = { t: k1h.t.slice(-n), h: k1h.h.slice(-n), l: k1h.l.slice(-n), c: k1h.c.slice(-n) }; }
+  if (opts.path && k1h) { const n = Math.min(k1h.t.length, 800); out._path = { t: k1h.t.slice(-n), h: k1h.h.slice(-n), l: k1h.l.slice(-n), c: k1h.c.slice(-n), ...(k1h.v ? { v: k1h.v.slice(-n) } : {}) }; }
   return out;
 }
 

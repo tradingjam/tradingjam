@@ -128,7 +128,8 @@ async function main() {
     if (!Array.isArray(history2)) history2 = [];
   } catch (e) { errors.push('Historia v2: ' + e.message); history2 = []; }
   // świece potrzebne też do wersji „z ciągnięciem zysku” (rt), dopóki nie jest policzona
-  const needPath = p => p.status === 'open' || (p.rt === undefined && !p.noData);
+  const needWhy = p => (p.status === 'loss' || (p.status === 'expired' && !(p.r > 0))) && p.why === undefined && !p.noData;
+  const needPath = p => p.status === 'open' || (p.rt === undefined && !p.noData) || needWhy(p);
   const pathKeys = new Set([...history, ...history2].filter(needPath).map(p => p.ex + p.sym));
   const paths = new Map();
   console.log(`Historia: ${history.length} wpisów, otwartych ${pathKeys.size} coinów`);
@@ -155,13 +156,16 @@ async function main() {
   for (const key of pathKeys) {
     if (paths.has(key)) continue; // coin wypadł z listy – pobieramy świece osobno
     const pk = [...history, ...history2].find(p => needPath(p) && p.ex + p.sym === key);
-    try { const k = await X.getKlines(pk.ex, pk.sym, '1h', 800); paths.set(key, { t: k.t, h: k.h, l: k.l, c: k.c }); } catch (e) { }
+    try { const k = await X.getKlines(pk.ex, pk.sym, '1h', 800); paths.set(key, { t: k.t, h: k.h, l: k.l, c: k.c, ...(k.v ? { v: k.v } : {}) }); } catch (e) { }
   }
   const settle = h => h.map(p => (p.status === 'open' ? E.resolvePick(p, paths.get(p.ex + p.sym), now) : p))
     .map(p => (p.rt === undefined ? E.resolveTrail(p, paths.get(p.ex + p.sym), now) : p))
     // Zbyt stare otwarte (brak danych > 3 dni po końcu) – zamykamy bez wyniku
     .map(p => (p.status === 'open' && now > p.end + 3 * 864e5 ? { ...p, status: 'expired', closedAt: p.end, r: 0, noData: true } : p));
   history = settle(history); history2 = settle(history2);
+  // analiza przegranych: co prawdopodobnie nie wyszło (raz, po rozliczeniu)
+  const addWhy = h => h.map(p => { if (!needWhy(p)) return p; const k = paths.get(p.ex + p.sym); if (!k) return p; try { const w = E.lossWhy(p, k, btcK['1h']); return w ? { ...p, why: w } : p; } catch (e) { return p; } });
+  history = addWhy(history); history2 = addWhy(history2);
   const btcCoin = coins.find(c => c.ex === 'binance' && c.base === 'BTC');
   const addPicks = (history, opts) => { let added = 0;
   for (const iv of ['1h', '4h', '1d']) {

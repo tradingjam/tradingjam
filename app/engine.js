@@ -748,4 +748,41 @@ const HOW_P = [
   'Wynik jest sprawdzany na danych, których model nie widział przy nauce – tylko wtedy scenariusz może być zielony.',
   'Dlatego procent może czasem kłócić się z tym, co widać na wykresie.',
 ];
-module.exports = { resolveTrail, trailStats, RULES2_T, rules2Fail, btcTrendOf, trendSignal, TREND_SIG, HOW_P, tightStop, MIN_STOP_PCT, withDailyExt, extCtx, evOf, RW_OF, UNPROVEN_IV, dedupeHistory, _internal, historyBreakdown, btcContext, HORIZON_MS, resolvePick, historyStats, rankReason, liftOf, LOW_QV, isIlliquid, REGIME_X, FACTORS, BIG, MODE_BE, MODE_RR, verdict, ALT_CFG, MIN_DAILY, EXTREME_PCT, isExtreme, weakWhy, SAFE, BREAK_EVEN, CATS, catOf, cleanBase, CFG, HISTORY, VALID_N, EDGE_MIN, parseKlines, analyze, reasons, compact, dirOf, rankTop };
+
+// ---------- Analiza przegranej: co prawdopodobnie nie wyszło (świece 1h coina + BTC 1h) ----------
+// Ta sama logika co analiza strat botów w Telegramie. Zwraca listę kodów: [kod, liczby...]; tekst składa aplikacja.
+const lastClosedBefore = (k, t) => { let q = k.t.length - 1; while (q >= 0 && k.t[q] + 36e5 > t) q--; return q; };
+function indAt1h(k, q) {
+  if (!k || !k.c || q < 55) return null;
+  const c = k.c, a = 2 / 51; let e50 = c[0]; for (let i = 1; i <= q; i++) e50 += a * (c[i] - e50);
+  let atr = 0; for (let i = q - 13; i <= q; i++) atr += Math.max(k.h[i] - k.l[i], Math.abs(k.h[i] - c[i - 1]), Math.abs(k.l[i] - c[i - 1])); atr /= 14;
+  let g = 0, l = 0; for (let i = q - 13; i <= q; i++) { const d = c[i] - c[i - 1]; if (d > 0) g += d; else l -= d; }
+  let hi = -Infinity, lo = Infinity; for (let i = q - 19; i <= q; i++) { hi = Math.max(hi, k.h[i]); lo = Math.min(lo, k.l[i]); }
+  return { trend: atr > 0 ? (c[q] - e50) / atr : 0, rsi: l === 0 ? 100 : 100 - 100 / (1 + g / l), pos: hi > lo ? (c[q] - lo) / (hi - lo) : 0.5 };
+}
+function lossWhy(p, k, bk) {
+  if (!k || !k.t || !k.t.length || !(p.price > 0) || !(p.stop > 0) || !p.closedAt) return null;
+  const L = p.dir === 'LONG', unit = Math.abs(p.price - p.stop) || 1, held = (p.closedAt - p.t) / 36e5, isStop = p.status === 'loss';
+  let i0 = -1, i1 = -1; for (let i = 0; i < k.t.length; i++) { if (i0 < 0 && k.t[i] + 36e5 > p.t) i0 = i; if (k.t[i] < p.closedAt) i1 = i; }
+  if (i0 < 0 || i1 < i0) return null;
+  let mfe = 0; for (let i = Math.min(i0 + 1, i1); i <= i1; i++) mfe = Math.max(mfe, L ? k.h[i] - p.price : p.price - k.l[i]);
+  const mR = Math.max(0, mfe / unit), r1 = x => Math.round(x * 10) / 10, w = [];
+  let bm = null; if (bk && bk.t && bk.c) { const a = lastClosedBefore(bk, p.t), b = lastClosedBefore(bk, p.closedAt + 36e5); if (a >= 0 && b >= 0) bm = (bk.c[b] / bk.c[a] - 1) * 100; }
+  if (mR >= 1) w.push(['near', r1(mR)]);
+  else if (isStop && held <= 2 && mR < 0.3) w.push(['fast', Math.max(1, Math.round(held)), r1(mR)]);
+  if (isStop) { const cb = k.c[i1]; if (L ? cb > p.stop : cb < p.stop) w.push(['wick']); }
+  if (bm !== null && (L ? bm <= -0.8 : bm >= 0.8)) w.push(['btc', r1(Math.abs(bm))]);
+  const xe = i0 > 0 ? indAt1h(k, i0 - 1) : null;
+  if (xe) {
+    if (L ? xe.trend < -1 : xe.trend > 1) w.push(['against', r1(Math.abs(xe.trend))]);
+    if (L ? xe.rsi >= 70 : xe.rsi <= 30) w.push(['rsi', Math.round(xe.rsi)]);
+    if (L ? xe.pos >= 0.85 : xe.pos <= 0.15) w.push(['edge']);
+  }
+  if (isStop && k.v && i1 >= 20) { let a = 0; for (let i = i1 - 20; i < i1; i++) a += (k.v[i] || 0) / 20; if (a > 0 && k.v[i1] > 2 * a) w.push(['vol', r1(k.v[i1] / a)]); }
+  if (p.status === 'expired') w.push(['time', Math.round(held)]);
+  if (bm !== null && Math.abs(bm) < 0.8 && !w.some(x => x[0] === 'btc')) w.push(['btcflat', r1(bm)]);
+  if (!w.length || (w.length === 1 && w[0][0] === 'btcflat')) w.unshift(['none']);
+  return w;
+}
+
+module.exports = { lossWhy, resolveTrail, trailStats, RULES2_T, rules2Fail, btcTrendOf, trendSignal, TREND_SIG, HOW_P, tightStop, MIN_STOP_PCT, withDailyExt, extCtx, evOf, RW_OF, UNPROVEN_IV, dedupeHistory, _internal, historyBreakdown, btcContext, HORIZON_MS, resolvePick, historyStats, rankReason, liftOf, LOW_QV, isIlliquid, REGIME_X, FACTORS, BIG, MODE_BE, MODE_RR, verdict, ALT_CFG, MIN_DAILY, EXTREME_PCT, isExtreme, weakWhy, SAFE, BREAK_EVEN, CATS, catOf, cleanBase, CFG, HISTORY, VALID_N, EDGE_MIN, parseKlines, analyze, reasons, compact, dirOf, rankTop };

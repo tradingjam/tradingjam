@@ -893,11 +893,56 @@ const HISTORY_URL = RESULTS_URL.replace('results.json', 'history.json');
 const fmtDate = t => new Date(t).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const HISTORY2_URL = RESULTS_URL.replace('results.json', 'history2.json');
 const RULE_SETS = [['v2', 'Nowe reguły (od 9.12)'], ['v1', 'Stare reguły (od 1.12)']];
+
+// ---------- Analiza przegranej (kody z E.lossWhy, zapisane przez skaner w historii) ----------
+const wn = x => (LANG === 'pl' ? String(x).replace('.', ',') : String(x));
+const WHY_LABEL = { near: 'był blisko celu', fast: 'od razu przeciw', wick: 'knot na stopie', btc: 'BTC poszedł przeciw', against: 'pod prąd trendu', rsi: 'po dużym ruchu (RSI)', edge: 'przy brzegu zakresu', vol: 'duży wolumen przy stopie', time: 'za słaby ruch', none: 'brak wyraźnej przyczyny' };
+function whyTxt(w) {
+  switch (w[0]) {
+    case 'near': return 'Był blisko: cena przeszła +' + wn(w[1]) + 'R w stronę celu, a potem zawróciła do stopu.';
+    case 'fast': return 'Rynek od razu poszedł przeciw: stop padł po ' + w[1] + ' godz., a cena prawie nie ruszyła w stronę celu.';
+    case 'wick': return 'Stop wybił knot: świeca dotknęła stopu, ale zamknęła się z powrotem po dobrej stronie. To był krótki zryw – taka jest cena ciasnego stopu.';
+    case 'btc': return 'Cały rynek poszedł przeciw: BTC przesunął się w tym czasie o ' + wn(w[1]) + '% w złą stronę.';
+    case 'against': return 'Wejście pod prąd trendu: cena była ' + wn(w[1]) + ' ATR po drugiej stronie średniej EMA 50 – trend wygrał.';
+    case 'rsi': return 'Wejście po dużym ruchu: RSI ' + w[1] + ' – ruch mógł być już na wyczerpaniu.';
+    case 'edge': return 'Wejście przy brzegu zakresu z 20 świec – tam często czeka opór albo wsparcie.';
+    case 'vol': return 'Przy stopie wolumen był ' + wn(w[1]) + '× wyższy niż zwykle – ktoś mocno grał przeciw.';
+    case 'time': return 'Czas minął: przez ' + w[1] + ' godz. cena nie doszła ani do celu, ani do stopu – ruch był za słaby.';
+    case 'btcflat': return 'BTC prawie stał (' + wn(w[1]) + '%), więc to był ruch samego coina, a nie całego rynku.';
+    default: return 'Brak jednej wyraźnej przyczyny – zwykła strata, która mieści się w statystyce.';
+  }
+}
+function WhyStats({ items }) {
+  const n = {}; let k = 0;
+  for (const p of items) { if (!Array.isArray(p.why)) continue; k++; for (const w of p.why) if (WHY_LABEL[w[0]]) n[w[0]] = (n[w[0]] || 0) + 1; }
+  const rows = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  if (!k || !rows.length) return null;
+  const mx = rows[0][1];
+  return (
+    <View style={s.card}>
+      <Text style={{ color: C.text, fontWeight: '800', fontSize: 15 }}>Najczęstsze przyczyny strat</Text>
+      <Text style={s.small}>Przegranych scenariuszy: {k}. Jedna strata może mieć kilka przyczyn. To prawdopodobne przyczyny, a nie pewność – część strat to po prostu statystyka.</Text>
+      {rows.map(([c, v]) => (
+        <View key={c} style={{ marginTop: 8 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ color: C.text, fontSize: 13 }}>{WHY_LABEL[c]}</Text>
+            <Text style={{ color: C.mute, fontSize: 13, fontWeight: '700' }}>{v}×</Text>
+          </View>
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: C.card2, marginTop: 4 }}>
+            <View style={{ height: 6, borderRadius: 3, width: `${Math.max(6, (v / mx) * 100)}%`, backgroundColor: C.down + 'aa' }} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function Results() {
   const [hists, setHists] = useState(null);
   const [rs, setRs] = useState('v2');
   const [iv, setIv] = useState('1h');
   const [err, setErr] = useState(null);
+  const [whyOpen, setWhyOpen] = useState(null);
   useEffect(() => {
     if (!SERVER_ON) { setHists({ v1: [], v2: [] }); return; }
     const get = u => fetch(u + '?t=' + Date.now()).then(r => (r.ok ? r.json() : [])).then(j => (Array.isArray(j) ? j : [])).catch(() => []);
@@ -963,12 +1008,14 @@ function Results() {
           ))}
         </View>
       ) : null}
+      <WhyStats items={closed} />
       {closed.length ? <Text style={s.h3}>Ostatnio rozliczone</Text> : null}
-      {closed.slice(0, 40).map(p => (
-        <View key={p.id} style={s.row}>
+      {closed.slice(0, 40).map(p => { const hasWhy = Array.isArray(p.why) && p.why.length && p.status !== 'win', isOpen = whyOpen === p.id; return (
+        <TouchableOpacity key={p.id} activeOpacity={hasWhy ? 0.7 : 1} disabled={!hasWhy} onPress={() => setWhyOpen(isOpen ? null : p.id)} style={[s.row, { flexWrap: 'wrap' }]}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
             <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {pct0(p.p)}</Text></Text>
             <Text style={s.small}>{fmtDate(p.t)} → {fmtDate(p.closedAt)}</Text>
+            {hasWhy ? <Text style={{ color: C.accent, fontSize: 12, fontWeight: '700', marginTop: 3 }}>{isOpen ? '▾' : '▸'} Co nie wyszło?</Text> : null}
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={{ color: p.status === 'win' ? C.up : p.status === 'loss' ? C.down : C.mute, fontWeight: '800' }}>
@@ -976,8 +1023,14 @@ function Results() {
             </Text>
             {typeof p.rt === 'number' && p.status !== 'loss' ? <Text style={s.meta}>z ciągnięciem {p.rt >= 0 ? '+' : ''}{p.rt}R</Text> : null}
           </View>
-        </View>
-      ))}
+          {hasWhy && isOpen ? (
+            <View style={{ width: '100%', backgroundColor: C.card2, borderRadius: 14, padding: 12, marginTop: 8 }}>
+              {p.why.map((w, i) => <Text key={i} style={[s.li, { marginBottom: i === p.why.length - 1 ? 0 : 6 }]}>• {whyTxt(w)}</Text>)}
+              <Text style={[s.small, { marginTop: 8 }]}>Przy szansie ok. {pct0(p.p)} model przegrywa średnio {Math.round((1 - (p.p || 0.4)) * 10)} z 10 scenariuszy. Pojedyncza strata to nie błąd, dopóki straty są małe (−1R), a wygrane 2× większe.</Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+      ); })}
       {open.length ? <Text style={s.h3}>W trakcie ({open.length})</Text> : null}
       {open.slice(0, 20).map(p => (
         <View key={p.id} style={s.row}>
