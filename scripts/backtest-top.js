@@ -956,6 +956,26 @@ async function main() {
         for (const [nm, f] of COMBO) console.log(`SIGC ${side} ${nm.padEnd(42)} 1. poł. ${fmt(st(A1.filter(f)))} | 2. poł. ${fmt(st(A2.filter(f)))}`);
       }
     }
+    // ---- TEST LOSOWYCH WEJŚĆ: czy wartość jest w prognozie, czy w wyjściu (ciągnięcie zysku) i zarządzaniu ryzykiem ----
+    {
+      const allT = new Map(); for (const c of coins) for (const x of c.recs.fh || []) { if (x.RF == null || x.RH == null || !(x.sf >= MINSTOP)) continue; if (!allT.has(x.t)) allT.set(x.t, []); allT.get(x.t).push({ ...x, coin: c.coin, lift: x.p - x.prior }); }
+      const cntT = new Map(); for (const x of picks) cntT.set(x.t, (cntT.get(x.t) || 0) + 1);
+      let seed = 1; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+      const randPicks = (sideRule) => { const out = []; const blocked = new Map();
+        for (const t of [...cntT.keys()].sort((p, q) => p - q)) { const pool = (allT.get(t) || []).filter(x => sideRule(x)); const need = cntT.get(t); let m = 0, tries = 0;
+          while (m < need && tries < need * 20 && pool.length) { tries++; const x = pool[Math.floor(rnd() * pool.length)]; const k2 = x.coin + x.side; if ((blocked.get(k2) || 0) > t) continue; blocked.set(k2, t + H * STEP); out.push(x); m++; } }
+        return out; };
+      // losowy kierunek: dla każdego coina i świecy są rekordy L i S – zostawiamy jeden losowo; z trendem BTC: tylko kierunek zgodny z BTC
+      const sideRand = x => (Math.floor(x.t / STEP) + x.coin.length + (x.side === 'L' ? 0 : 1)) % 2 === 0 ? true : rnd() < 0.5;
+      const sideBtc = x => x.btc != null && (x.side === 'L' ? x.btc > 0 : x.btc < 0);
+      const runs = (mk, which, a1, b1, N = 15) => { const rs = []; for (let i = 0; i < N; i++) { seed = 1000 + i * 7919; const P = mk(); rs.push(fhSim(P, which, a1, b1, 2, 0)); } const sums = rs.map(r => r.avR * r.n).sort((p, q) => p - q); return { mean: sums.reduce((p, q) => p + q, 0) / sums.length, lo: sums[0], hi: sums[sums.length - 1], n: Math.round(rs.reduce((p, r) => p + r.n, 0) / rs.length), dd: rs.reduce((p, r) => p + r.dd, 0) / rs.length }; };
+      console.log('\n--- TEST LOSOWYCH WEJŚĆ (ta sama liczba wejść co model, te same limity ryzyka; 15 losowań) ---');
+      for (const [lbl, a1, b1] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [wn, which] of [['cel 2:1 bez ciągnięcia', 'F'], ['ciągnięcie zysku', 'H'], ['ciągnięcie + poślizg', 'H|SL']]) {
+        const m = fhSim(picks, which, a1, b1, 2, 0);
+        const r1 = runs(() => randPicks(sideRand), which, a1, b1), r2 = runs(() => randPicks(sideBtc), which, a1, b1);
+        console.log(`RND ${lbl.padEnd(10)} ${wn.padEnd(24)} model: ${(m.avR * m.n).toFixed(1)}R (${m.n} tr., spadek ${m.dd.toFixed(0)}%) | losowo: śr. ${r1.mean.toFixed(1)}R [${r1.lo.toFixed(1)} … ${r1.hi.toFixed(1)}] | losowo z trendem BTC: śr. ${r2.mean.toFixed(1)}R [${r2.lo.toFixed(1)} … ${r2.hi.toFixed(1)}]`);
+      }
+    }
     console.log('\n--- Sortowanie TOP 10: przewaga nad normą (jak teraz) vs oczekiwany wynik po kosztach vs to samo + kara za grę pod prąd BTC ---');
     const PK = { lift: picks, ev: pickBy('ev'), evb: pickBy('evb') }, PKN = { lift: 'przewaga nad normą (jak teraz)', ev: 'wynik po kosztach', evb: 'wynik po kosztach + trend BTC' };
     for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ost. 30 dni', to - 30 * 864e5, to]]) for (const key of ['lift', 'ev', 'evb']) for (const sl of ['', '+SL']) {
