@@ -130,9 +130,8 @@ const ExBadges = ({ coin }) => {
   return <>{list.map((e, i) => <ExBadge key={e} ex={e} dim={i > 0} />)}</>;
 };
 
-const MODES = [['big', '2:1 · duży zysk'], ['equal', '1:1 · po równo'], ['safe', '1:2 · mały zysk'], ['auto', 'Auto · model wybiera']];
 const MODE_INFO = {
-  big: 'Ryzykujesz 10 $, możesz zarobić 20 $. Cel jest daleko, więc trafia rzadziej (zwykle 30–45%), ale wystarczy wygrać 1 raz na 3, żeby wyjść na zero (próg 33%).',
+  big: 'Układ 2:1 · duży zysk: ryzykujesz 10 $, możesz zarobić 20 $. Cel jest daleko, więc trafia rzadziej (zwykle 30–45%), ale wystarczy wygrać 1 raz na 3, żeby wyjść na zero (próg 33%). Inne układy (1:1, 1:2) usunęliśmy – dlaczego, przeczytasz w Poradniku.',
   equal: 'Ryzykujesz 10 $, możesz zarobić 10 $. Żeby wyjść na plus, trzeba wygrywać częściej niż co drugi raz (próg 50%).',
   auto: 'Model sam wybiera dla każdego coina układ (2:1, 1:1 albo 1:2), który daje najlepszy oczekiwany wynik. Trafia częściej (w teście ok. 55–60%), ale średni zysk na scenariusz jest mniejszy niż przy stałym 2:1.',
   safe: 'Ryzykujesz 10 $, możesz zarobić tylko 5 $. Cel jest blisko, więc trafia często (zwykle 60–80%), ale trzeba wygrać 2 razy na 3, żeby wyjść na zero (próg 67%).',
@@ -284,9 +283,7 @@ function Legend() {
   const items = [
     ['LONG 45%', 'w podobnych sytuacjach w historii cena w 45 przypadkach na 100 najpierw doszła do celu w górę, zanim doszła do stopu. SHORT – odwrotnie.'],
     ['2:1 · duży zysk', 'ryzykujesz 10 $, możesz zarobić 20 $. Procenty niższe (30–45%), ale próg opłacalności to tylko 33%.'],
-    ['1:1 · po równo', 'ryzykujesz 10 $, możesz zarobić 10 $. Próg opłacalności 50%.'],
-    ['1:2 · mały zysk', 'ryzykujesz 10 $, możesz zarobić 5 $. Procenty wysokie (60–80%), ale próg opłacalności aż 67%.'],
-    ['✓ powyżej progu', 'statystyka historyczna przekracza próg opłacalności dla wybranego rodzaju celu. Porównuj procent z progiem, a nie między trybami.'],
+    ['✓ powyżej progu', 'statystyka historyczna przekracza próg opłacalności układu 2:1 (33%).'],
     ['Dlaczego tu: +13 pkt ponad normę', 'o ile punktów procentowych szansa jest teraz wyższa niż zwykle dla tego coina. Im więcej, tym bardziej obecny wykres zmienia sytuację – według tego układana jest kolejność TOP 10.'],
     ['normalnie 64%', 'jak często ten coin robi taki ruch bez względu na wykres. Liczy się różnica między tym a prognozą.'],
     ['trafność 71%', 'w teście na historii coina: gdy model dawał wysoką szansę, tyle razy faktycznie trafił.'],
@@ -376,12 +373,12 @@ function RiskExample({ d }) {
 const GUIDE = [
   ['Na czym opiera się procent szansy?', 'Co bierze pod uwagę:\n' + E.FACTORS.map(([k, t]) => `• ${k} – ${t}`).join('\n') + '\n\nJak z tego powstaje procent:\n' + E.HOW_P.map(t => `• ${t}`).join('\n')],
   ['Dlaczego scenariusz z bliskim stopem nie jest zielony?', 'Przy każdej transakcji płacisz prowizję i tracisz trochę na poślizgu – razem ok. 0,2% za wejście i wyjście. Gdy stop jest np. 0,5% od ceny, same koszty to aż 40% tego, co ryzykujesz. W teście na historii połowa scenariuszy na 24 godz. miała stop bliżej niż 1,3% i po kosztach wychodziła mocno na minus, choć „na papierze” była na plus. Dlatego zielone są tylko scenariusze ze stopem co najmniej 1,3% od ceny.'],
-  ['Który układ wybrać: 2:1, 1:1, 1:2 czy Auto?', 'Sprawdziliśmy to na historii ok. 120 coinów (TOP 10 w każdej chwili, z prowizjami w wyniku R). 24 godz.: stały 2:1 trafiał 45% razy i dawał średnio +0,32R na scenariusz, Auto trafiał 59%, ale dawał +0,17R. 3 dni: 2:1 – 41% i +0,21R, Auto – 55% i +0,11R. 14 dni (zgodnie z trendem): 2:1 – 39% i +0,16R, Auto – 51% i +0,13R. Wniosek: Auto częściej trafia, bo chętnie wybiera bliski cel (1:2), ale wtedy wygrana jest mała. Najwięcej na jednym scenariuszu zarabiał stały 2:1, dlatego jest domyślny. R = zysk w jednostkach ryzyka: +0,32R przy ryzyku 10 $ to średnio +3,20 $ na scenariusz. Wyniki z przeszłości nie gwarantują przyszłych.'],
+  ['Dlaczego tylko układ 2:1?', 'Wcześniej aplikacja pokazywała też układy 1:1 (zysk = strata), 1:2 (zysk 2× mniejszy od straty) i Auto (model wybierał sam). Od 9.12.2026 zostawiliśmy tylko 2:1. Powody: 1) tylko 2:1 jest sprawdzany na żywo w zakładce Wyniki i w botach – pozostałych nie umieliśmy uczciwie potwierdzić; 2) przy 1:2 trzeba trafiać ponad 67% razy, a opłaty i poślizg są takie same jak przy dużym celu, więc zjadają większą część małego zysku – po kosztach prawie zawsze wychodził minus (przy 1:1 podobnie, tylko łagodniej); 3) Auto częściej trafiał, bo chętnie wybierał bliski cel, ale zarabiał mniej na scenariuszu niż stały 2:1; 4) największy zysk w testach i u botów daje ciągnięcie zysku po dojściu do celu, a to ma sens tylko przy dalekim celu. Wysoki procent trafień nie oznacza zarabiania – liczy się wynik po kosztach.'],
   ['Co robi TradingJam?', 'To narzędzie statystyczne i edukacyjne. Co godzinę analizuje wykresy ok. 450 kryptowalut z Binance, BingX i OKX i pokazuje, jak w przeszłości kończyły się podobne sytuacje na wykresie – czyli jak często cena szła w górę (LONG) albo w dół (SHORT). Te same wyniki widzi każdy użytkownik; nie są dopasowane do niczyjej sytuacji.'],
   ['LONG i SHORT', 'LONG = zarabiasz, gdy cena rośnie. SHORT = zarabiasz, gdy cena spada (dostępne na kontraktach, np. na BingX czy Binance Futures).'],
   ['Co znaczy „LONG 45%”?', 'Że w podobnych sytuacjach w przeszłości cena w 45 przypadkach na 100 najpierw doszła do celu, a dopiero potem (albo wcale) do stopu. To nie jest gwarancja. Czy 45% to dużo, zależy od rodzaju celu: przy układzie 2:1 to wynik powyżej progu opłacalności (33%), przy 1:1 – poniżej (50%).'],
   ['Cel i stop', 'Cel (take profit) – poziom ceny zamknięcia z zyskiem. Stop (stop loss) – poziom zamknięcia ze stratą, który ogranicza dalsze straty. W statystyce aplikacji oba poziomy są liczone automatycznie ze zmienności coina, żeby porównywać scenariusze w jednakowy sposób.'],
-  ['Ile możesz zarobić, a ile stracić (2:1, 1:1, 1:2)?', 'To stosunek zysku do ryzyka (risk/reward). 2:1 · duży zysk (ryzykujesz 10 $, możesz zarobić 20 $) – możliwy zysk jest 2× większy od możliwej straty; trafia rzadziej (zwykle 30–45%), ale opłaca się już powyżej 33%. 1:1 · po równo (10 $ na 10 $) – zysk = strata, opłaca się powyżej 50%. 1:2 · mały zysk (ryzykujesz 10 $, możesz zarobić 5 $) – zysk jest 2× mniejszy od straty; trafia często (60–80%), ale opłaca się dopiero powyżej 67%. Szansa i stosunek zysku do ryzyka zawsze idą w przeciwne strony – to matematyka. Liczy się nie sam procent, tylko to, o ile przekracza próg opłacalności.'],
+  ['Ile możesz zarobić, a ile stracić (2:1, 1:1, 1:2)?', 'To stosunek zysku do ryzyka (risk/reward). 2:1 · duży zysk (ryzykujesz 10 $, możesz zarobić 20 $) – możliwy zysk jest 2× większy od możliwej straty; trafia rzadziej (zwykle 30–45%), ale opłaca się już powyżej 33%. 1:1 · po równo (10 $ na 10 $) – zysk = strata, opłaca się powyżej 50%. 1:2 · mały zysk (ryzykujesz 10 $, możesz zarobić 5 $) – zysk jest 2× mniejszy od straty; trafia często (60–80%), ale opłaca się dopiero powyżej 67%. Szansa i stosunek zysku do ryzyka zawsze idą w przeciwne strony – to matematyka. Liczy się nie sam procent, tylko to, o ile przekracza próg opłacalności. W aplikacji używamy tylko układu 2:1 (patrz „Dlaczego tylko układ 2:1?”).'],
   ['Próg opłacalności', 'Matematyczny punkt, przy którym wygrane i przegrane się równoważą (33% dla układu 2:1, 50% dla 1:1, 67% dla 1:2). „Powyżej progu” znaczy, że historyczna statystyka scenariusza była wyższa od tego punktu. Wyniki historyczne nie gwarantują wyników w przyszłości.'],
   ['„Wykres nic tu nie mówi” i „Za młody coin”', 'Każdy procent sprawdzamy na historii danego coina: czy w przeszłości trafiał lepiej niż zwykła średnia (np. „ten coin robi taki ruch w 37% przypadków”).\n\n⚠ Wykres nic tu nie mówi – sprawdziliśmy i procent z aplikacji nie był lepszy od średniej. Nie sugeruj się nim.\n\n⚠ Za młody coin – coin jest za krótko na giełdzie, żeby to sprawdzić. Procent to zgadywanie.\n\nTakie coiny są wyszarzone i na końcu TOP 10.'],
   ['Zakładka „Wyniki” – czy to działa w praktyce?', 'Każdy scenariusz, który trafił do TOP 10 jako wiarygodny i powyżej progu (układ 2:1), zapisujemy w chwili skanu: coin, kierunek, cenę, cel i stop. Potem na prawdziwych cenach sprawdzamy, co było pierwsze – cel czy stop. W zakładce „Wyniki” widzisz, jaki procent celów faktycznie się trafiło i jaki byłby łączny wynik przy ryzyku 10 $ na każdy scenariusz. To uczciwy sprawdzian aplikacji – pokazujemy też wyniki słabe.'],
@@ -711,11 +708,9 @@ const errText = e => (/^Za młody/.test(e) ? e : /[\u4e00-\u9fff]|limit|frequen|
   : e);
 function Detail({ coin, iv0, mode0, onBack }) {
   const [iv, setIv] = useState(iv0);
-  const [mode0b, setMode] = useState(mode0);
   const a = coin.res[iv];
-  // Auto: pokazujemy szczegóły w układzie, który wybrał model
-  const autoD = mode0b === 'auto' && a && !a.error ? E.dirOf(a, 'auto') : null;
-  const mode = autoD ? autoD.mode : mode0b === 'auto' ? 'big' : mode0b;
+  // Od 9.12.2026 tylko układ 2:1 (jedyny sprawdzony w wynikach na żywo i w botach)
+  const mode = 'big';
   const ok = a && !a.error && (mode === 'equal' || a[mode]);
   // kolejność: horyzont → ile możesz zarobić → podsumowanie → wykres → LONG/SHORT → pozostałe informacje
   const controls = (
@@ -724,9 +719,7 @@ function Detail({ coin, iv0, mode0, onBack }) {
       <Chips items={HORIZONS} value={iv} onChange={setIv} />
       <Text style={s.small}>{HORIZON_INFO[iv]}</Text>
       <Text style={s.label}>Ile możesz zarobić, a ile stracić</Text>
-      <Chips items={MODES} value={mode0b} onChange={setMode} />
-      <Text style={s.small}>{MODE_INFO[mode0b]}</Text>
-      {autoD ? <Text style={[s.small, { color: C.accent, fontWeight: '700' }]}>Model wybrał układ {E.MODE_RR[autoD.mode]} – przy tej szansie daje najlepszy oczekiwany wynik ({autoD.ev >= 0 ? '+' : ''}{autoD.ev.toFixed(2)}R na scenariusz).</Text> : null}
+      <Text style={s.small}>{MODE_INFO.big}</Text>
     </>
   );
   return (
@@ -1053,7 +1046,7 @@ export default function App() {
   const [sortBy, setSortBy] = useState('p');
   const [busy, setBusy] = useState(false);
   const [catF, setCatF] = useState('all');
-  const [mode, setMode] = useState('big');
+  const mode = 'big'; // od 9.12.2026 tylko układ 2:1
   const [bybitSet, setBybitSet] = useState(null);
   const scanning = useRef(false);
 
@@ -1215,8 +1208,7 @@ export default function App() {
           <Chips items={HORIZONS} value={iv} onChange={setIv} />
           <Text style={s.small}>{HORIZON_INFO[iv]}</Text>
           <Text style={s.label}>Ile możesz zarobić, a ile stracić</Text>
-          <Chips items={MODES} value={mode} onChange={setMode} />
-          <Text style={s.small}>{MODE_INFO[mode]}</Text>
+          <Text style={s.small}>{MODE_INFO.big}</Text>
           <Text style={s.label}>Kierunek</Text>
           <Chips items={[['all', 'Long i Short'], ['long', '▲ Tylko LONG (wzrost)'], ['short', '▼ Tylko SHORT (spadek)']]} value={dir} onChange={setDir} />
           <Text style={s.label}>Kategoria</Text>
