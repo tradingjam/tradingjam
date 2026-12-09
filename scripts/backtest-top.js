@@ -976,6 +976,28 @@ async function main() {
         console.log(`RND ${lbl.padEnd(10)} ${wn.padEnd(24)} model: ${(m.avR * m.n).toFixed(1)}R (${m.n} tr., spadek ${m.dd.toFixed(0)}%) | losowo: śr. ${r1.mean.toFixed(1)}R [${r1.lo.toFixed(1)} … ${r1.hi.toFixed(1)}] | losowo z trendem BTC: śr. ${r2.mean.toFixed(1)}R [${r2.lo.toFixed(1)} … ${r2.hi.toFixed(1)}]`);
       }
     }
+    // ---- TEST LOSOWYCH WEJŚĆ: czy wartość jest w prognozie, czy w wyjściu i zarządzaniu ryzykiem ----
+    {
+      const allT = new Map(); for (const c of coins) for (const x of c.recs.fh || []) { if (x.t < from || x.t > to || !(x.sf >= MINSTOP)) continue; if (!allT.has(x.t)) allT.set(x.t, []); allT.get(x.t).push({ ...x, coin: c.coin, lift: x.p - x.prior }); }
+      const cnt = new Map(); for (const x of picks) cnt.set(x.t, (cnt.get(x.t) || 0) + 1);
+      const lcg = sd => () => (sd = (sd * 1664525 + 1013904223) % 4294967296) / 4294967296;
+      const randPicks = (seed, how) => { const rnd = lcg(seed), out = [], blocked = new Map();
+        for (const t of [...cnt.keys()].sort((p, q) => p - q)) { const pool = allT.get(t) || []; const byCoin = new Map(); for (const x of pool) { if (!byCoin.has(x.coin)) byCoin.set(x.coin, []); byCoin.get(x.coin).push(x); }
+          const cs = [...byCoin.keys()]; let need = cnt.get(t), guard = 0;
+          while (need > 0 && cs.length && guard++ < 500) { const ci = Math.floor(rnd() * cs.length), coin = cs[ci]; cs.splice(ci, 1); const opts = byCoin.get(coin);
+            let x; if (how === 'btc') { const want = opts[0].btc > 0 ? 'L' : 'S'; x = opts.find(o => o.side === want); } else x = opts[Math.floor(rnd() * opts.length)];
+            if (!x) continue; const k2 = x.coin + x.side; if ((blocked.get(k2) || 0) > t) continue; blocked.set(k2, t + H * STEP); out.push(x); need--; } }
+        return out; };
+      console.log('\n--- TEST LOSOWYCH WEJŚĆ (tyle samo scenariuszy co model, w tych samych godzinach; wyjście jak u botów) ---');
+      const EXITS = [[LB + '|LT', 'wejście z limitem + ciągnięcie (jak boty)'], ['H', 'wejście od razu + ciągnięcie'], ['F', 'wejście od razu, stały cel 2:1']];
+      for (const [lbl, a1, b1] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [ex, exn] of EXITS) for (const sl of ['', '+SL']) {
+        const w = ex.includes('|') ? ex + sl : ex + '|' + sl.slice(1);
+        const m = fhSim(picks, w, a1, b1, 2, 0);
+        const rs = [], rb = []; for (let sd = 1; sd <= 20; sd++) { rs.push(fhSim(randPicks(sd, 'rand'), w, a1, b1, 2, 0)); rb.push(fhSim(randPicks(sd + 100, 'btc'), w, a1, b1, 2, 0)); }
+        const agg = arr => { const v = arr.map(r => r.avR * r.n).sort((p, q) => p - q); return `śr. ${(v.reduce((p, q) => p + q, 0) / v.length).toFixed(1)}R (od ${v[1].toFixed(1)} do ${v[v.length - 2].toFixed(1)})`; };
+        console.log(`RND ${lbl.padEnd(10)} ${exn.padEnd(42)} ${sl ? 'z poślizgiem ' : 'bez poślizgu'}: model ${(m.avR * m.n).toFixed(1)}R (${m.n} tr.) · losowe ${agg(rs)} · losowe z kierunkiem BTC ${agg(rb)}`);
+      }
+    }
     console.log('\n--- Sortowanie TOP 10: przewaga nad normą (jak teraz) vs oczekiwany wynik po kosztach vs to samo + kara za grę pod prąd BTC ---');
     const PK = { lift: picks, ev: pickBy('ev'), evb: pickBy('evb') }, PKN = { lift: 'przewaga nad normą (jak teraz)', ev: 'wynik po kosztach', evb: 'wynik po kosztach + trend BTC' };
     for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ost. 30 dni', to - 30 * 864e5, to]]) for (const key of ['lift', 'ev', 'evb']) for (const sl of ['', '+SL']) {
