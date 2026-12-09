@@ -840,16 +840,21 @@ function ThemePicker({ value, onChange }) {
 // ---------- Historia wyników ----------
 const HISTORY_URL = RESULTS_URL.replace('results.json', 'history.json');
 const fmtDate = t => new Date(t).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const HISTORY2_URL = RESULTS_URL.replace('results.json', 'history2.json');
+const RULE_SETS = [['v2', 'Nowe reguły (od 9.12)'], ['v1', 'Stare reguły (od 1.12)']];
 function Results() {
-  const [hist, setHist] = useState(null);
+  const [hists, setHists] = useState(null);
+  const [rs, setRs] = useState('v2');
   const [iv, setIv] = useState('1h');
   const [err, setErr] = useState(null);
   useEffect(() => {
-    if (!SERVER_ON) { setHist([]); return; }
-    fetch(HISTORY_URL + '?t=' + Date.now()).then(r => (r.ok ? r.json() : [])).then(j => setHist(Array.isArray(j) ? j : [])).catch(() => setErr('Nie udało się pobrać historii.'));
+    if (!SERVER_ON) { setHists({ v1: [], v2: [] }); return; }
+    const get = u => fetch(u + '?t=' + Date.now()).then(r => (r.ok ? r.json() : [])).then(j => (Array.isArray(j) ? j : [])).catch(() => []);
+    Promise.all([get(HISTORY_URL), get(HISTORY2_URL)]).then(([a, b]) => setHists({ v1: a, v2: b })).catch(() => setErr('Nie udało się pobrać historii.'));
   }, []);
   if (err) return <Text style={[s.small, { color: C.down, marginTop: 12 }]}>{err}</Text>;
-  if (!hist) return <View style={{ marginTop: 20 }}><ActivityIndicator color={C.accent} /></View>;
+  if (!hists) return <View style={{ marginTop: 20 }}><ActivityIndicator color={C.accent} /></View>;
+  const hist = hists[rs];
   const st = E.historyStats(hist, iv);
   const dh = E.dedupeHistory(hist);
   const closed = dh.filter(p => p.iv === iv && p.status !== 'open' && !p.noData).sort((a, b) => b.closedAt - a.closedAt);
@@ -860,6 +865,9 @@ function Results() {
     <View style={{ marginTop: 12 }}>
       <Text style={s.h2}>Historia wyników</Text>
       <Text style={s.small}>Każdy scenariusz, który trafił do TOP 10 jako wiarygodny i powyżej progu (układ 2:1 · duży zysk), zapisujemy w chwili skanu. Potem sprawdzamy na prawdziwych cenach, czy cena doszła najpierw do celu, czy do stopu. Tak widać, czy statystyka działa w praktyce, a nie tylko w teorii.</Text>
+      <Text style={s.label}>Reguły</Text>
+      <Chips items={RULE_SETS} value={rs} onChange={setRs} />
+      <Text style={s.small}>{rs === 'v2' ? 'Od 9.12 zielone są tylko scenariusze, które przeszły test na rocznej historii: na 24 godz. tylko zgodnie z wyraźnym trendem BTC, przy normalnej zmienności i obrocie od 5 mln $; na 3 dni bez gry pod prąd BTC; 14 dni bez zmian.' : 'Wszystkie zielone scenariusze według reguł sprzed 9.12 (tak dalej działają boty).'}</Text>
       <Text style={s.label}>Horyzont</Text>
       <Chips items={HORIZONS} value={iv} onChange={setIv} />
       <View style={[s.card, { marginTop: 8 }]}>
@@ -1121,7 +1129,7 @@ export default function App() {
     return [['all', 'Wszystkie kategorie'], ...Object.keys(E.CATS).filter(k => n[k]).map(k => [k, `${E.CATS[k].label} (${n[k]})`])];
   }, [coins]);
   const coinsCat = useMemo(() => (catF === 'all' ? coins : coins.filter(c => catKey(c) === catF)), [coins, catF]);
-  const top = useMemo(() => E.rankTop(coinsCat, iv, dir, 10, mode), [coinsCat, iv, dir, mode]);
+  const top = useMemo(() => E.rankTop(coinsCat, iv, dir, 10, mode, { rules: 2, btcTrend: E.btcTrendOf(coins, iv) }), [coinsCat, coins, iv, dir, mode]);
   const horizonTxt = E.CFG[iv].horizonTxt;
 
   const filtered = useMemo(() => {

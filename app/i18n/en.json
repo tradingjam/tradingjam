@@ -561,5 +561,14 @@
  " · strefy pokazują cel i stop na czas scenariusza": " · zones show the target and stop for the scenario's time",
  "świece {barIv}": "candles {barIv}",
  "Cena od wyliczenia scenariusza: ": "Price since the scenario was calculated: ",
- " (strefy liczone od ceny ze skanu ": " (zones start from the scan price "
+ " (strefy liczone od ceny ze skanu ": " (zones start from the scan price ",
+ "Nowe reguły (od 9.12)": "New rules (from 9 Dec)",
+ "Stare reguły (od 1.12)": "Old rules (from 1 Dec)",
+ "Reguły": "Rules",
+ "Od 9.12 zielone są tylko scenariusze, które przeszły test na rocznej historii: na 24 godz. tylko zgodnie z wyraźnym trendem BTC, przy normalnej zmienności i obrocie od 5 mln $; na 3 dni bez gry pod prąd BTC; 14 dni bez zmian.": "From 9 Dec only scenarios that passed a one-year history test are green: on 24h only with a clear BTC trend, normal volatility and volume of at least $5M; on 3 days no trades against the BTC trend; 14 days unchanged.",
+ "Wszystkie zielone scenariusze według reguł sprzed 9.12 (tak dalej działają boty).": "All green scenarios under the rules before 9 Dec (the bots still use these).",
+ "na 24 godz. tylko zgodnie z wyraźnym trendem BTC": "on 24h only with a clear BTC trend",
+ "na 24 godz. za mała zmienność coina": "on 24h the coin's volatility is too low",
+ "na 24 godz. obrót poniżej 5 mln $": "on 24h volume below $5M",
+ "na 3 dni bez gry pod prąd trendu BTC": "on 3 days no trades against the BTC trend"
 }

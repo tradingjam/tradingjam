@@ -526,8 +526,29 @@ function verdict(d, coin, a) {
   return { level: 'weak', text: `Żaden scenariusz nie przekracza progu opłacalności ${bc}% (najwyżej ${d.dir} ${pc}%). Statystyka nie podpowiada ani longa, ani shorta.` };
 }
 
-function rankTop(coins, iv, dir = 'all', n = 10, mode = 'equal') {
+// ---------- Reguły aplikacji v2 (9.12.2026) ----------
+// Tylko TOP 10 w aplikacji i nowa historia wyników (history2.json). Boty i stara historia zostają na regułach v1 (domyślne w rankTop).
+// Backtest 9.12.2026 (rok danych, z poślizgiem, wejście od razu, cel 2:1):
+//  24 godz.: wszystkie zielone 38% trafień, −45R → tylko z wyraźnym trendem BTC + bez małej zmienności + obrót ≥ 5 mln $: 39–41%, ok. 0R (ostatnie 60 dni +7R)
+//  3 dni:    40%, −16R → bez gry pod prąd BTC: 44%, +5,5R, spadek konta 31% → 13%
+//  14 dni:   bez zmian (za mało danych do testu)
+const RULES2_T = Date.UTC(2026, 11, 9, 8, 0);
+const R2_ATRP_1H = 1.46, R2_QV_1H = 5e6;
+const btcTrendOf = (coins, iv) => { const b = coins && (coins.find(c => c.ex === 'binance' && c.base === 'BTC') || coins.find(c => c.base === 'BTC')); const r = b && b.res && b.res[iv]; return r && r.raw && typeof r.raw.trend === 'number' ? r.raw.trend : null; };
+function rules2Fail(r, bt) {
+  const L = r.d.dir === 'LONG';
+  if (r.iv === '1h') {
+    if (bt === null || bt === undefined || !(L ? bt > 0.5 : bt < -0.5)) return 'na 24 godz. tylko zgodnie z wyraźnym trendem BTC';
+    const a = r.a, atrp = a && a.raw && a.raw.atr > 0 && a.price > 0 ? a.raw.atr / a.price * 100 : null;
+    if (atrp !== null && atrp < R2_ATRP_1H) return 'na 24 godz. za mała zmienność coina';
+    if (!(r.coin.qv >= R2_QV_1H)) return 'na 24 godz. obrót poniżej 5 mln $';
+  }
+  if (r.iv === '4h' && bt !== null && bt !== undefined && (L ? bt < -0.5 : bt > 0.5)) return 'na 3 dni bez gry pod prąd trendu BTC';
+  return null;
+}
+function rankTop(coins, iv, dir = 'all', n = 10, mode = 'equal', opts = {}) {
   const rows = [];
+  const bt = opts.rules === 2 ? (opts.btcTrend !== undefined ? opts.btcTrend : btcTrendOf(coins, iv)) : null;
   for (const c of coins) {
     const a = c.res && c.res[iv];
     const d = dirOf(a, mode, dir === 'all' ? null : dir); if (!d || d.p === null) continue;
@@ -535,7 +556,7 @@ function rankTop(coins, iv, dir = 'all', n = 10, mode = 'equal') {
   }
   // Kolejność: 0 = wiarygodny i powyżej progu, 1 = wiarygodny pod progiem, 2 = z ostrzeżeniem.
   // W grupie: największa przewaga nad normą („teraz − normalnie”), potem wyższy procent.
-  for (const r of rows) { r.tier = rankTier(r); r.lift = liftOf(r.d); }
+  for (const r of rows) { r.tier = rankTier(r); r.lift = liftOf(r.d); if (opts.rules === 2 && r.tier === 0) { const f = rules2Fail(r, bt); if (f) { r.tier = 1; r.rule2 = f; } } }
   // tryb auto: w grupie wg oczekiwanego wyniku (w backteście lepiej niż wg przewagi na 14 dni)
   rows.sort((x, y) => (x.tier - y.tier) || (mode === 'auto' ? evOf(y.d) - evOf(x.d) : 0) || (y.lift - x.lift) || (y.d.p - x.d.p));
   return rows.slice(0, n);
@@ -570,6 +591,7 @@ function rankReason(r) {
     const why = r.d.tooWide ? '⚠ za duże ruchy na ten horyzont' : isExtreme(r.coin) ? '⚡ ekstremalny ruch' : r.a && r.a.regime ? '⚠ historia z jednego trendu' : isIlliquid(r.coin) ? '💧 mały obrót' : weakWhy(r.d) === 'short' ? '⚠ za młody coin' : '⚠ wykres nic tu nie mówi';
     return { good: false, text: `Na końcu listy: ${why}` };
   }
+  if (r.rule2) return { good: false, text: `Niżej na liście: ${liftTxt} · ${r.rule2}` };
   if (r.tier === 0) return { good: true, text: `Dlaczego tu: ${liftTxt} · powyżej progu · test na historii zdany ✓` };
   if (UNPROVEN_IV.has(r.iv)) return { good: false, text: `${liftTxt} · horyzont bez potwierdzonej przewagi w teście na historii` };
   if (r.iv === '1d' && !withCoinTrend(r)) return { good: false, text: `Niżej na liście: ${liftTxt} · pod prąd trendu coina (na 14 dni liczą się tylko scenariusze zgodne z trendem)` };
@@ -693,4 +715,4 @@ const HOW_P = [
   'Wynik jest sprawdzany na danych, których model nie widział przy nauce – tylko wtedy scenariusz może być zielony.',
   'Dlatego procent może czasem kłócić się z tym, co widać na wykresie.',
 ];
-module.exports = { trendSignal, TREND_SIG, HOW_P, tightStop, MIN_STOP_PCT, withDailyExt, extCtx, evOf, RW_OF, UNPROVEN_IV, dedupeHistory, _internal, historyBreakdown, btcContext, HORIZON_MS, resolvePick, historyStats, rankReason, liftOf, LOW_QV, isIlliquid, REGIME_X, FACTORS, BIG, MODE_BE, MODE_RR, verdict, ALT_CFG, MIN_DAILY, EXTREME_PCT, isExtreme, weakWhy, SAFE, BREAK_EVEN, CATS, catOf, cleanBase, CFG, HISTORY, VALID_N, EDGE_MIN, parseKlines, analyze, reasons, compact, dirOf, rankTop };
+module.exports = { RULES2_T, rules2Fail, btcTrendOf, trendSignal, TREND_SIG, HOW_P, tightStop, MIN_STOP_PCT, withDailyExt, extCtx, evOf, RW_OF, UNPROVEN_IV, dedupeHistory, _internal, historyBreakdown, btcContext, HORIZON_MS, resolvePick, historyStats, rankReason, liftOf, LOW_QV, isIlliquid, REGIME_X, FACTORS, BIG, MODE_BE, MODE_RR, verdict, ALT_CFG, MIN_DAILY, EXTREME_PCT, isExtreme, weakWhy, SAFE, BREAK_EVEN, CATS, catOf, cleanBase, CFG, HISTORY, VALID_N, EDGE_MIN, parseKlines, analyze, reasons, compact, dirOf, rankTop };

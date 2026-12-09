@@ -116,7 +116,18 @@ async function main() {
     // Reset historii 1.12.2026 (prośba Pawła, start 3 botów): starsze scenariusze są w archive/history-do-2026-12-01.json
     history = history.filter(p => p.t >= Date.UTC(2026, 11, 1, 17, 15));
   } catch (e) { errors.push('Historia: ' + e.message); history = []; }
-  const pathKeys = new Set(history.filter(p => p.status === 'open').map(p => p.ex + p.sym));
+  // Historia v2: scenariusze z TOP 10 aplikacji wg reguł v2 (od 9.12.2026). Boty dalej czytają tylko history.json (reguły v1).
+  let history2 = [];
+  try {
+    const H2 = CONF.HISTORY_IN ? CONF.HISTORY_IN.replace(/history(\.json)?$/, 'history2.json') : null;
+    if (H2) history2 = fs.existsSync(H2) ? JSON.parse(fs.readFileSync(H2, 'utf8')) : [];
+    else if (process.env.GITHUB_REPOSITORY) {
+      const r = await fetch(`https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/data/history2.json?t=${Date.now()}`);
+      if (r.ok) history2 = await r.json();
+    }
+    if (!Array.isArray(history2)) history2 = [];
+  } catch (e) { errors.push('Historia v2: ' + e.message); history2 = []; }
+  const pathKeys = new Set([...history, ...history2].filter(p => p.status === 'open').map(p => p.ex + p.sym));
   const paths = new Map();
   console.log(`Historia: ${history.length} wpisów, otwartych ${pathKeys.size} coinów`);
 
@@ -141,17 +152,18 @@ async function main() {
   const now = Date.now();
   for (const key of pathKeys) {
     if (paths.has(key)) continue; // coin wypadł z listy – pobieramy świece osobno
-    const pk = history.find(p => p.status === 'open' && p.ex + p.sym === key);
+    const pk = [...history, ...history2].find(p => p.status === 'open' && p.ex + p.sym === key);
     try { const k = await X.getKlines(pk.ex, pk.sym, '1h', 800); paths.set(key, { t: k.t, h: k.h, l: k.l, c: k.c }); } catch (e) { }
   }
-  history = history.map(p => (p.status === 'open' ? E.resolvePick(p, paths.get(p.ex + p.sym), now) : p));
-  // Zbyt stare otwarte (brak danych > 3 dni po końcu) – zamykamy bez wyniku
-  history = history.map(p => (p.status === 'open' && now > p.end + 3 * 864e5 ? { ...p, status: 'expired', closedAt: p.end, r: 0, noData: true } : p));
-  let added = 0;
+  const settle = h => h.map(p => (p.status === 'open' ? E.resolvePick(p, paths.get(p.ex + p.sym), now) : p))
+    // Zbyt stare otwarte (brak danych > 3 dni po końcu) – zamykamy bez wyniku
+    .map(p => (p.status === 'open' && now > p.end + 3 * 864e5 ? { ...p, status: 'expired', closedAt: p.end, r: 0, noData: true } : p));
+  history = settle(history); history2 = settle(history2);
   const btcCoin = coins.find(c => c.ex === 'binance' && c.base === 'BTC');
+  const addPicks = (history, opts) => { let added = 0;
   for (const iv of ['1h', '4h', '1d']) {
     const btcA = btcCoin && btcCoin.res[iv] && !btcCoin.res[iv].error ? btcCoin.res[iv] : null;
-    for (const r of E.rankTop(coins, iv, 'all', 10, 'big')) {
+    for (const r of E.rankTop(coins, iv, 'all', 10, 'big', opts)) {
       if (r.tier !== 0) continue; // tylko wiarygodne i powyżej progu
       // ten sam coin + kierunek + horyzont tylko raz w oknie horyzontu (także po wybiciu stopu)
       if (history.some(p => p.ex === r.coin.ex && p.sym === r.coin.sym && p.iv === iv && p.dir === r.d.dir && (p.status === 'open' || p.t > now - E.HORIZON_MS[iv]))) continue;
@@ -170,10 +182,12 @@ async function main() {
       added++;
     }
   }
-  const openH = history.filter(p => p.status === 'open');
-  const closedH = history.filter(p => p.status !== 'open').sort((a, b) => b.closedAt - a.closedAt).slice(0, CONF.HISTORY_MAX_CLOSED);
-  history = [...openH, ...closedH];
-  console.log(`Historia: +${added} nowych, otwartych ${openH.length}, zamkniętych ${closedH.length}`);
+  return added; };
+  const prune = h => { const o = h.filter(p => p.status === 'open'), c = h.filter(p => p.status !== 'open').sort((a, b) => b.closedAt - a.closedAt).slice(0, CONF.HISTORY_MAX_CLOSED); return [...o, ...c]; };
+  const added = addPicks(history, {}), added2 = addPicks(history2, { rules: 2 });
+  history = prune(history); history2 = prune(history2);
+  console.log(`Historia: +${added} nowych, otwartych ${history.filter(p => p.status === 'open').length}, zamkniętych ${history.filter(p => p.status !== 'open').length}`);
+  console.log(`Historia v2 (reguły aplikacji): +${added2} nowych, razem ${history2.length}`);
 
   const out = {
     version: 1,
@@ -186,6 +200,7 @@ async function main() {
   fs.mkdirSync(path.dirname(CONF.OUT), { recursive: true });
   fs.writeFileSync(CONF.OUT, JSON.stringify(out));
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history.json'), JSON.stringify(history));
+  fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history2.json'), JSON.stringify(history2));
   console.log(`Zapisano ${coins.length} coinów → ${CONF.OUT} (${(fs.statSync(CONF.OUT).size / 1024).toFixed(0)} KB, ${out.durationMin} min)`);
   if (errors.length) console.log('Ostrzeżenia:\n  ' + errors.slice(0, 10).join('\n  '));
   const catCount = {}; for (const c of coins) catCount[c.cat] = (catCount[c.cat] || 0) + 1;
