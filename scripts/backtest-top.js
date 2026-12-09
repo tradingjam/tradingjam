@@ -758,6 +758,7 @@ async function main() {
         for (const x of [...byT.get(t).values()].sort((a, b) => SCORE[key](b) - SCORE[key](a))) { if (n >= TOPN) break; const k2 = x.coin + x.side; if ((blocked.get(k2) || 0) > t) continue; blocked.set(k2, t + H * STEP); n++; out.push(x); } }
       return out; };
     const picks = pickBy('lift');
+    const atrv = picks.map(x => x.atrp).filter(v => v != null && isFinite(v)).sort((p, q) => p - q), ATRP_Q = atrv.length ? atrv[Math.floor(0.2 * (atrv.length - 1))] : 0;
     const fhSim = (P, which, from, to, perHour = 0, maxDir = 0) => {
       const ev = P.filter(x => x.t >= from && x.t <= to).sort((a, b) => a.t - b.t);
       let bal = 1000, open = [], day = '', dayStart = bal, halted = false, peak = bal, dd = 0; const trades = [], curve = [[from, bal]];
@@ -785,6 +786,7 @@ async function main() {
         if (fl.includes('NL') && x.side === 'L') continue;
         if (fl.includes('BTA') && x.btc != null && (x.side === 'L' ? x.btc < -0.5 : x.btc > 0.5)) continue;   // odrzuć wyraźnie pod prąd BTC
         if (fl.includes('BTW') && !(x.btc != null && (x.side === 'L' ? x.btc > 0.5 : x.btc < -0.5))) continue; // tylko wyraźnie z trendem BTC
+        if (fl.includes('NV') && !(x.atrp >= ATRP_Q)) continue;   // bez coinów o najmniejszej zmienności (dolne 20% zielonych scenariuszy)
         if (fl.includes('V2') && !(x.qv >= 2e6)) continue;    // minimalny obrót coina (24 godz., w chwili sygnału)
         if (fl.includes('V5') && !(x.qv >= 5e6)) continue;
         if (fl.includes('V10') && !(x.qv >= 10e6)) continue;
@@ -813,6 +815,32 @@ async function main() {
       return { n: trades.length, win: w / (trades.length || 1), avR, bal, geo, dd: dd * 100, months, mret, nL: tL.length, rL: tL.reduce((q, o) => q + o.R, 0), nS: tS.length, rS: tS.reduce((q, o) => q + o.R, 0) };
     };
     const from = Math.min(...picks.map(x => x.t)), to = Math.max(...picks.map(x => x.t));
+    // ---- WĄSKA WERSJA HORYZONTU: trend BTC + bez małej zmienności + płynne coiny ----
+    {
+      const LBx = IV === '1h' ? 'Lsupr' : 'Lm50';
+      console.log(`\n--- WĄSKA WERSJA (${IV}): filtry dokładane po kolei · próg małej zmienności ATR% < ${ATRP_Q.toFixed(2)} ---`);
+      const VAR = [['', 'jak teraz'], ['+BTA', 'bez gry pod prąd BTC'], ['+BTA+NV', '+ bez małej zmienności'], ['+BTA+NV+V5', '+ obrót ≥ 5 mln $'], ['+BTA+NV+V10', '  (wariant: obrót ≥ 10 mln $)'], ['+BT0+NV+V5', 'tylko w kierunku BTC + NV + V5'], ['+BTW+NV+V5', 'tylko wyraźny trend BTC + NV + V5']];
+      const EXD = [[LBx + '|LT', 'limit + ciągnięcie (boty)'], ['F|', 'od razu, stały cel 2:1 (aplikacja)']];
+      for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ost. 60 dni', to - 60 * 864e5, to]]) for (const [ex, exn] of EXD) for (const [f, nm] of VAR) for (const sl of ['', '+SL']) {
+        let w = ex + f + sl; w = w.replace('|+', '|');
+        const r = fhSim(picks, w, a, b, 2, 0);
+        console.log(`D24 ${lbl.padEnd(11)} ${exn.padEnd(34)} ${nm.padEnd(36)} ${sl ? 'z poślizgiem ' : 'bez poślizgu'}: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · suma ${(r.avR * r.n) >= 0 ? '+' : ''}${(r.avR * r.n).toFixed(1)}R · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · maks. spadek ${r.dd.toFixed(1)}%`);
+      }
+      // kontrola: losowe wejścia z tymi samymi filtrami
+      const allT = new Map(); for (const c of coins) for (const x of c.recs.fh || []) { if (x.t < from || x.t > to || !(x.sf >= MINSTOP)) continue; if (!allT.has(x.t)) allT.set(x.t, []); allT.get(x.t).push({ ...x, coin: c.coin, lift: x.p - x.prior }); }
+      const cnt = new Map(); for (const x of picks) cnt.set(x.t, (cnt.get(x.t) || 0) + 1);
+      const lcg = sd => () => (sd = (sd * 1664525 + 1013904223) % 4294967296) / 4294967296;
+      const randP = seed => { const rnd = lcg(seed), out = [], blocked = new Map();
+        for (const t of [...cnt.keys()].sort((p, q) => p - q)) { const pool = (allT.get(t) || []).slice(); let need = cnt.get(t) * 3, g = 0;
+          while (need > 0 && pool.length && g++ < 800) { const i = Math.floor(rnd() * pool.length), x = pool.splice(i, 1)[0]; const k2 = x.coin + x.side; if ((blocked.get(k2) || 0) > t) continue; blocked.set(k2, t + H * STEP); out.push(x); need--; } }
+        return out; };
+      for (const [f, nm] of [['', 'bez filtrów'], ['+BTA+NV+V5', 'BTA+NV+V5'], ['+BT0+NV+V5', 'BT0+NV+V5']]) for (const sl of ['', '+SL']) {
+        const w = (LBx + '|LT' + f + sl).replace('|+', '|'); const m = fhSim(picks, w, from, to, 2, 0);
+        const v = []; for (let sd = 1; sd <= 20; sd++) { const r = fhSim(randP(sd), w, from, to, 2, 0); v.push(r.avR * r.n); } v.sort((p, q) => p - q);
+        console.log(`D24R ${nm.padEnd(12)} ${sl ? 'z poślizgiem ' : 'bez poślizgu'}: model ${(m.avR * m.n).toFixed(1)}R (${m.n} tr.) · losowe z tymi samymi filtrami śr. ${(v.reduce((p, q) => p + q, 0) / v.length).toFixed(1)}R (od ${v[1].toFixed(1)} do ${v[18].toFixed(1)})`);
+      }
+    }
+    if (process.env.SECTION === 'D24') return;
     console.log(`\n=== pula: przewaga ≥ ${liftMin}, TOP ${TOPN} · F (kopia aplikacji 2:1) vs H (kopia + ciągnięcie zysku) · horyzont ${IV} · ${coins.length} coinów · ${picks.length} zielonych scenariuszy ===`);
     console.log(`Okres: ${new Date(from).toISOString().slice(0, 10)} – ${new Date(to).toISOString().slice(0, 10)} · start 1000 $, ryzyko 1% na pozycję (procent składany), maks. 10 pozycji, 1 na coin, łączne ryzyko ≤10%, dzienny limit straty 6%, koszty 0,1%/stronę`);
     for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ostatnie 30 dni', to - 30 * 864e5, to]]) {
