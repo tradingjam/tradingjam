@@ -717,19 +717,16 @@ function Detail({ coin, iv0, mode0, onBack }) {
   const autoD = mode0b === 'auto' && a && !a.error ? E.dirOf(a, 'auto') : null;
   const mode = autoD ? autoD.mode : mode0b === 'auto' ? 'big' : mode0b;
   const ok = a && !a.error && (mode === 'equal' || a[mode]);
-  // wybór układu zysk/ryzyko + informacje – pod procentami (i także gdy brak danych, żeby dało się zmienić tryb)
-  const modeBlock = (
+  // kolejność: horyzont → ile możesz zarobić → podsumowanie → wykres → LONG/SHORT → pozostałe informacje
+  const controls = (
     <>
-          <Text style={s.small}>{HORIZON_INFO[iv]}</Text>
-          <Text style={s.label}>Ile możesz zarobić, a ile stracić</Text>
-          <Chips items={MODES} value={mode0b} onChange={setMode} />
-          <Text style={s.small}>{MODE_INFO[mode0b]}</Text>
-          {autoD ? <Text style={[s.small, { color: C.accent, fontWeight: '700' }]}>Model wybrał układ {E.MODE_RR[autoD.mode]} – przy tej szansie daje najlepszy oczekiwany wynik ({autoD.ev >= 0 ? '+' : ''}{autoD.ev.toFixed(2)}R na scenariusz).</Text> : null}
-          {coin.funding !== undefined && coin.funding !== null ? (
-            <Text style={s.small}>Funding (BingX): {(coin.funding * 100).toFixed(4)}% – {coin.funding > 0.0001 ? 'przewaga longów (longi płacą shortom)' : coin.funding < -0.0001 ? 'przewaga shortów (shorty płacą longom)' : 'równowaga'}</Text>
-          ) : null}
-          {(coin.exs || []).length > 1 ? <Text style={s.small}>Dostępny na: {coin.exs.map(e => (EX[e] || [e])[0]).join(', ')} · analiza z {(EX[coin.ex] || [coin.ex])[0]}</Text> : null}
-
+      <Text style={s.label}>Horyzont</Text>
+      <Chips items={HORIZONS} value={iv} onChange={setIv} />
+      <Text style={s.small}>{HORIZON_INFO[iv]}</Text>
+      <Text style={s.label}>Ile możesz zarobić, a ile stracić</Text>
+      <Chips items={MODES} value={mode0b} onChange={setMode} />
+      <Text style={s.small}>{MODE_INFO[mode0b]}</Text>
+      {autoD ? <Text style={[s.small, { color: C.accent, fontWeight: '700' }]}>Model wybrał układ {E.MODE_RR[autoD.mode]} – przy tej szansie daje najlepszy oczekiwany wynik ({autoD.ev >= 0 ? '+' : ''}{autoD.ev.toFixed(2)}R na scenariusz).</Text> : null}
     </>
   );
   return (
@@ -739,17 +736,17 @@ function Detail({ coin, iv0, mode0, onBack }) {
         <Text style={s.title}>{coin.base}</Text><CatBadge coin={coin} /><ExBadges coin={coin} /><ExtremeBadge coin={coin} /><LiquidityBadge coin={coin} /><RegimeBadge a={a && !a.error ? a : null} />
       </View>
       <Text style={s.small}>{fmtPrice(coin.price)} $ · 24h <Text style={{ color: coin.chg >= 0 ? C.up : C.down }}>{sgn(coin.chg)}</Text> · wol. {fmtVol(coin.qv)}</Text>
-      {ok ? <ScenarioChart coin={coin} iv={iv} a={a} mode={mode} /> : <View style={{ marginVertical: 12 }}><Sparkline data={coin.spark} h={56} label="cena · ostatnie 48 godz." /></View>}
       {E.isExtreme(coin) ? (
         <View style={[s.box, { borderColor: C.warn, marginTop: 8 }]}>
           <Text style={{ color: C.warn, fontWeight: '800' }}>⚡ Ekstremalny ruch: {sgn(coin.chg)} w 24h</Text>
           <Text style={[s.small, { color: C.text }]}>Przy takim pumpie/dumpie historia coina słabo opisuje sytuację. Procenty poniżej traktuj bardzo ostrożnie – ryzyko jest wyjątkowo wysokie.</Text>
         </View>
       ) : null}
-      <Text style={s.label}>Horyzont</Text>
-      <Chips items={HORIZONS} value={iv} onChange={setIv} />
-      {!ok ? <View><Text style={[s.small, { marginTop: 12 }]}>{a && a.error ? errText(a.error) : 'Brak danych dla tego trybu – poczekaj na kolejny skan.'}</Text>{modeBlock}</View> : (
+      {controls}
+      {!ok ? <View><Text style={[s.small, { marginTop: 12 }]}>{a && a.error ? errText(a.error) : 'Brak danych dla tego trybu – poczekaj na kolejny skan.'}</Text><View style={{ marginVertical: 12 }}><Sparkline data={coin.spark} h={56} label="cena · ostatnie 48 godz." /></View></View> : (
         <View>
+          <VerdictBox d={E.dirOf(a, mode)} coin={coin} a={a} />
+          <ScenarioChart coin={coin} iv={iv} a={a} mode={mode} />
           <Text style={s.h3}>Scenariusze na {hzTxt(a.horizonTxt)}</Text>
           {a.src ? <Text style={s.small}>{coin.base} jest młodym coinem (za mało dłuższych świec), więc prognoza {hzTxt(a.horizonTxt)} jest liczona ze świec {a.src === '1h' ? '1-godzinnych' : '4-godzinnych'}.</Text> : null}
           {(() => {
@@ -759,8 +756,10 @@ function Detail({ coin, iv0, mode0, onBack }) {
             const cards = [<ScenarioCard key="L" coin={coin} d={L} horizonTxt={hzTxt(a.horizonTxt)} />, <ScenarioCard key="S" coin={coin} d={S} horizonTxt={hzTxt(a.horizonTxt)} />];
             return first === 'L' ? cards : cards.reverse();
           })()}
-          {modeBlock}
-          <VerdictBox d={E.dirOf(a, mode)} coin={coin} a={a} />
+          {coin.funding !== undefined && coin.funding !== null ? (
+            <Text style={s.small}>Funding (BingX): {(coin.funding * 100).toFixed(4)}% – {coin.funding > 0.0001 ? 'przewaga longów (longi płacą shortom)' : coin.funding < -0.0001 ? 'przewaga shortów (shorty płacą longom)' : 'równowaga'}</Text>
+          ) : null}
+          {(coin.exs || []).length > 1 ? <Text style={s.small}>Dostępny na: {coin.exs.map(e => (EX[e] || [e])[0]).join(', ')} · analiza z {(EX[coin.ex] || [coin.ex])[0]}</Text> : null}
           {E.dirOf(a, mode).tooWide ? null : <MismatchNote coin={coin} a={a} mode={mode} />}
           <RegimeNote coin={coin} a={a} />
           {(() => {
