@@ -281,7 +281,7 @@ function MaBox({ a }) {
 
 // ---------- Ekran startowy: wybór horyzontu, kierunku i kategorii (styl kart jak w aplikacjach bankowych) ----------
 const CAT_ICON = { all: '🌐', meme: '🐸', ai: '🤖', l1: '🏛️', l2: '⚡', defi: '🏦', gaming: '🎮', rwa: '🏠', depin: '📡', exchange: '💱', other: '✨' };
-const HZ_SUB = { '1h': 'krótki trading', '4h': 'kilka dni', '1d': 'dłuższa pozycja' };
+const HZ_SUB = { '1h': 'krótki trading', '4h': 'kilka dni', '1d': 'dłuższy ruch' };
 function HorizonHero({ iv, onChange, counts }) {
   return (
     <View style={[s.card, { padding: 12 }]}>
