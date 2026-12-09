@@ -501,7 +501,9 @@ async function worker() {
           if (!k._rsi) { const c = k.c, m = c.length, rs = new Array(m).fill(50); let g = 0, l = 0; for (let x = 1; x < m; x++) { const d = c[x] - c[x - 1], u = Math.max(d, 0), dn = Math.max(-d, 0); if (x <= 14) { g += u / 14; l += dn / 14; } else { g = (g * 13 + u) / 14; l = (l * 13 + dn) / 14; } if (x >= 14) rs[x] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } k._rsi = rs; }
           const fl = tradeSim(k, r.i, rw.atr * SCALE, LEV, side !== 'L', H, false);
           if (!k._qv) { const per = Math.max(1, Math.round(864e5 / STEP)), m = k.c.length, qa = new Array(m).fill(null); let sq = 0; for (let x = 0; x < m; x++) { sq += k.v[x] * k.c[x]; if (x >= per) sq -= k.v[x - per] * k.c[x - per]; if (x >= per - 1) qa[x] = sq; } k._qv = qa; }
-          cand.push({ qv: k._qv[r.i], side, btc: btArr[r.i], swW: swF.w, swA: swF.a, lvP: lvF.P, lvT: lvF.T, rsi: k._rsi[r.i], RFf: fl.R, eFf: k.t[Math.min(r.i + fl.bars, n - 1)] + STEP, t: k.t[r.i] + STEP, p: r.p, prior: r.prior, rskill: r.rskill, sf: a.stopFrac, RF: a.R, RH: b.R, eF: k.t[Math.min(r.i + a.bars, n - 1)] + STEP, eH: k.t[Math.min(r.i + b.bars, n - 1)] + STEP, cf });
+          const i0 = r.i, mom = i0 >= 24 ? (k.c[i0] - k.c[i0 - 24]) / rw.atr : 0; let hh = -Infinity, ll = Infinity; for (let j = Math.max(0, i0 - 20); j < i0; j++) { if (k.h[j] > hh) hh = k.h[j]; if (k.l[j] < ll) ll = k.l[j]; }
+          const sig = { tr: rw.trend, sl: rw.slope, vr: rw.volRatio, by: rw.buy, cvd: rw.cvd, rg: rw.range, mom, atrp: rw.atr / k.c[i0] * 100, brk: k.c[i0] > hh ? 1 : k.c[i0] < ll ? -1 : 0 };
+          cand.push({ ...sig, qv: k._qv[r.i], side, btc: btArr[r.i], swW: swF.w, swA: swF.a, lvP: lvF.P, lvT: lvF.T, rsi: k._rsi[r.i], RFf: fl.R, eFf: k.t[Math.min(r.i + fl.bars, n - 1)] + STEP, t: k.t[r.i] + STEP, p: r.p, prior: r.prior, rskill: r.rskill, sf: a.stopFrac, RF: a.R, RH: b.R, eF: k.t[Math.min(r.i + a.bars, n - 1)] + STEP, eH: k.t[Math.min(r.i + b.bars, n - 1)] + STEP, cf });
         }
         parentPort.postMessage({ coin: t.ex + ':' + t.base, recs: { fh: cand }, pool: null }); continue;
       }
@@ -921,6 +923,37 @@ async function main() {
       for (const [lbl, a1, b1, kk] of [['cały test', from, to, K], ['1. połowa', from, half, K1], ['2. połowa (k z 1. połowy)', half, to, K1]]) for (const [nm, f] of RULES) {
         const r = appSim(f, kk, a1, b1);
         console.log(`CALR ${lbl.padEnd(26)} ${nm.padEnd(42)}: ${String(r.n).padStart(5)} scen. · trafione ${(r.hit * 100).toFixed(0)}% · suma ${r.R.toFixed(1)}R · śr. ${(r.n ? r.R / r.n : 0).toFixed(2)}R · z poślizgiem ${r.Rs.toFixed(1)}R`);
+      }
+    }
+    // ---- BADANIE SYGNAŁÓW: które proste cechy faktycznie przewidują wynik scenariusza 2:1 (progi z 1. połowy, sprawdzenie na 2.) ----
+    {
+      const all = []; for (const c of coins) for (const x of c.recs.fh || []) if (x.RF != null && x.tr != null && x.t >= from && x.t <= to) all.push(x);
+      const half = (from + to) / 2;
+      const st = g => { const n = g.length; if (!n) return { n: 0, h: 0, r: 0 }; let h = 0, r = 0; for (const x of g) { h += x.RF > 0 ? 1 : 0; r += x.RF; } return { n, h: h / n, r: r / n }; };
+      const fmt = z => `${String(z.n).padStart(6)} · traf. ${(z.h * 100).toFixed(1)}% · śr. ${z.r >= 0 ? '+' : ''}${z.r.toFixed(3)}R`;
+      const FEATS = [['tr', 'trend coina (EMA50, ATR)'], ['btc', 'trend BTC (EMA50, ATR)'], ['mom', 'ruch z 24 świec (ATR)'], ['rsi', 'RSI 14'], ['rg', 'pozycja w zakresie 20 świec'], ['vr', 'wolumen / średnia'], ['by', 'udział kupujących'], ['cvd', 'delta wolumenu'], ['sl', 'nachylenie EMA20'], ['atrp', 'zmienność ATR%'], ['qv', 'obrót 24h']];
+      for (const side of ['L', 'S']) {
+        const A = all.filter(x => x.side === side), A1 = A.filter(x => x.t < half), A2 = A.filter(x => x.t >= half);
+        console.log(`\nSIG ===== ${side === 'L' ? 'LONG' : 'SHORT'} · wszystkie: 1. poł. ${fmt(st(A1))} | 2. poł. ${fmt(st(A2))}`);
+        for (const [f, nm] of FEATS) {
+          const v1 = A1.map(x => x[f]).filter(v => v != null && isFinite(v)).sort((p, q) => p - q); if (v1.length < 100) continue;
+          const q = [0.2, 0.4, 0.6, 0.8].map(z => v1[Math.floor(z * (v1.length - 1))]);
+          const bk = v => v == null || !isFinite(v) ? -1 : v <= q[0] ? 0 : v <= q[1] ? 1 : v <= q[2] ? 2 : v <= q[3] ? 3 : 4;
+          const row = [0, 1, 2, 3, 4].map(b0 => { const z1 = st(A1.filter(x => bk(x[f]) === b0)), z2 = st(A2.filter(x => bk(x[f]) === b0)); return `${b0 + 1}:${(z1.r).toFixed(2)}/${(z2.r).toFixed(2)}`; });
+          console.log(`SIG ${side} ${nm.padEnd(28)} kwintyle śr.R (1.poł/2.poł): ${row.join('  ')}  · progi ${q.map(v => +v.toPrecision(3)).join(', ')}`);
+        }
+        const S = side === 'L' ? 1 : -1;
+        const COMBO = [
+          ['z trendem coina', x => x.tr * S > 0], ['pod prąd trendu coina', x => x.tr * S < 0],
+          ['z trendem BTC', x => x.btc != null && x.btc * S > 0.5], ['pod prąd BTC', x => x.btc != null && x.btc * S < -0.5],
+          ['coin i BTC z trendem', x => x.tr * S > 0 && x.btc != null && x.btc * S > 0.5],
+          ['wybicie w stronę scenariusza', x => x.brk === S], ['wybicie w przeciwną stronę', x => x.brk === -S],
+          ['ruch 24 świec w stronę scenariusza > 2 ATR', x => x.mom * S > 2], ['ruch 24 świec przeciw > 2 ATR', x => x.mom * S < -2],
+          ['trend coina+BTC+wybicie', x => x.tr * S > 0 && x.btc != null && x.btc * S > 0.5 && x.brk === S],
+          ['obrót ≥ 5 mln $', x => x.qv >= 5e6], ['obrót < 2 mln $', x => !(x.qv >= 2e6)],
+          ['model: przewaga ≥ 8 pkt', x => x.p - x.prior >= 0.08],
+        ];
+        for (const [nm, f] of COMBO) console.log(`SIGC ${side} ${nm.padEnd(42)} 1. poł. ${fmt(st(A1.filter(f)))} | 2. poł. ${fmt(st(A2.filter(f)))}`);
       }
     }
     console.log('\n--- Sortowanie TOP 10: przewaga nad normą (jak teraz) vs oczekiwany wynik po kosztach vs to samo + kara za grę pod prąd BTC ---');
