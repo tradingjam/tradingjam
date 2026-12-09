@@ -281,28 +281,24 @@ function MaBox({ a }) {
 
 // ---------- Ekran startowy: wybór horyzontu, kierunku i kategorii (styl kart jak w aplikacjach bankowych) ----------
 const CAT_ICON = { all: '🌐', meme: '🐸', ai: '🤖', l1: '🏛️', l2: '⚡', defi: '🏦', gaming: '🎮', rwa: '🏠', depin: '📡', exchange: '💱', other: '✨' };
-const HZ_SUB = { '1h': 'krótki trading', '4h': 'kilka dni', '1d': 'dłuższy ruch' };
 function HorizonHero({ iv, onChange, counts }) {
   return (
-    <View style={[s.card, { padding: 12 }]}>
-      <Text style={[s.label, { marginTop: 0, marginLeft: 4 }]}>Zielone scenariusze teraz</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+    <View style={{ marginTop: 12 }}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
         {HORIZONS.map(([k, t]) => {
           const on = iv === k, n = counts[k] || 0;
           return (
             <TouchableOpacity key={k} onPress={() => onChange(k)} activeOpacity={0.8}
-              style={{ flex: 1, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 10, backgroundColor: on ? C.accent : C.card2, borderWidth: 1, borderColor: on ? C.accent : C.line }}>
-              <Text style={{ color: on ? C.bg : C.mute, fontSize: 12, fontWeight: '700' }}>{t}</Text>
-              <Text style={{ color: on ? C.bg : n ? C.up : C.text, fontSize: 28, fontWeight: '900', letterSpacing: -1, marginTop: 2 }}>{n}</Text>
-              <Text style={{ color: on ? C.bg : C.mute, fontSize: 11, opacity: on ? 0.8 : 1 }} numberOfLines={1}>{HZ_SUB[k]}</Text>
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 14, paddingVertical: 9, paddingHorizontal: 12, backgroundColor: on ? C.accent : C.card2, borderWidth: 1, borderColor: on ? C.accent : C.line }}>
+              <Text style={{ color: on ? C.bg : C.text, fontSize: 13, fontWeight: '700' }}>{t}</Text>
+              <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.bg + '33' : n ? C.up + '26' : C.line }}>
+                <Text style={{ color: on ? C.bg : n ? C.up : C.mute, fontSize: 12, fontWeight: '900' }}>{n}</Text>
+              </View>
             </TouchableOpacity>
           );
         })}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, marginHorizontal: 4 }}>
-        <View style={[s.badge, { backgroundColor: C.up + '22' }]}><Text style={{ color: C.up, fontSize: 11, fontWeight: '800' }}>2:1</Text></View>
-        <Text style={[s.meta, { flex: 1 }]}>ryzykujesz 10 $ → możesz zarobić 20 $ · opłaca się od 33% trafień</Text>
-      </View>
+      <Text style={[s.small, { marginTop: 6 }]}><Text style={{ color: C.up, fontWeight: '800' }}>●</Text> liczba = scenariusze z przewagą (zielone) · układ 2:1: ryzykujesz 10 $, możesz zarobić 20 $</Text>
     </View>
   );
 }
