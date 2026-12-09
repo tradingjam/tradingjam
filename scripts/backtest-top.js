@@ -958,7 +958,7 @@ async function main() {
     }
     // ---- TEST LOSOWYCH WEJŚĆ: czy wartość jest w prognozie, czy w wyjściu (ciągnięcie zysku) i zarządzaniu ryzykiem ----
     {
-      const allT = new Map(); for (const c of coins) for (const x of c.recs.fh || []) { if (x.RF == null || x.RH == null || !(x.sf >= MINSTOP)) continue; if (!allT.has(x.t)) allT.set(x.t, []); allT.get(x.t).push({ ...x, coin: c.coin, lift: x.p - x.prior }); }
+      const allT = new Map(); for (const c of coins) for (const x of c.recs.fh || []) { if (x.RF == null || x.RH == null || !(x.sf >= MINSTOP)) continue; if (!allT.has(x.t)) allT.set(x.t, []); x.coin = c.coin; x.lift = x.p - x.prior; allT.get(x.t).push(x); }
       const cntT = new Map(); for (const x of picks) cntT.set(x.t, (cntT.get(x.t) || 0) + 1);
       let seed = 1; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
       const randPicks = (sideRule) => { const out = []; const blocked = new Map();
