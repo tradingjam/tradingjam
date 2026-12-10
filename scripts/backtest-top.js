@@ -535,7 +535,7 @@ async function worker() {
           const fl = tradeSim(k, r.i, rw.atr * SCALE, LEV, side !== 'L', H, false);
           if (!k._qv) { const per = Math.max(1, Math.round(864e5 / STEP)), m = k.c.length, qa = new Array(m).fill(null); let sq = 0; for (let x = 0; x < m; x++) { sq += k.v[x] * k.c[x]; if (x >= per) sq -= k.v[x - per] * k.c[x - per]; if (x >= per - 1) qa[x] = sq; } k._qv = qa; }
           const i0 = r.i, mom = i0 >= 24 ? (k.c[i0] - k.c[i0 - 24]) / rw.atr : 0; let hh = -Infinity, ll = Infinity; for (let j = Math.max(0, i0 - 20); j < i0; j++) { if (k.h[j] > hh) hh = k.h[j]; if (k.l[j] < ll) ll = k.l[j]; }
-          const sig = { tr: rw.trend, sl: rw.slope, vr: rw.volRatio, by: rw.buy, cvd: rw.cvd, rg: rw.range, mom, atrp: rw.atr / k.c[i0] * 100, brk: k.c[i0] > hh ? 1 : k.c[i0] < ll ? -1 : 0, ...(() => { const z = patternsAt(k, i0, rw.atr); return { pT: z.top, pB: z.bot, eng: z.eng }; })() };
+          const sig = { tr: rw.trend, sl: rw.slope, vr: rw.volRatio, by: rw.buy, cvd: rw.cvd, rg: rw.range, mom, atrp: rw.atr / k.c[i0] * 100, brk: k.c[i0] > hh ? 1 : k.c[i0] < ll ? -1 : 0, ...(() => { const z = patternsAt(k, i0, rw.atr); return { pT: z.top, pB: z.bot, eng: z.eng }; })(), ...(() => { if (!k._e20) { const a = 2 / 21, e = [k.c[0]]; for (let j = 1; j < k.c.length; j++) e.push(e[j - 1] + a * (k.c[j] - e[j - 1])); k._e20 = e; } const e = k._e20; return { eDn: i0 >= 6 && k.c[i0] < e[i0] && e[i0] < e[i0 - 6], eUp: i0 >= 6 && k.c[i0] > e[i0] && e[i0] > e[i0 - 6] }; })() };
           cand.push({ ...sig, qv: k._qv[r.i], side, btc: btArr[r.i], swW: swF.w, swA: swF.a, lvP: lvF.P, lvT: lvF.T, rsi: k._rsi[r.i], RFf: fl.R, eFf: k.t[Math.min(r.i + fl.bars, n - 1)] + STEP, t: k.t[r.i] + STEP, p: r.p, prior: r.prior, rskill: r.rskill, sf: a.stopFrac, RF: a.R, RH: b.R, eF: k.t[Math.min(r.i + a.bars, n - 1)] + STEP, eH: k.t[Math.min(r.i + b.bars, n - 1)] + STEP, cf });
         }
         parentPort.postMessage({ coin: t.ex + ':' + t.base, recs: { fh: cand }, pool: null }); continue;
@@ -819,6 +819,7 @@ async function main() {
         if (fl.includes('NL') && x.side === 'L') continue;
         if (fl.includes('BTA') && x.btc != null && (x.side === 'L' ? x.btc < -0.5 : x.btc > 0.5)) continue;   // odrzuć wyraźnie pod prąd BTC
         if (fl.includes('BTW') && !(x.btc != null && (x.side === 'L' ? x.btc > 0.5 : x.btc < -0.5))) continue; // tylko wyraźnie z trendem BTC
+        if (fl.includes('NE') && (x.side === 'L' ? x.eDn : x.eUp)) continue;   // nie wchodzić, gdy cena jest po złej stronie EMA20, która idzie przeciw (kanał przeciw scenariuszowi)
         if (fl.includes('NV') && !(x.atrp >= ATRP_Q)) continue;   // bez coinów o najmniejszej zmienności (dolne 20% zielonych scenariuszy)
         if (fl.includes('V2') && !(x.qv >= 2e6)) continue;    // minimalny obrót coina (24 godz., w chwili sygnału)
         if (fl.includes('V5') && !(x.qv >= 5e6)) continue;
@@ -850,6 +851,20 @@ async function main() {
     const from = Math.min(...picks.map(x => x.t)), to = Math.max(...picks.map(x => x.t));
 
 
+
+    // ---- EMA20: nie wchodzić, gdy cena po złej stronie EMA20, a EMA20 idzie przeciw scenariuszowi ----
+    {
+      const LBe = IV === '1h' ? 'Lsupr' : 'Lm50', half = (from + to) / 2;
+      const ag = x => x.side === 'L' ? x.eDn : x.eUp;
+      const G = picks.filter(x => x.t >= from && x.t <= to), A = G.filter(ag);
+      const av = (g, k) => g.length ? g.reduce((a, x) => a + (x[k] ?? 0), 0) / g.length : 0;
+      console.log(`EMA ${IV}: zielonych ${G.length}, z czego przy EMA20 przeciw ${A.length} (${(A.length / (G.length || 1) * 100).toFixed(0)}%) · śr. R 2:1: przeciw ${av(A, 'RF').toFixed(2)} vs reszta ${av(G.filter(x => !ag(x)), 'RF').toFixed(2)} · trafione 2:1: ${(A.filter(x => x.RF > 0).length / (A.length || 1) * 100).toFixed(0)}% vs ${(G.filter(x => !ag(x) && x.RF > 0).length / ((G.length - A.length) || 1) * 100).toFixed(0)}%`);
+      for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, half], ['2. połowa', half, to], ['ost. 60 dni', to - 60 * 864e5, to]]) for (const [ex, exn] of [[LBe + '|LT', 'boty'], ['F|', 'aplikacja 2:1']]) for (const f of ['', '+NE']) {
+        const w = (ex + f + '+SL').replace('|+', '|'), r = fhSim(picks, w, a, b, 2, 0);
+        console.log(`EMA ${lbl.padEnd(11)} ${exn.padEnd(14)} ${f ? 'bez wejść przy EMA20 przeciw' : 'jak teraz                   '} (z poślizgiem): ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · suma ${(r.avR * r.n) >= 0 ? '+' : ''}${(r.avR * r.n).toFixed(1)}R · maks. spadek ${r.dd.toFixed(1)}%`);
+      }
+    }
+    if (process.env.SECTION === 'EMA') return;
     // ---- MIESIĄCE: wynik miesiąc po miesiącu (R wg miesiąca zamknięcia) ----
     {
       const LBm = IV === '1h' ? 'Lsupr' : 'Lm50';
