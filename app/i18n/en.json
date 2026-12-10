@@ -625,5 +625,8 @@
  "Co nie wyszło?": "What went wrong?",
  "Przy szansie ok.": "With a chance of about",
  "model przegrywa średnio": "the model loses on average",
- "z 10 scenariuszy. Pojedyncza strata to nie błąd, dopóki straty są małe (−1R), a wygrane 2× większe.": "out of 10 scenarios. A single loss is not a mistake as long as losses are small (−1R) and wins are 2× bigger."
+ "z 10 scenariuszy. Pojedyncza strata to nie błąd, dopóki straty są małe (−1R), a wygrane 2× większe.": "out of 10 scenarios. A single loss is not a mistake as long as losses are small (−1R) and wins are 2× bigger.",
+ "Też na Krakenie (UE)": "Also on Kraken (EU)",
+ "Coiny dostępne także na Kraken Futures – giełdzie z licencją w UE. Statystyka jest liczona z danych Binance, BingX lub OKX – ceny na Krakenie są zwykle bardzo zbliżone, ale płynność bywa mniejsza.": "Coins also available on Kraken Futures – an EU-licensed exchange. Statistics are calculated from Binance, BingX or OKX data – Kraken prices are usually very close, but liquidity can be lower.",
+ " · oznaczone też na Kraken": " · also marked on Kraken"
 }

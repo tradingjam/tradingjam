@@ -115,7 +115,7 @@ const CatBadge = ({ coin }) => {
 };
 
 // ---------- Plakietki ----------
-const EX = { binance: ['Binance', '#d9a406'], bingx: ['BingX', '#2a7cf6'], okx: ['OKX', null], bybit: ['Bybit', '#e09600'] };
+const EX = { binance: ['Binance', '#d9a406'], bingx: ['BingX', '#2a7cf6'], okx: ['OKX', null], bybit: ['Bybit', '#e09600'], kraken: ['Kraken', '#7b61ff'] };
 const ExBadge = ({ ex, dim }) => {
   const [label, c0] = EX[ex] || [ex, C.mute]; const color = c0 || C.text;
   return (
@@ -1152,6 +1152,7 @@ export default function App() {
   // filtry listy
   const [q, setQ] = useState('');
   const [exF, setExF] = useState('all');
+  const hasKraken = useMemo(() => !!(data && data.coins && data.coins.some(c => (c.exs || []).includes('kraken'))), [data]);
   const [minP, setMinP] = useState('0');
   const [shown, setShown] = useState(100);
   const [sortBy, setSortBy] = useState('p');
@@ -1296,7 +1297,7 @@ export default function App() {
           <ThemePicker value={theme} onChange={setTheme} />
         </View>
         <Text style={s.small}>
-          {data ? `${data.source === 'local' ? 'Skan z telefonu' : 'Statystyka'}: ${fmtTime(data.generatedAt)} · ${data.coins.length} coinów · Binance + BingX + OKX${bybitSet ? ' · oznaczone też na Bybit' : ''}` : 'Binance + BingX'}
+          {data ? `${data.source === 'local' ? 'Skan z telefonu' : 'Statystyka'}: ${fmtTime(data.generatedAt)} · ${data.coins.length} coinów · Binance + BingX + OKX${hasKraken ? ' · oznaczone też na Kraken' : ''}${bybitSet ? ' · oznaczone też na Bybit' : ''}` : 'Binance + BingX'}
         </Text>
         {liveAt ? <Text style={s.small}><Text style={{ color: C.up }}>●</Text> Ceny na żywo · {liveAt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })} · statystyka odświeża się co godzinę</Text> : null}
         {age > 3 && data && data.source === 'server' ? <Text style={[s.small, { color: C.warn }]}>Wyniki mają ponad {Math.floor(age)} godz. – sprawdź, czy skaner na GitHubie działa.</Text> : null}
@@ -1359,7 +1360,8 @@ export default function App() {
           <View>
             <TextInput value={q} onChangeText={setQ} placeholder="Szukaj coina, np. PEPE" placeholderTextColor={C.mute}
               autoCapitalize="characters" autoCorrect={false} style={s.input} />
-            <Chips items={[['all', 'Wszystkie giełdy'], ['binance', 'Binance'], ['bingx', 'BingX (lowcapy)'], ['okx', 'OKX'], ...(bybitSet ? [['bybit', 'Też na Bybit']] : [])]} value={exF} onChange={setExF} />
+            <Chips items={[['all', 'Wszystkie giełdy'], ['binance', 'Binance'], ['bingx', 'BingX (lowcapy)'], ['okx', 'OKX'], ...(hasKraken ? [['kraken', 'Też na Krakenie (UE)']] : []), ...(bybitSet ? [['bybit', 'Też na Bybit']] : [])]} value={exF} onChange={setExF} />
+            {exF === 'kraken' ? <Text style={s.small}>Coiny dostępne także na Kraken Futures – giełdzie z licencją w UE. Statystyka jest liczona z danych Binance, BingX lub OKX – ceny na Krakenie są zwykle bardzo zbliżone, ale płynność bywa mniejsza.</Text> : null}
             {exF === 'bybit' ? <Text style={s.small}>Coiny dostępne także na Bybit. Statystyka jest liczona z danych Binance lub BingX – ceny na Bybit są zwykle bardzo zbliżone.</Text> : null}
             <Chips items={[['0', 'Każde %'], ['0.5', '≥ 50%'], ['0.6', '≥ 60%'], ['0.7', '≥ 70%']]} value={minP} onChange={setMinP} />
             <Chips items={[['p', 'Sortuj: prawdop.'], ['v', 'Wolumen'], ['c', 'Zmiana 24h']]} value={sortBy} onChange={setSortBy} />

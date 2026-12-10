@@ -83,6 +83,11 @@ async function main() {
   const onBingx = new Set(bx.map(t => E.cleanBase(t.base)));
   const bingx = bx.filter(t => t.qv >= CONF.MIN_QV_BINGX && !onBinance.has(E.cleanBase(t.base))).sort((a, b) => b.qv - a.qv).slice(0, CONF.BINGX_TOP);
   const onOkx = new Set(ok.map(t => E.cleanBase(t.base)));
+  // Kraken Futures (kontrakty PF_…USD): tylko oznaczenie „dostępne też na Krakenie” – statystyka liczona z Binance/BingX/OKX (10.12.2026)
+  let onKraken = new Set();
+  try { const r = await fetch('https://futures.kraken.com/derivatives/api/v3/tickers'); const j = await r.json();
+    onKraken = new Set((j.tickers || []).filter(t => /^PF_[A-Z0-9]+USD$/.test(t.symbol) && !t.suspended && t.last > 0).map(t => E.cleanBase(t.symbol.replace(/^PF_/, '').replace(/USD$/, '').replace(/^XBT$/, 'BTC'))));
+    console.log(`Kraken Futures: ${onKraken.size} kontraktów`); } catch (e) { errors.push('Kraken lista: ' + e.message); }
   const okx = ok.filter(t => t.qv >= CONF.MIN_QV_OKX && !onBinance.has(E.cleanBase(t.base)) && !onBingx.has(E.cleanBase(t.base))).sort((a, b) => b.qv - a.qv).slice(0, CONF.OKX_TOP);
   // Coiny z OKX Europe i Krakena (dla botów O i K): dokładane z niższym progiem wolumenu, jeśli nie weszły wyżej (2.12.2026)
   let venueCoins = [];
@@ -139,7 +144,7 @@ async function main() {
   const shards = Array.from({ length: CONF.THREADS }, () => []);
   universe.forEach((t, i) => shards[i % CONF.THREADS].push(t));
   await Promise.all(shards.map(list => new Promise(resolve => {
-    const w = new Worker(__filename, { workerData: { btcK, pathKeys: [...pathKeys], list, cg, funding, onBinance: [...onBinance], onBingx: [...onBingx], onOkx: [...onOkx], t0, limit: CONF.TIME_LIMIT_MIN, conc: CONF.CONCURRENCY } });
+    const w = new Worker(__filename, { workerData: { btcK, pathKeys: [...pathKeys], list, cg, funding, onBinance: [...onBinance], onBingx: [...onBingx], onOkx: [...onOkx], onKraken: [...onKraken], t0, limit: CONF.TIME_LIMIT_MIN, conc: CONF.CONCURRENCY } });
     w.on('message', m => {
       if (m.coin) { if (m.coin._path) { paths.set(m.coin.ex + m.coin.sym, m.coin._path); delete m.coin._path; } coins.push(m.coin); }
       if (m.error) errors.push(m.error);
@@ -223,7 +228,7 @@ async function workerMain() {
   const { list, cg, funding, t0, limit, conc } = workerData;
   const pathKeys = new Set(workerData.pathKeys || []);
   const ctx = workerData.btcK && workerData.btcK['1h'] && workerData.btcK['4h'] ? { '1h': E.btcContext(workerData.btcK['1h']), '4h': E.btcContext(workerData.btcK['4h']), '1d': workerData.btcK['1d'] ? E.btcContext(workerData.btcK['1d']) : null, '1dK': workerData.btcK['1d'] || null } : null;
-  const onBinance = new Set(workerData.onBinance), onBingx = new Set(workerData.onBingx), onOkx = new Set(workerData.onOkx || []);
+  const onBinance = new Set(workerData.onBinance), onBingx = new Set(workerData.onBingx), onOkx = new Set(workerData.onOkx || []), onKraken = new Set(workerData.onKraken || []);
   let next = 0;
   async function loop() {
     while (next < list.length) {
@@ -233,7 +238,7 @@ async function workerMain() {
         const c = await X.analyzeCoin(E, t, null, { path: pathKeys.has(t.ex + t.sym), ctx });
         c.cat = E.catOf(t.base, cg);
         { const f = funding[t.base] !== undefined ? funding[t.base] : funding[E.cleanBase(t.base)]; if (f !== undefined) c.funding = +f.toPrecision(4); }
-        c.exs = [t.ex, onBinance.has(E.cleanBase(t.base)) && 'binance', onBingx.has(E.cleanBase(t.base)) && 'bingx', onOkx.has(E.cleanBase(t.base)) && 'okx'].filter((x, i, arr) => x && arr.indexOf(x) === i);
+        c.exs = [t.ex, onBinance.has(E.cleanBase(t.base)) && 'binance', onBingx.has(E.cleanBase(t.base)) && 'bingx', onOkx.has(E.cleanBase(t.base)) && 'okx', onKraken.has(E.cleanBase(t.base)) && 'kraken'].filter((x, i, arr) => x && arr.indexOf(x) === i);
         if (Object.values(c.res).some(a => !a.error)) parentPort.postMessage({ coin: c });
       } catch (e) { parentPort.postMessage({ error: `${t.ex} ${t.sym}: ${e.message}` }); }
       parentPort.postMessage({ tick: true });
