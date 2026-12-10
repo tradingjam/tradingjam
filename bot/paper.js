@@ -526,6 +526,8 @@ function simPath(o, bars, now) {
     const entryBar = b.t < o.openedAt;
     if (L ? b.l <= stop : b.h >= stop) return { r: R(!entryBar && (L ? b.o < stop : b.o > stop) ? b.o : stop), te: bEnd };
     if (entryBar) continue;
+    // wyjście czasowe: po o.cutAfter ms, jeśli cena nie doszła nawet do +o.cutMinR, zamykamy po zamknięciu świecy
+    if (o.cutAfter && bEnd >= o.openedAt + o.cutAfter && !half && (L ? Math.max(best, b.h) - o.entry : o.entry - Math.min(best, b.l)) < (o.cutMinR ?? 0.5) * d) return { r: R(b.c), te: bEnd };
     if (part && !half && (L ? b.h >= t1 : b.l <= t1)) half = true;
     if (tb !== null && (L ? b.h >= tb : b.l <= tb) && (L ? o.entry > stop : o.entry < stop)) stop = o.entry;
     best = L ? Math.max(best, b.h) : Math.min(best, b.l);
@@ -556,6 +558,7 @@ async function varCollect(key, st, hist, byBase, barsFor, now) {
         let x = L ? Infinity : -Infinity; for (let i = q - 11; i <= q; i++) x = L ? Math.min(x, k.l[i]) : Math.max(x, k.h[i]);
         const ws = L ? x - 0.1 * atr : x + 0.1 * atr; v.wStop = (L ? ws < stop : ws > stop) ? ws : stop;
         const z = E.patternsAt(k, q, atr); v.neck = L ? /-b$/.test(z.top || '') : /-b$/.test(z.bot || '');
+        v.patW = (L ? z.bot : z.top) || null; v.patA = (L ? z.top : z.bot) || null; v.eng = z.eng * (L ? 1 : -1);
       }
     } catch (e) { }
     st.vars.unshift(v);
@@ -569,8 +572,10 @@ async function varResolve(st, barsFor, now) {
     const a = simPath({ ...v, half: false }, bars, now), b = simPath({ ...v, half: true }, bars, now);
     const ws = v.wStop ?? v.stop, c = simPath({ ...v, stop: ws, rDist: Math.abs(v.entry - ws), half: false }, bars, now);
     const q = simPath({ ...v, half: true, part: 0.3 }, bars, now), e = simPath({ ...v, half: false, beR: 1.5 }, bars, now);
-    if (a && b && c && q && e) { v.r = a.r; v.te = a.te; v.rh = b.r; v.rw = c.r; v.rq = q.r; v.rb = e.r; }
-    else if (now > v.end + 12 * H1) { v.r = 0; v.rh = 0; v.rw = 0; v.rq = 0; v.rb = 0; v.te = v.end; v.noData = true; }
+    const sw = (k) => { const st = v.side === 'LONG' ? v.entry - k * v.rDist : v.entry + k * v.rDist; return simPath({ ...v, stop: st, rDist: k * v.rDist, half: false }, bars, now); };
+    const w15 = sw(1.5), t07 = sw(0.7), hz = (v.end - v.openedAt) / 2, tc = simPath({ ...v, half: false, cutAfter: hz / 3, cutMinR: 0.5 }, bars, now);
+    if (a && b && c && q && e && w15 && t07 && tc) { v.r = a.r; v.te = a.te; v.rh = b.r; v.rw = c.r; v.rq = q.r; v.rb = e.r; v.r15 = w15.r; v.r07 = t07.r; v.rtc = tc.r; }
+    else if (now > v.end + 12 * H1) { v.r = 0; v.rh = 0; v.rw = 0; v.rq = 0; v.rb = 0; v.r15 = 0; v.r07 = 0; v.rtc = 0; v.te = v.end; v.noData = true; }
   }
 }
 function varStats(st) {
@@ -581,7 +586,10 @@ function varStats(st) {
   return { since: VAR_START, open: (st.vars || []).filter(v => v.r === undefined).length, rows: [
     row('jak teraz (wejście od razu)', V), row('połowa zysku na +1R, stop na wejście', V, 'rh'), row('stop za dołkiem/szczytem z 12 godz.', V, 'rw'),
     row('tylko zgodnie z trendem BTC', V.filter(agree)), row('bez wybicia szyi formacji przeciw', V.filter(v => !v.neck)), row('maks. 5 pozycji w jedną stronę', capped),
-    row('trend BTC + połowa na +1R', V.filter(agree), 'rh'), row('30% zysku na +1R, stop na wejście', V, 'rq'), row('bez częściowego zysku, stop na wejście po +1,5R', V, 'rb') ] };
+    row('trend BTC + połowa na +1R', V.filter(agree), 'rh'), row('30% zysku na +1R, stop na wejście', V, 'rq'), row('bez częściowego zysku, stop na wejście po +1,5R', V, 'rb'),
+    row('stop 1,5× szerszy (cel 2:1 od nowego stopu)', V, 'r15'), row('stop 0,7× węższy (cel 2:1 od nowego stopu)', V, 'r07'),
+    row('szybkie cięcie: po 1/3 czasu bez +0,5R – wyjście', V, 'rtc'),
+    row('tylko z formacją zgodną (szczyt/dno, gł. z ramionami)', V.filter(v => v.patW)), row('tylko z engulfingiem zgodnym', V.filter(v => v.eng === 1)) ] };
 }
 
 // ---------- konto I: trader – model podsuwa, bot sam potwierdza ----------

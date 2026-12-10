@@ -642,5 +642,10 @@
  "trend BTC + połowa na +1R": "BTC trend + half at +1R",
  "30% zysku na +1R, stop na wejście": "30% profit at +1R, stop to entry",
  "stop na wejście po +1,5R (bez częściowego zysku)": "stop to entry after +1.5R (no partial profit)",
- "Dla zaawansowanych": "For advanced users"
+ "Dla zaawansowanych": "For advanced users",
+ "stop 1,5× szerszy": "stop 1.5× wider",
+ "stop 0,7× węższy": "stop 0.7× tighter",
+ "szybkie cięcie po 1/3 czasu bez ruchu": "quick cut after 1/3 of the time without a move",
+ "tylko z formacją zgodną": "only with a matching pattern",
+ "tylko z engulfingiem zgodnym": "only with a matching engulfing"
 }

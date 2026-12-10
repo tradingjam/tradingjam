@@ -948,7 +948,7 @@ function Advanced({ children }) {
     </View>
   );
 }
-const VAR_LABELS = ['jak teraz', 'połowa zysku na +1R, stop na wejście', 'stop za dołkiem/szczytem z 12 godz.', 'tylko zgodnie z trendem BTC', 'bez wybicia szyi formacji przeciw', 'maks. 5 pozycji w jedną stronę', 'trend BTC + połowa na +1R', '30% zysku na +1R, stop na wejście', 'stop na wejście po +1,5R (bez częściowego zysku)'];
+const VAR_LABELS = ['jak teraz', 'połowa zysku na +1R, stop na wejście', 'stop za dołkiem/szczytem z 12 godz.', 'tylko zgodnie z trendem BTC', 'bez wybicia szyi formacji przeciw', 'maks. 5 pozycji w jedną stronę', 'trend BTC + połowa na +1R', '30% zysku na +1R, stop na wejście', 'stop na wejście po +1,5R (bez częściowego zysku)', 'stop 1,5× szerszy', 'stop 0,7× węższy', 'szybkie cięcie po 1/3 czasu bez ruchu', 'tylko z formacją zgodną', 'tylko z engulfingiem zgodnym'];
 function Results() {
   const [hists, setHists] = useState(null);
   const [rs, setRs] = useState('v2');

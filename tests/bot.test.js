@@ -472,3 +472,9 @@ test('warianty w cieniu: 30% na +1R i stop na wejście po +1,5R', () => {
   const bars2 = [bar(T0, 100, 100.5, 99.5, 100), bar(T0 + H, 100, 103.2, 100, 103), bar(T0 + 2 * H, 103, 103, 97.9, 98.2)];
   assert.strictEqual(B.simPath({ ...v, half: false, beR: 1.5 }, bars2, T0 + 30 * H).r, 0);
 });
+
+test('warianty w cieniu: szybkie cięcie po czasie bez ruchu', () => {
+  const v = { side: 'LONG', entry: 100, stop: 98, rDist: 2, openedAt: T0 + 30 * 6e4, end: T0 + 24 * H, half: false, cutAfter: 2 * H, cutMinR: 0.5 };
+  const bars = [bar(T0, 100, 100.2, 99.8, 100), bar(T0 + H, 100, 100.5, 99.5, 99.9), bar(T0 + 2 * H, 99.9, 100.4, 99.4, 99.6), bar(T0 + 3 * H, 99.6, 99.6, 97, 97.5)];
+  assert.strictEqual(B.simPath(v, bars, T0 + 30 * H).r, -0.2);   // wyjście po zamknięciu 3. świecy (99,6), zanim padł stop
+});
