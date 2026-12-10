@@ -30,6 +30,39 @@ const RW = LEV[0] / LEV[1];                 // ile R daje trafiony cel
 const VALID_N = +(process.env.VALID_N || 1000), REFIT = 200, BE = LEV[1] / (LEV[0] + LEV[1]);
 
 // ---------- Wątek: dane i predykcje per coin ----------
+
+// ---- Wykrywanie klasycznych formacji na świecach do chwili i0 (włącznie, świeca zamknięta) ----
+// Zwraca: top = 'dt'|'tt'|'hs' + '-f' (formuje się: cena między szyją a szczytem) lub '-b' (świeże wybicie szyi w dół, ≤ 6 świec), bot = lustrzanie, eng = 1 (objęcie hossy) / -1 (bessy) / 0
+function patternsAt(k, i0, atr) {
+  const W = 3, L = 72, a0 = Math.max(W, i0 - L), ph = [], pl = [];
+  for (let i = a0 + W; i <= i0 - W; i++) { let mx = true, mn = true; for (let j = i - W; j <= i + W; j++) { if (k.h[j] > k.h[i]) mx = false; if (k.l[j] < k.l[i]) mn = false; } if (mx) ph.push(i); if (mn) pl.push(i); }
+  const tol = 0.6 * atr, c = k.c[i0];
+  const status = (isTop, lvl, neck, last) => {
+    if (i0 - last > 30) return null;
+    if (isTop) { if (c < neck) { for (let j = Math.max(last, i0 - 6); j < i0; j++) if (k.c[j] < neck) return null; return 'b'; } return c <= lvl + tol ? 'f' : null; }
+    if (c > neck) { for (let j = Math.max(last, i0 - 6); j < i0; j++) if (k.c[j] > neck) return null; return 'b'; } return c >= lvl - tol ? 'f' : null;
+  };
+  const find = isTop => {
+    const P = isTop ? ph : pl, v = isTop ? k.h : k.l; if (P.length < 2) return null;
+    const ext = (x, y) => { let m = isTop ? Infinity : -Infinity; for (let j = x; j <= y; j++) m = isTop ? Math.min(m, k.l[j]) : Math.max(m, k.h[j]); return m; };
+    if (P.length >= 3) {
+      const [p1, p2, p3] = P.slice(-3), h1 = v[p1], h2 = v[p2], h3 = v[p3];
+      if (p2 - p1 >= 4 && p3 - p2 >= 4) {
+        const n1 = ext(p1, p2), n2 = ext(p2, p3), neck = isTop ? Math.min(n1, n2) : Math.max(n1, n2), lvl = isTop ? Math.max(h1, h2, h3) : Math.min(h1, h2, h3), depth = Math.abs(lvl - neck);
+        if (depth >= 1.5 * atr && Math.max(h1, h2, h3) - Math.min(h1, h2, h3) <= tol) { const st = status(isTop, lvl, neck, p3); if (st) return 'tt-' + st; }
+        const mid = isTop ? h2 - Math.max(h1, h3) : Math.min(h1, h3) - h2;
+        if (mid >= 0.8 * atr && Math.abs(h1 - h3) <= 1.5 * tol && depth >= 1.5 * atr) { const st = status(isTop, isTop ? Math.max(h1, h3) : Math.min(h1, h3), neck, p3); if (st) return 'hs-' + st; }
+      }
+    }
+    const [p1, p2] = P.slice(-2), h1 = v[p1], h2 = v[p2];
+    if (p2 - p1 >= 5 && Math.abs(h1 - h2) <= tol) { const neck = ext(p1, p2), lvl = isTop ? Math.max(h1, h2) : Math.min(h1, h2); if (Math.abs(lvl - neck) >= 1.5 * atr) { const st = status(isTop, lvl, neck, p2); if (st) return 'dt-' + st; } }
+    return null;
+  };
+  let eng = 0; if (i0 >= 1) { const o0 = k.o[i0], c0 = k.c[i0], o1 = k.o[i0 - 1], c1 = k.c[i0 - 1];
+    if (c0 > o0 && c1 < o1 && o0 <= c1 && c0 >= o1 && c0 - o0 > 0.5 * atr) eng = 1; else if (c0 < o0 && c1 > o1 && o0 >= c1 && c0 <= o1 && o0 - c0 > 0.5 * atr) eng = -1; }
+  return { top: find(true), bot: find(false), eng };
+}
+
 function features(k, ctx, k4) {
   const { F, raw } = I.buildFeatures(k, ctx, k4);
   const Z = I.zscore(F); Z.F = F; // Z.F: surowe cechy do normalizacji walk-forward
@@ -502,7 +535,7 @@ async function worker() {
           const fl = tradeSim(k, r.i, rw.atr * SCALE, LEV, side !== 'L', H, false);
           if (!k._qv) { const per = Math.max(1, Math.round(864e5 / STEP)), m = k.c.length, qa = new Array(m).fill(null); let sq = 0; for (let x = 0; x < m; x++) { sq += k.v[x] * k.c[x]; if (x >= per) sq -= k.v[x - per] * k.c[x - per]; if (x >= per - 1) qa[x] = sq; } k._qv = qa; }
           const i0 = r.i, mom = i0 >= 24 ? (k.c[i0] - k.c[i0 - 24]) / rw.atr : 0; let hh = -Infinity, ll = Infinity; for (let j = Math.max(0, i0 - 20); j < i0; j++) { if (k.h[j] > hh) hh = k.h[j]; if (k.l[j] < ll) ll = k.l[j]; }
-          const sig = { tr: rw.trend, sl: rw.slope, vr: rw.volRatio, by: rw.buy, cvd: rw.cvd, rg: rw.range, mom, atrp: rw.atr / k.c[i0] * 100, brk: k.c[i0] > hh ? 1 : k.c[i0] < ll ? -1 : 0 };
+          const sig = { tr: rw.trend, sl: rw.slope, vr: rw.volRatio, by: rw.buy, cvd: rw.cvd, rg: rw.range, mom, atrp: rw.atr / k.c[i0] * 100, brk: k.c[i0] > hh ? 1 : k.c[i0] < ll ? -1 : 0, ...(() => { const z = patternsAt(k, i0, rw.atr); return { pT: z.top, pB: z.bot, eng: z.eng }; })() };
           cand.push({ ...sig, qv: k._qv[r.i], side, btc: btArr[r.i], swW: swF.w, swA: swF.a, lvP: lvF.P, lvT: lvF.T, rsi: k._rsi[r.i], RFf: fl.R, eFf: k.t[Math.min(r.i + fl.bars, n - 1)] + STEP, t: k.t[r.i] + STEP, p: r.p, prior: r.prior, rskill: r.rskill, sf: a.stopFrac, RF: a.R, RH: b.R, eF: k.t[Math.min(r.i + a.bars, n - 1)] + STEP, eH: k.t[Math.min(r.i + b.bars, n - 1)] + STEP, cf });
         }
         parentPort.postMessage({ coin: t.ex + ':' + t.base, recs: { fh: cand }, pool: null }); continue;
@@ -815,6 +848,36 @@ async function main() {
       return { n: trades.length, win: w / (trades.length || 1), avR, bal, geo, dd: dd * 100, months, mret, nL: tL.length, rL: tL.reduce((q, o) => q + o.R, 0), nS: tS.length, rS: tS.reduce((q, o) => q + o.R, 0) };
     };
     const from = Math.min(...picks.map(x => x.t)), to = Math.max(...picks.map(x => x.t));
+
+    // ---- FORMACJE: czy klasyczne formacje poprawiają scenariusze (z formacją w stronę scenariusza / przeciw / bez) ----
+    {
+      const all = []; for (const c of coins) for (const x of c.recs.fh || []) if (x.RF != null && x.t >= from && x.t <= to && x.sf >= MINSTOP) all.push(x);
+      const half = (from + to) / 2;
+      const st = (g, key) => { const n = g.length; if (!n) return { n: 0, h: 0, r: 0 }; let h = 0, r = 0; for (const x of g) { const v = x[key] ?? 0; h += v > 0 ? 1 : 0; r += v; } return { n, h: h / n, r: r / n }; };
+      const fmt = z => `${String(z.n).padStart(6)} · ${(z.h * 100).toFixed(0).padStart(2)}% · ${z.r >= 0 ? '+' : ''}${z.r.toFixed(2)}R`;
+      const fam = { dt: 'podwójny szczyt/dno', tt: 'potrójny szczyt/dno', hs: 'głowa z ramionami (i odwrócona)' };
+      for (const [grp, gf] of [['wszystkie scenariusze', () => true], ['zielone (przewaga ≥ 8 pkt, > próg)', x => x.p - x.prior >= 0.08 && x.p > 1 / 3 + 0.02]]) {
+        console.log(`\nPAT ===== ${grp} (${IV}) · kolumny: liczba · trafione 2:1 · śr. R sztywny 2:1 | śr. R z ciągnięciem · 1. połowa / 2. połowa`);
+        const G = all.filter(gf);
+        const row = (nm, f) => { const A = G.filter(f), A1 = A.filter(x => x.t < half), A2 = A.filter(x => x.t >= half);
+          console.log(`PAT ${nm.padEnd(46)} ${fmt(st(A, 'RF'))} | ciągn. ${st(A, 'RH').r >= 0 ? '+' : ''}${st(A, 'RH').r.toFixed(2)}R · poł.: ${st(A1, 'RF').r.toFixed(2)} / ${st(A2, 'RF').r.toFixed(2)} (n ${A1.length}/${A2.length})`); };
+        row('wszystkie w grupie', () => true);
+        row('bez żadnej formacji', x => !x.pT && !x.pB && !x.eng);
+        for (const f of ['dt', 'tt', 'hs']) for (const sfx of ['f', 'b']) {
+          const lab = sfx === 'f' ? 'formuje się' : 'świeże wybicie szyi';
+          row(`${fam[f]} · ${lab} · ZGODNA`, x => (x.side === 'S' ? x.pT : x.pB) === f + '-' + sfx);
+          row(`${fam[f]} · ${lab} · PRZECIW`, x => (x.side === 'S' ? x.pB : x.pT) === f + '-' + sfx);
+        }
+        row('dowolna formacja szczytu/dna · ZGODNA', x => !!(x.side === 'S' ? x.pT : x.pB));
+        row('dowolna formacja szczytu/dna · PRZECIW', x => !!(x.side === 'S' ? x.pB : x.pT));
+        row('wybicie szyi (dowolne) · ZGODNE', x => /-b$/.test((x.side === 'S' ? x.pT : x.pB) || ''));
+        row('objęcie (engulfing) · ZGODNE', x => x.eng === (x.side === 'S' ? -1 : 1));
+        row('objęcie (engulfing) · PRZECIW', x => x.eng === (x.side === 'S' ? 1 : -1));
+        row('formacja zgodna + trend BTC zgodny', x => !!(x.side === 'S' ? x.pT : x.pB) && x.btc != null && x.btc * (x.side === 'S' ? -1 : 1) > 0.5);
+        row('trend BTC zgodny (dla porównania)', x => x.btc != null && x.btc * (x.side === 'S' ? -1 : 1) > 0.5);
+      }
+    }
+    if (process.env.SECTION === 'PAT') return;
     // ---- WĄSKA WERSJA HORYZONTU: trend BTC + bez małej zmienności + płynne coiny ----
     {
       const LBx = IV === '1h' ? 'Lsupr' : 'Lm50';
