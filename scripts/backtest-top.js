@@ -845,10 +845,22 @@ async function main() {
       const w = trades.filter(o => o.R > 0).length, avR = trades.reduce((a, o) => a + o.R, 0) / (trades.length || 1);
       const geo = (Math.pow(bal / 1000, 1 / months) - 1) * 100;
       const tL = trades.filter(o => o.side === 'L'), tS = trades.filter(o => o.side === 'S');
-      return { n: trades.length, win: w / (trades.length || 1), avR, bal, geo, dd: dd * 100, months, mret, nL: tL.length, rL: tL.reduce((q, o) => q + o.R, 0), nS: tS.length, rS: tS.reduce((q, o) => q + o.R, 0) };
+      return { trades, n: trades.length, win: w / (trades.length || 1), avR, bal, geo, dd: dd * 100, months, mret, nL: tL.length, rL: tL.reduce((q, o) => q + o.R, 0), nS: tS.length, rS: tS.reduce((q, o) => q + o.R, 0) };
     };
     const from = Math.min(...picks.map(x => x.t)), to = Math.max(...picks.map(x => x.t));
 
+
+    // ---- MIESIĄCE: wynik miesiąc po miesiącu (R wg miesiąca zamknięcia) ----
+    {
+      const LBm = IV === '1h' ? 'Lsupr' : 'Lm50';
+      for (const [w, nm] of [[LBm + '|LT+SL', 'boty (limit + ciągnięcie), z poślizgiem'], ['F|+SL', 'aplikacja (od razu, cel 2:1), z poślizgiem'], [LBm + '|LT+BTW+NV+V5+SL', 'boty, wersja wąska (BTC + zmienność + obrót), z poślizgiem']]) {
+        const r = fhSim(picks, w.replace('|+', '|'), from, to, 2, 0), m = {};
+        for (const o of r.trades) { const k = new Date(o.end).toISOString().slice(0, 7); m[k] = (m[k] || 0) + o.R; }
+        const ks = Object.keys(m).sort();
+        console.log(`MON ${IV} ${nm}: ${ks.map(k => k + ' ' + (m[k] >= 0 ? '+' : '') + m[k].toFixed(1)).join(' | ')}`);
+      }
+    }
+    if (process.env.SECTION === 'MON') return;
     // ---- FORMACJE: czy klasyczne formacje poprawiają scenariusze (z formacją w stronę scenariusza / przeciw / bez) ----
     {
       const all = []; for (const c of coins) for (const x of c.recs.fh || []) if (x.RF != null && x.t >= from && x.t <= to && x.sf >= MINSTOP) all.push(x);
