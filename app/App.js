@@ -937,6 +937,17 @@ function WhyStats({ items }) {
   );
 }
 
+function Advanced({ children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ marginTop: 8 }}>
+      <TouchableOpacity onPress={() => setOpen(!open)} activeOpacity={0.7} style={{ paddingVertical: 6 }}>
+        <Text style={{ color: C.accent, fontWeight: '700', fontSize: 13 }}>{open ? '▾' : '▸'} Dla zaawansowanych</Text>
+      </TouchableOpacity>
+      {open ? children : null}
+    </View>
+  );
+}
 const VAR_LABELS = ['jak teraz', 'połowa zysku na +1R, stop na wejście', 'stop za dołkiem/szczytem z 12 godz.', 'tylko zgodnie z trendem BTC', 'bez wybicia szyi formacji przeciw', 'maks. 5 pozycji w jedną stronę', 'trend BTC + połowa na +1R', '30% zysku na +1R, stop na wejście', 'stop na wejście po +1,5R (bez częściowego zysku)'];
 function Results() {
   const [hists, setHists] = useState(null);
@@ -944,6 +955,7 @@ function Results() {
   const [iv, setIv] = useState('1h');
   const [err, setErr] = useState(null);
   const [whyOpen, setWhyOpen] = useState(null);
+  const showAdv = false; // szczegóły ciągnięcia przy pojedynczych scenariuszach – tylko w ramce „Dla zaawansowanych”
   useEffect(() => {
     if (!SERVER_ON) { setHists({ v1: [], v2: [] }); return; }
     const get = u => fetch(u + '?t=' + Date.now()).then(r => (r.ok ? r.json() : [])).then(j => (Array.isArray(j) ? j : [])).catch(() => []);
@@ -983,12 +995,14 @@ function Results() {
               <Text style={s.li}>Gdyby każdy z tych {st.n} scenariuszy rozegrać z ryzykiem 10 $ (stop = −10 $, cel = +20 $), łączny wynik wyniósłby <Text style={{ color: money >= 0 ? C.up : C.down, fontWeight: '800' }}>{money >= 0 ? '+' : '−'}{Math.abs(money).toFixed(0)} $</Text>.</Text>
               <Text style={s.small}>Bez opłat giełdy i poślizgu cen. Wyniki historyczne nie gwarantują przyszłych.</Text>
             </View>
+            <Advanced>
             <View style={[s.box, { borderColor: C.line, marginTop: 8 }]}>
               <Text style={{ color: C.text, fontWeight: '800' }}>Z ciągnięciem zysku (jak boty)</Text>
               {ts.n ? <Text style={s.li}>Te same scenariusze, ale po dojściu do celu stop idzie 1R za ceną, a pozycja może trwać do 2× dłużej. Wynik {ts.n} rozliczonych: <Text style={{ color: tMoney >= 0 ? C.up : C.down, fontWeight: '800' }}>{tMoney >= 0 ? '+' : '−'}{Math.abs(tMoney).toFixed(0)} $</Text> ({ts.sumR >= 0 ? '+' : ''}{ts.sumR.toFixed(1)}R).</Text>
                 : <Text style={s.li}>Te same scenariusze, ale po dojściu do celu stop idzie 1R za ceną, a pozycja może trwać do 2× dłużej. Pierwsze wyniki pojawią się po kolejnych skanach.</Text>}
               <Text style={s.small}>{ts.pending ? `W trakcie: ${ts.pending}. ` : ''}Pozycja z ciągnięciem trwa dłużej, więc rozlicza się później niż wynik powyżej. Bez opłat i poślizgu.</Text>
             </View>
+            </Advanced>
           </>
         )}
       </View>
@@ -1022,7 +1036,7 @@ function Results() {
             <Text style={{ color: p.status === 'win' ? C.up : p.status === 'loss' ? C.down : C.mute, fontWeight: '800' }}>
               {p.status === 'win' ? `✓ cel +${p.r}R` : p.status === 'loss' ? '✗ stop −1R' : `– czas minął ${p.r >= 0 ? '+' : ''}${p.r}R`}
             </Text>
-            {typeof p.rt === 'number' && p.status !== 'loss' ? <Text style={s.meta}>z ciągnięciem {p.rt >= 0 ? '+' : ''}{p.rt}R</Text> : null}
+            {showAdv && typeof p.rt === 'number' && p.status !== 'loss' ? <Text style={s.meta}>z ciągnięciem {p.rt >= 0 ? '+' : ''}{p.rt}R</Text> : null}
           </View>
           {hasWhy && isOpen ? (
             <View style={{ width: '100%', backgroundColor: C.card2, borderRadius: 14, padding: 12, marginTop: 8 }}>
@@ -1099,6 +1113,7 @@ function BotScreen({ onBack }) {
         {b.realistic ? <Text style={s.small}>Realistycznie (większy poślizg na mało płynnych coinach): <Text style={{ color: b.realistic.pct >= 0 ? C.up : C.down, fontWeight: '800' }}>{b.realistic.balance.toFixed(0)} $ ({b.realistic.pct >= 0 ? '+' : ''}{b.realistic.pct.toFixed(1)}%)</Text></Text> : null}
         <View style={{ marginTop: 10 }}><Sparkline data={b.equity.map(e => e[2])} h={60} /></View>
         {b.varStats && b.varStats.rows ? (
+          <Advanced>
           <View style={[s.box, { borderColor: C.line, marginTop: 10 }]}>
             <Text style={{ color: C.text, fontWeight: '800' }}>Warianty w cieniu</Text>
             <Text style={s.small}>Tylko pomiar od 10.12, bez wpływu na handel: te same zielone scenariusze liczone w kilku wersjach (wejście od razu, wynik w R bez kosztów). Rozliczone: {b.varStats.rows[0].n} · w trakcie: {b.varStats.open}. Decyzja 28.12.</Text>
@@ -1109,6 +1124,7 @@ function BotScreen({ onBack }) {
               </View>
             ))}
           </View>
+          </Advanced>
         ) : null}
         <Text style={[s.li, { marginTop: 8 }]}>Zamknięte: <Text style={{ fontWeight: '800' }}>{n}</Text> · na plus: {wins} ({n ? pct0(wins / n) : '–'})</Text>
         <Text style={s.li}>Wynik zamkniętych: <Text style={{ color: sumNet >= 0 ? C.up : C.down, fontWeight: '800' }}>{sumNet >= 0 ? '+' : ''}{sumNet.toFixed(2)} USDT</Text> · opłaty i poślizg: −{fees.toFixed(2)} USDT</Text>
