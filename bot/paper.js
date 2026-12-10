@@ -516,15 +516,18 @@ async function copyEntries(key, st, hist, byBase, now, skip) {
 // Filtry liczone na base: trend BTC zgodny · bez świeżego wybicia szyi formacji w przeciwną stronę · maks. 5 pozycji w jedną stronę
 const VAR_START = Date.UTC(2026, 11, 10, 13, 0);
 function simPath(o, bars, now) {
-  const L = o.side === 'LONG', d = o.rDist; let stop = o.stop, best = o.entry, half = false, last = null;
-  const t1 = L ? o.entry + d : o.entry - d, tg = L ? o.entry + 2 * d : o.entry - 2 * d;
-  const R = px => { const rr = (L ? px - o.entry : o.entry - px) / d; return +(o.half && half ? 0.5 + 0.5 * rr : rr).toFixed(2); };
+  // o.half → część zysku (o.part, domyślnie 0,5) na +1R; stop na wejście po o.beR (domyślnie 1R, gdy jest o.half albo o.beR)
+  const L = o.side === 'LONG', d = o.rDist, part = o.half ? (o.part ?? 0.5) : 0, beR = o.beR ?? (o.half ? 1 : null);
+  let stop = o.stop, best = o.entry, half = false, last = null;
+  const t1 = L ? o.entry + d : o.entry - d, tg = L ? o.entry + 2 * d : o.entry - 2 * d, tb = beR ? (L ? o.entry + beR * d : o.entry - beR * d) : null;
+  const R = px => { const rr = (L ? px - o.entry : o.entry - px) / d; return +(half && part ? part + (1 - part) * rr : rr).toFixed(2); };
   for (const b of bars) {
     const bEnd = b.t + b.dur; if (bEnd <= o.openedAt) continue; if (bEnd > now) return null; if (bEnd > o.end) break;
     const entryBar = b.t < o.openedAt;
     if (L ? b.l <= stop : b.h >= stop) return { r: R(!entryBar && (L ? b.o < stop : b.o > stop) ? b.o : stop), te: bEnd };
     if (entryBar) continue;
-    if (o.half && !half && (L ? b.h >= t1 : b.l <= t1)) { half = true; if (L ? o.entry > stop : o.entry < stop) stop = o.entry; }
+    if (part && !half && (L ? b.h >= t1 : b.l <= t1)) half = true;
+    if (tb !== null && (L ? b.h >= tb : b.l <= tb) && (L ? o.entry > stop : o.entry < stop)) stop = o.entry;
     best = L ? Math.max(best, b.h) : Math.min(best, b.l);
     if (L ? best >= tg : best <= tg) { const ns = L ? best - d : best + d; if (L ? ns > stop : ns < stop) stop = ns; }
     last = b.c;
@@ -565,19 +568,20 @@ async function varResolve(st, barsFor, now) {
     const bars = (await barsFor(v.sym)) || [];
     const a = simPath({ ...v, half: false }, bars, now), b = simPath({ ...v, half: true }, bars, now);
     const ws = v.wStop ?? v.stop, c = simPath({ ...v, stop: ws, rDist: Math.abs(v.entry - ws), half: false }, bars, now);
-    if (a && b && c) { v.r = a.r; v.te = a.te; v.rh = b.r; v.rw = c.r; }
-    else if (now > v.end + 12 * H1) { v.r = 0; v.rh = 0; v.rw = 0; v.te = v.end; v.noData = true; }
+    const q = simPath({ ...v, half: true, part: 0.3 }, bars, now), e = simPath({ ...v, half: false, beR: 1.5 }, bars, now);
+    if (a && b && c && q && e) { v.r = a.r; v.te = a.te; v.rh = b.r; v.rw = c.r; v.rq = q.r; v.rb = e.r; }
+    else if (now > v.end + 12 * H1) { v.r = 0; v.rh = 0; v.rw = 0; v.rq = 0; v.rb = 0; v.te = v.end; v.noData = true; }
   }
 }
 function varStats(st) {
   const V = (st.vars || []).filter(v => v.r !== undefined && !v.noData).sort((a, b) => a.openedAt - b.openedAt);
   const agree = v => v.btc !== null && v.btc !== undefined && (v.side === 'LONG' ? v.btc > 0.5 : v.btc < -0.5);
   const capped = []; for (const v of V) { const openSame = capped.filter(x => x.side === v.side && x.openedAt <= v.openedAt && x.te > v.openedAt).length; if (openSame < 5) capped.push(v); }
-  const row = (name, arr, key = 'r') => { const n = arr.length, w = arr.filter(x => x[key] > 0).length, sum = arr.reduce((a, x) => a + x[key], 0); return { name, n, win: n ? +(w / n).toFixed(3) : 0, sumR: +sum.toFixed(1) }; };
+  const row = (name, arr, key = 'r') => { arr = arr.filter(x => typeof x[key] === 'number'); const n = arr.length, w = arr.filter(x => x[key] > 0).length, sum = arr.reduce((a, x) => a + x[key], 0); return { name, n, win: n ? +(w / n).toFixed(3) : 0, sumR: +sum.toFixed(1) }; };
   return { since: VAR_START, open: (st.vars || []).filter(v => v.r === undefined).length, rows: [
     row('jak teraz (wejście od razu)', V), row('połowa zysku na +1R, stop na wejście', V, 'rh'), row('stop za dołkiem/szczytem z 12 godz.', V, 'rw'),
     row('tylko zgodnie z trendem BTC', V.filter(agree)), row('bez wybicia szyi formacji przeciw', V.filter(v => !v.neck)), row('maks. 5 pozycji w jedną stronę', capped),
-    row('trend BTC + połowa na +1R', V.filter(agree), 'rh') ] };
+    row('trend BTC + połowa na +1R', V.filter(agree), 'rh'), row('30% zysku na +1R, stop na wejście', V, 'rq'), row('bez częściowego zysku, stop na wejście po +1,5R', V, 'rb') ] };
 }
 
 // ---------- konto I: trader – model podsuwa, bot sam potwierdza ----------

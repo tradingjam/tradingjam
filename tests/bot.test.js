@@ -463,3 +463,12 @@ test('warianty w cieniu: po celu stop idzie 1R za ceną', () => {
   assert.strictEqual(B.simPath(v, bars, T0 + 30 * H).r, 1.5);
   assert.strictEqual(B.simPath(v, bars.slice(0, 2), T0 + 2 * H + 1), null);
 });
+
+test('warianty w cieniu: 30% na +1R i stop na wejście po +1,5R', () => {
+  const v = { side: 'LONG', entry: 100, stop: 98, rDist: 2, openedAt: T0 + 30 * 6e4, end: T0 + 24 * H };
+  const bars = [bar(T0, 100, 100.5, 99.5, 100), bar(T0 + H, 100, 102.5, 100, 102), bar(T0 + 2 * H, 102, 102, 97.9, 98.2)];
+  assert.strictEqual(B.simPath({ ...v, half: true, part: 0.3 }, bars, T0 + 30 * H).r, 0.3);   // 30% × 1R, reszta na wejściu
+  assert.strictEqual(B.simPath({ ...v, half: false, beR: 1.5 }, bars, T0 + 30 * H).r, -1);    // +1,25R nie wystarczyło do przesunięcia stopu
+  const bars2 = [bar(T0, 100, 100.5, 99.5, 100), bar(T0 + H, 100, 103.2, 100, 103), bar(T0 + 2 * H, 103, 103, 97.9, 98.2)];
+  assert.strictEqual(B.simPath({ ...v, half: false, beR: 1.5 }, bars2, T0 + 30 * H).r, 0);
+});
