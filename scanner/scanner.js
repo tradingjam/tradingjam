@@ -213,6 +213,21 @@ async function main() {
   fs.writeFileSync(CONF.OUT, JSON.stringify(out));
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history.json'), JSON.stringify(history));
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history2.json'), JSON.stringify(history2));
+  // Historia fundingu BingX (od 10.12.2026, do przyszłego badania): migawka co 8 godz. (0, 8, 16 UTC), stawki ×1e6 jako liczby całkowite, maks. 2 lata
+  try {
+    let fh = [];
+    const FH_IN = CONF.HISTORY_IN ? CONF.HISTORY_IN.replace(/history(\.json)?$/, 'funding-history.json') : null;
+    if (FH_IN) { if (fs.existsSync(FH_IN)) fh = JSON.parse(fs.readFileSync(FH_IN, 'utf8')); }
+    else if (process.env.GITHUB_REPOSITORY) { const r = await fetch(`https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/data/funding-history.json?t=${Date.now()}`); if (r.ok) fh = await r.json(); }
+    if (!Array.isArray(fh)) fh = [];
+    const slot = Math.floor(now / (8 * 36e5)) * 8 * 36e5;
+    if (Object.keys(funding).length && !fh.some(x => x.t === slot)) {
+      const f = {}; for (const [k, v] of Object.entries(funding)) if (isFinite(v)) f[k] = Math.round(v * 1e6);
+      fh.push({ t: slot, f }); fh = fh.filter(x => x.t > now - 730 * 864e5).sort((a, b) => a.t - b.t);
+      console.log(`Funding: zapisano migawkę ${new Date(slot).toISOString().slice(0, 13)}h · razem ${fh.length}`);
+    }
+    fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'funding-history.json'), JSON.stringify(fh));
+  } catch (e) { errors.push('Historia fundingu: ' + e.message); }
   console.log(`Zapisano ${coins.length} coinów → ${CONF.OUT} (${(fs.statSync(CONF.OUT).size / 1024).toFixed(0)} KB, ${out.durationMin} min)`);
   if (errors.length) console.log('Ostrzeżenia:\n  ' + errors.slice(0, 10).join('\n  '));
   const catCount = {}; for (const c of coins) catCount[c.cat] = (catCount[c.cat] || 0) + 1;

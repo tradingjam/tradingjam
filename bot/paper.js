@@ -507,6 +507,79 @@ async function copyEntries(key, st, hist, byBase, now, skip) {
   return opened;
 }
 
+
+// ---------- Warianty w cieniu (od 10.12.2026) – tylko statystyka, NIE zmieniają handlu ani salda ----------
+// Każdy zielony scenariusz z aplikacji dostępny na giełdzie konta (także gdy konto stoi w obserwacji albo ma limit pozycji)
+// liczymy na tych samych świecach w kilku wersjach, z wejściem po cenie rynkowej w chwili scenariusza i wynikiem w R (bez kosztów):
+//  base – jak bot (cel 2:1, po celu stop 1R za ceną, do 2× dłużej) · half – połowa na +1R i stop na wejście, reszta jak base
+//  wide – stop za dołkiem/szczytem z 12 świec 1h (jeśli dalej niż stop z aplikacji), cel 2:1 od nowego stopu, dalej jak base
+// Filtry liczone na base: trend BTC zgodny · bez świeżego wybicia szyi formacji w przeciwną stronę · maks. 5 pozycji w jedną stronę
+const VAR_START = Date.UTC(2026, 11, 10, 13, 0);
+function simPath(o, bars, now) {
+  const L = o.side === 'LONG', d = o.rDist; let stop = o.stop, best = o.entry, half = false, last = null;
+  const t1 = L ? o.entry + d : o.entry - d, tg = L ? o.entry + 2 * d : o.entry - 2 * d;
+  const R = px => { const rr = (L ? px - o.entry : o.entry - px) / d; return +(o.half && half ? 0.5 + 0.5 * rr : rr).toFixed(2); };
+  for (const b of bars) {
+    const bEnd = b.t + b.dur; if (bEnd <= o.openedAt) continue; if (bEnd > now) return null; if (bEnd > o.end) break;
+    const entryBar = b.t < o.openedAt;
+    if (L ? b.l <= stop : b.h >= stop) return { r: R(!entryBar && (L ? b.o < stop : b.o > stop) ? b.o : stop), te: bEnd };
+    if (entryBar) continue;
+    if (o.half && !half && (L ? b.h >= t1 : b.l <= t1)) { half = true; if (L ? o.entry > stop : o.entry < stop) stop = o.entry; }
+    best = L ? Math.max(best, b.h) : Math.min(best, b.l);
+    if (L ? best >= tg : best <= tg) { const ns = L ? best - d : best + d; if (L ? ns > stop : ns < stop) stop = ns; }
+    last = b.c;
+  }
+  if (now < o.end) return null;
+  return { r: last === null ? 0 : R(last), te: o.end };
+}
+async function varCollect(key, st, hist, byBase, barsFor, now) {
+  if (now < VAR_START) return;
+  st.vars = st.vars || [];
+  const since = Math.max(st.varPickT || now - 30 * 6e4, VAR_START - 30 * 6e4);
+  const picks = (hist || []).filter(p => p.method === 2 && p.status === 'open' && p.t > since && p.t <= now && p.end > now && (p.iv === '1h' || p.iv === '4h')
+    && p.price > 0 && p.target > 0 && p.stop > 0 && (p.dir === 'LONG' || p.dir === 'SHORT'));
+  st.varPickT = Math.max(since, ...picks.map(p => p.t));
+  for (const p of picks) {
+    const live = byBase.get(E.cleanBase(p.base)); if (!live || !(live.price > 0)) continue;
+    if (st.vars.some(v => v.base === p.base && v.r === undefined)) continue; // jeden scenariusz na coin naraz (jak bot)
+    const kk = live.price / p.price, L = p.dir === 'LONG', entry = live.price, stop = p.stop * kk, d = Math.abs(entry - stop);
+    if (!(d > 0) || (L ? stop >= entry : stop <= entry)) continue;
+    const v = { id: `${now}-${live.sym}`, pickId: p.id, base: p.base, sym: live.sym, side: p.dir, iv: p.iv, openedAt: now, end: p.end + Math.max(0, p.end - p.t), entry, stop, rDist: d, btc: p.btcTrend ?? null };
+    try {
+      const bars = ((await barsFor(live.sym)) || []).filter(b => b.dur === H1 && b.t + H1 <= now);
+      if (bars.length >= 30) {
+        const k = { o: bars.map(b => b.o), h: bars.map(b => b.h), l: bars.map(b => b.l), c: bars.map(b => b.c) }, q = bars.length - 1;
+        let atr = 0; for (let i = q - 13; i <= q; i++) atr += Math.max(k.h[i] - k.l[i], Math.abs(k.h[i] - k.c[i - 1]), Math.abs(k.l[i] - k.c[i - 1])); atr /= 14;
+        let x = L ? Infinity : -Infinity; for (let i = q - 11; i <= q; i++) x = L ? Math.min(x, k.l[i]) : Math.max(x, k.h[i]);
+        const ws = L ? x - 0.1 * atr : x + 0.1 * atr; v.wStop = (L ? ws < stop : ws > stop) ? ws : stop;
+        const z = E.patternsAt(k, q, atr); v.neck = L ? /-b$/.test(z.top || '') : /-b$/.test(z.bot || '');
+      }
+    } catch (e) { }
+    st.vars.unshift(v);
+  }
+  if (st.vars.length > 400) st.vars.length = 400;
+}
+async function varResolve(st, barsFor, now) {
+  for (const v of st.vars || []) {
+    if (v.r !== undefined) continue;
+    const bars = (await barsFor(v.sym)) || [];
+    const a = simPath({ ...v, half: false }, bars, now), b = simPath({ ...v, half: true }, bars, now);
+    const ws = v.wStop ?? v.stop, c = simPath({ ...v, stop: ws, rDist: Math.abs(v.entry - ws), half: false }, bars, now);
+    if (a && b && c) { v.r = a.r; v.te = a.te; v.rh = b.r; v.rw = c.r; }
+    else if (now > v.end + 12 * H1) { v.r = 0; v.rh = 0; v.rw = 0; v.te = v.end; v.noData = true; }
+  }
+}
+function varStats(st) {
+  const V = (st.vars || []).filter(v => v.r !== undefined && !v.noData).sort((a, b) => a.openedAt - b.openedAt);
+  const agree = v => v.btc !== null && v.btc !== undefined && (v.side === 'LONG' ? v.btc > 0.5 : v.btc < -0.5);
+  const capped = []; for (const v of V) { const openSame = capped.filter(x => x.side === v.side && x.openedAt <= v.openedAt && x.te > v.openedAt).length; if (openSame < 5) capped.push(v); }
+  const row = (name, arr, key = 'r') => { const n = arr.length, w = arr.filter(x => x[key] > 0).length, sum = arr.reduce((a, x) => a + x[key], 0); return { name, n, win: n ? +(w / n).toFixed(3) : 0, sumR: +sum.toFixed(1) }; };
+  return { since: VAR_START, open: (st.vars || []).filter(v => v.r === undefined).length, rows: [
+    row('jak teraz (wejście od razu)', V), row('połowa zysku na +1R, stop na wejście', V, 'rh'), row('stop za dołkiem/szczytem z 12 godz.', V, 'rw'),
+    row('tylko zgodnie z trendem BTC', V.filter(agree)), row('bez wybicia szyi formacji przeciw', V.filter(v => !v.neck)), row('maks. 5 pozycji w jedną stronę', capped),
+    row('trend BTC + połowa na +1R', V.filter(agree), 'rh') ] };
+}
+
 // ---------- konto I: trader – model podsuwa, bot sam potwierdza ----------
 var TR = { lift: 0.05, top: 20, minScore: 2, watchMs: 3 * 36e5, H: 24 * 36e5, minRR: 1.2 };
 const rrAt = (w, e) => Math.abs(w.target - e) / Math.abs(e - w.stop);
@@ -762,6 +835,7 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
   // 0b. konto F: wykonanie / wygaśnięcie zleceń z limitem (przed rozliczeniem – nowa pozycja rozlicza się od świecy wejścia)
   if (ACCOUNTS[key].copy) { CHART_RES = res; await copyFills(key, st, barsFor, byBase, now); }
   if (ACCOUNTS[key].pull) { try { await shadowResolve(st, barsFor, now); } catch (e) { console.log('pomiar limitów: błąd', e.message); } }
+  if (ACCOUNTS[key].copy) { try { await varCollect(key, st, res.history, byBase, barsFor, now); await varResolve(st, barsFor, now); st.varStats = varStats(st); } catch (e) { console.log('warianty w cieniu: błąd', e.message); } }
   if (ACCOUNTS[key].trader && ACCOUNTS[key].early) await traderConfirm(key, st, res, barsFor, now);
   else if (ACCOUNTS[key].trader) await traderWatch(key, st, res, barsFor, byBase, now);
   // 1. rozliczanie
@@ -996,4 +1070,4 @@ async function sendTelegram(text) {
 }
 
 if (require.main === module) main().catch(e => { console.error('Bot – błąd:', e.message); process.exit(1); });
-module.exports = { entryStory, lossStory, indAt, ACTIVE, levelNearTarget, traderConfirm, ACCOUNTS, chartCaption, _queueChart: (...a) => queueChart(...a), _PHOTOS: PHOTOS, traderScore, traderCandidates, buildNotice, indSignal, limitFill, copyCandidates, observeCheck, settle, mergeBars, loadState, saveState, validateState, runAccount, rejectEntry, dayKey, openRisk, BASE, H_MS };
+module.exports = { simPath, varStats, entryStory, lossStory, indAt, ACTIVE, levelNearTarget, traderConfirm, ACCOUNTS, chartCaption, _queueChart: (...a) => queueChart(...a), _PHOTOS: PHOTOS, traderScore, traderCandidates, buildNotice, indSignal, limitFill, copyCandidates, observeCheck, settle, mergeBars, loadState, saveState, validateState, runAccount, rejectEntry, dayKey, openRisk, BASE, H_MS };

@@ -450,3 +450,16 @@ test('H: wykrywa cel na podwójnym dołku (wsparcie przetestowane 2×)', () => {
   assert.strictEqual(B.levelNearTarget(k, now, false, 92), null);
   assert.strictEqual(B.levelNearTarget(k, now, true, 104), null);
 });
+
+test('warianty w cieniu: połowa na +1R i stop na wejście daje +0,5R po powrocie do wejścia', () => {
+  const v = { side: 'LONG', entry: 100, stop: 98, rDist: 2, openedAt: T0 + 30 * 6e4, end: T0 + 24 * H };
+  const bars = [bar(T0, 100, 100.5, 99.5, 100), bar(T0 + H, 100, 102.5, 100, 102), bar(T0 + 2 * H, 102, 102, 97.9, 98.2)];
+  assert.strictEqual(B.simPath({ ...v, half: false }, bars, T0 + 30 * H).r, -1);
+  assert.strictEqual(B.simPath({ ...v, half: true }, bars, T0 + 30 * H).r, 0.5);
+});
+test('warianty w cieniu: po celu stop idzie 1R za ceną', () => {
+  const v = { side: 'SHORT', entry: 100, stop: 102, rDist: 2, openedAt: T0 + 30 * 6e4, end: T0 + 24 * H, half: false };
+  const bars = [bar(T0, 100, 100.2, 99.8, 100), bar(T0 + H, 100, 100, 95, 95.5), bar(T0 + 2 * H, 95.5, 97.5, 95.5, 97)];
+  assert.strictEqual(B.simPath(v, bars, T0 + 30 * H).r, 1.5);
+  assert.strictEqual(B.simPath(v, bars.slice(0, 2), T0 + 2 * H + 1), null);
+});

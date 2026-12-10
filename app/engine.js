@@ -785,4 +785,36 @@ function lossWhy(p, k, bk) {
   return w;
 }
 
-module.exports = { lossWhy, resolveTrail, trailStats, RULES2_T, rules2Fail, btcTrendOf, trendSignal, TREND_SIG, HOW_P, tightStop, MIN_STOP_PCT, withDailyExt, extCtx, evOf, RW_OF, UNPROVEN_IV, dedupeHistory, _internal, historyBreakdown, btcContext, HORIZON_MS, resolvePick, historyStats, rankReason, liftOf, LOW_QV, isIlliquid, REGIME_X, FACTORS, BIG, MODE_BE, MODE_RR, verdict, ALT_CFG, MIN_DAILY, EXTREME_PCT, isExtreme, weakWhy, SAFE, BREAK_EVEN, CATS, catOf, cleanBase, CFG, HISTORY, VALID_N, EDGE_MIN, parseKlines, analyze, reasons, compact, dirOf, rankTop };
+// ---- Wykrywanie klasycznych formacji na świecach do chwili i0 (włącznie, świeca zamknięta) ----
+// Zwraca: top = 'dt'|'tt'|'hs' + '-f' (formuje się: cena między szyją a szczytem) lub '-b' (świeże wybicie szyi w dół, ≤ 6 świec), bot = lustrzanie, eng = 1 (objęcie hossy) / -1 (bessy) / 0
+function patternsAt(k, i0, atr) {
+  const W = 3, L = 72, a0 = Math.max(W, i0 - L), ph = [], pl = [];
+  for (let i = a0 + W; i <= i0 - W; i++) { let mx = true, mn = true; for (let j = i - W; j <= i + W; j++) { if (k.h[j] > k.h[i]) mx = false; if (k.l[j] < k.l[i]) mn = false; } if (mx) ph.push(i); if (mn) pl.push(i); }
+  const tol = 0.6 * atr, c = k.c[i0];
+  const status = (isTop, lvl, neck, last) => {
+    if (i0 - last > 30) return null;
+    if (isTop) { if (c < neck) { for (let j = Math.max(last, i0 - 6); j < i0; j++) if (k.c[j] < neck) return null; return 'b'; } return c <= lvl + tol ? 'f' : null; }
+    if (c > neck) { for (let j = Math.max(last, i0 - 6); j < i0; j++) if (k.c[j] > neck) return null; return 'b'; } return c >= lvl - tol ? 'f' : null;
+  };
+  const find = isTop => {
+    const P = isTop ? ph : pl, v = isTop ? k.h : k.l; if (P.length < 2) return null;
+    const ext = (x, y) => { let m = isTop ? Infinity : -Infinity; for (let j = x; j <= y; j++) m = isTop ? Math.min(m, k.l[j]) : Math.max(m, k.h[j]); return m; };
+    if (P.length >= 3) {
+      const [p1, p2, p3] = P.slice(-3), h1 = v[p1], h2 = v[p2], h3 = v[p3];
+      if (p2 - p1 >= 4 && p3 - p2 >= 4) {
+        const n1 = ext(p1, p2), n2 = ext(p2, p3), neck = isTop ? Math.min(n1, n2) : Math.max(n1, n2), lvl = isTop ? Math.max(h1, h2, h3) : Math.min(h1, h2, h3), depth = Math.abs(lvl - neck);
+        if (depth >= 1.5 * atr && Math.max(h1, h2, h3) - Math.min(h1, h2, h3) <= tol) { const st = status(isTop, lvl, neck, p3); if (st) return 'tt-' + st; }
+        const mid = isTop ? h2 - Math.max(h1, h3) : Math.min(h1, h3) - h2;
+        if (mid >= 0.8 * atr && Math.abs(h1 - h3) <= 1.5 * tol && depth >= 1.5 * atr) { const st = status(isTop, isTop ? Math.max(h1, h3) : Math.min(h1, h3), neck, p3); if (st) return 'hs-' + st; }
+      }
+    }
+    const [p1, p2] = P.slice(-2), h1 = v[p1], h2 = v[p2];
+    if (p2 - p1 >= 5 && Math.abs(h1 - h2) <= tol) { const neck = ext(p1, p2), lvl = isTop ? Math.max(h1, h2) : Math.min(h1, h2); if (Math.abs(lvl - neck) >= 1.5 * atr) { const st = status(isTop, lvl, neck, p2); if (st) return 'dt-' + st; } }
+    return null;
+  };
+  let eng = 0; if (i0 >= 1) { const o0 = k.o[i0], c0 = k.c[i0], o1 = k.o[i0 - 1], c1 = k.c[i0 - 1];
+    if (c0 > o0 && c1 < o1 && o0 <= c1 && c0 >= o1 && c0 - o0 > 0.5 * atr) eng = 1; else if (c0 < o0 && c1 > o1 && o0 >= c1 && c0 <= o1 && o0 - c0 > 0.5 * atr) eng = -1; }
+  return { top: find(true), bot: find(false), eng };
+}
+
+module.exports = { patternsAt, lossWhy, resolveTrail, trailStats, RULES2_T, rules2Fail, btcTrendOf, trendSignal, TREND_SIG, HOW_P, tightStop, MIN_STOP_PCT, withDailyExt, extCtx, evOf, RW_OF, UNPROVEN_IV, dedupeHistory, _internal, historyBreakdown, btcContext, HORIZON_MS, resolvePick, historyStats, rankReason, liftOf, LOW_QV, isIlliquid, REGIME_X, FACTORS, BIG, MODE_BE, MODE_RR, verdict, ALT_CFG, MIN_DAILY, EXTREME_PCT, isExtreme, weakWhy, SAFE, BREAK_EVEN, CATS, catOf, cleanBase, CFG, HISTORY, VALID_N, EDGE_MIN, parseKlines, analyze, reasons, compact, dirOf, rankTop };

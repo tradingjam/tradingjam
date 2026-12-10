@@ -937,6 +937,7 @@ function WhyStats({ items }) {
   );
 }
 
+const VAR_LABELS = ['jak teraz', 'połowa zysku na +1R, stop na wejście', 'stop za dołkiem/szczytem z 12 godz.', 'tylko zgodnie z trendem BTC', 'bez wybicia szyi formacji przeciw', 'maks. 5 pozycji w jedną stronę', 'trend BTC + połowa na +1R'];
 function Results() {
   const [hists, setHists] = useState(null);
   const [rs, setRs] = useState('v2');
@@ -1097,6 +1098,18 @@ function BotScreen({ onBack }) {
         <Text style={{ color: chg >= 0 ? C.up : C.down, fontWeight: '800' }}>{chg >= 0 ? '+' : ''}{chg.toFixed(2)}% od startu · {days.toFixed(0)} dni · największy spadek {(dd * 100).toFixed(1)}%</Text>
         {b.realistic ? <Text style={s.small}>Realistycznie (większy poślizg na mało płynnych coinach): <Text style={{ color: b.realistic.pct >= 0 ? C.up : C.down, fontWeight: '800' }}>{b.realistic.balance.toFixed(0)} $ ({b.realistic.pct >= 0 ? '+' : ''}{b.realistic.pct.toFixed(1)}%)</Text></Text> : null}
         <View style={{ marginTop: 10 }}><Sparkline data={b.equity.map(e => e[2])} h={60} /></View>
+        {b.varStats && b.varStats.rows ? (
+          <View style={[s.box, { borderColor: C.line, marginTop: 10 }]}>
+            <Text style={{ color: C.text, fontWeight: '800' }}>Warianty w cieniu</Text>
+            <Text style={s.small}>Tylko pomiar od 10.12, bez wpływu na handel: te same zielone scenariusze liczone w kilku wersjach (wejście od razu, wynik w R bez kosztów). Rozliczone: {b.varStats.rows[0].n} · w trakcie: {b.varStats.open}. Decyzja 28.12.</Text>
+            {b.varStats.rows.map((r, i) => (
+              <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+                <Text style={[s.li, { flex: 1, marginRight: 8, fontWeight: i === 0 ? '800' : '400' }]}>{VAR_LABELS[i] || r.name} <Text style={s.meta}>({r.n})</Text></Text>
+                <Text style={{ color: r.sumR >= 0 ? C.up : C.down, fontWeight: '800' }}>{r.n ? pct0(r.win) : '–'} · {r.sumR >= 0 ? '+' : ''}{r.sumR}R</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
         <Text style={[s.li, { marginTop: 8 }]}>Zamknięte: <Text style={{ fontWeight: '800' }}>{n}</Text> · na plus: {wins} ({n ? pct0(wins / n) : '–'})</Text>
         <Text style={s.li}>Wynik zamkniętych: <Text style={{ color: sumNet >= 0 ? C.up : C.down, fontWeight: '800' }}>{sumNet >= 0 ? '+' : ''}{sumNet.toFixed(2)} USDT</Text> · opłaty i poślizg: −{fees.toFixed(2)} USDT</Text>
         {b.observe ? <Text style={[s.li, { color: C.warn, fontWeight: '700' }]}>Tryb obserwacji od {fmtDate(b.observe.since)}: {b.observe.reason} – bot nie otwiera nowych pozycji.</Text> : null}

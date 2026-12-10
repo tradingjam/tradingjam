@@ -628,5 +628,16 @@
  "z 10 scenariuszy. Pojedyncza strata to nie błąd, dopóki straty są małe (−1R), a wygrane 2× większe.": "out of 10 scenarios. A single loss is not a mistake as long as losses are small (−1R) and wins are 2× bigger.",
  "Też na Krakenie (UE)": "Also on Kraken (EU)",
  "Coiny dostępne także na Kraken Futures – giełdzie z licencją w UE. Statystyka jest liczona z danych Binance, BingX lub OKX – ceny na Krakenie są zwykle bardzo zbliżone, ale płynność bywa mniejsza.": "Coins also available on Kraken Futures – an EU-licensed exchange. Statistics are calculated from Binance, BingX or OKX data – Kraken prices are usually very close, but liquidity can be lower.",
- " · oznaczone też na Kraken": " · also marked on Kraken"
+ " · oznaczone też na Kraken": " · also marked on Kraken",
+ "Warianty w cieniu": "Shadow variants",
+ "Tylko pomiar od 10.12, bez wpływu na handel: te same zielone scenariusze liczone w kilku wersjach (wejście od razu, wynik w R bez kosztów). Rozliczone:": "Measurement only since 10 Dec, no effect on trading: the same green scenarios calculated in several versions (immediate entry, result in R without costs). Settled:",
+ "· w trakcie:": "· in progress:",
+ ". Decyzja 28.12.": ". Decision on 28 Dec.",
+ "jak teraz": "as now",
+ "połowa zysku na +1R, stop na wejście": "half profit at +1R, stop to entry",
+ "stop za dołkiem/szczytem z 12 godz.": "stop beyond the 12h low/high",
+ "tylko zgodnie z trendem BTC": "only with the BTC trend",
+ "bez wybicia szyi formacji przeciw": "no neckline break against",
+ "maks. 5 pozycji w jedną stronę": "max 5 positions in one direction",
+ "trend BTC + połowa na +1R": "BTC trend + half at +1R"
 }
