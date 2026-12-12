@@ -780,5 +780,22 @@
  "Link skopiowany": "链接已复制",
  "Aktywny": "有效",
  "· skan": "· 扫描",
- "· ważny do": "· 有效至"
+ "· ważny do": "· 有效至",
+ "TradingJam to darmowe narzędzie statystyczne i edukacyjne dla osób, które uczą się tradingu kryptowalut. Pokazuje, jak w przeszłości kończyły się podobne układy na wykresie – jak często cena dochodziła do celu, zanim uderzyła w stop.": "TradingJam 是一个免费的统计和教育工具，面向正在学习加密货币交易的人。它展示过去相似的图形结构是如何结束的 – 价格先到达目标而非触及止损的频率。",
+ "Dane: co godzinę skanujemy ok. 250 coinów z publicznych danych giełd Binance, BingX i OKX; ceny na żywo odświeżają się co minutę.": "数据：我们每小时使用 Binance、BingX 和 OKX 的公开数据扫描约 250 个币；实时价格每分钟刷新。",
+ "Każdy coin jest liczony na własnej historii. Zielony scenariusz musi przejść test na danych, których model nie widział, i być powyżej progu opłacalności. Każdy zielony scenariusz zapisujemy i rozliczamy na żywo w zakładce Wyniki – także przegrane.": "每个币都根据自己的历史计算。绿色情景必须在模型未见过的数据上通过测试，并高于保本门槛。我们记录每个绿色情景，并在“结果”标签中实时结算 – 包括亏损的。",
+ "Nie daje porad ani sygnałów kup/sprzedaj, nie zna przyszłości ani Twojej sytuacji i nie handluje za Ciebie. Wyniki to symulacja, nie prawdziwe transakcje.": "它不提供建议或买卖信号，不知道未来，也不了解你的情况，也不会替你交易。结果是模拟，不是真实交易。",
+ "Ograniczenia: testy historyczne obejmują tylko coiny notowane dziś (mogą być lekko zbyt optymistyczne), wyniki na żywo są bez opłat i poślizgu, a przy małej liczbie rozliczonych scenariuszy wynik może być przypadkowy.": "局限：历史测试只包含如今仍上市的币（可能略显乐观），实时结果不含手续费和滑点，已结算情景较少时结果可能是偶然。",
+ "1.12.2026 – start zapisu wyników na żywo.": "2026.12.1 – 开始实时记录结果。",
+ "9.12.2026 – nowe reguły: tylko układ 2:1, filtr trendu BTC i wolumenu.": "2026.12.9 – 新规则：仅 2:1 配置，BTC 趋势和成交量过滤。",
+ "12.12.2026 – status scenariusza, linki do coina, nowy wygląd.": "2026.12.12 – 情景状态、币种链接、新外观。",
+ "Bez kont, bez reklam, bez analityki i ciasteczek śledzących. Aplikacja zapisuje tylko Twoje ustawienia (kolor, język, zwinięte widżety) w pamięci przeglądarki na Twoim urządzeniu. Ceny pobiera Twoje urządzenie bezpośrednio z publicznych API giełd.": "无需账户，无广告，无分析和跟踪 Cookie。应用只在你设备的浏览器中保存你的设置（颜色、语言、收起的小组件）。价格由你的设备直接从交易所公开 API 获取。",
+ "Treści mają charakter wyłącznie informacyjny i edukacyjny. Nie są poradą inwestycyjną, rekomendacją ani ofertą (w tym w rozumieniu MiCA i MAR). Wyniki z przeszłości nie gwarantują przyszłych. Handel kryptoaktywami, zwłaszcza z dźwignią, wiąże się z wysokim ryzykiem utraty całości środków. Korzystasz na własną odpowiedzialność.": "内容仅供参考和教育。它不构成投资建议、推荐或要约（包括 MiCA 和 MAR 意义上的）。过去的结果不保证未来。交易加密资产，尤其是使用杠杆，存在损失全部资金的高风险。使用风险自负。",
+ "Pytania, błędy, pomysły – napisz na Instagramie.": "问题、错误、想法 – 请在 Instagram 上联系。",
+ "O aplikacji": "关于应用",
+ "Czego aplikacja nie robi": "应用不做什么",
+ "Historia zmian": "更新记录",
+ "Prywatność": "隐私",
+ "Zasady korzystania": "使用条款",
+ "Kontakt": "联系"
 }

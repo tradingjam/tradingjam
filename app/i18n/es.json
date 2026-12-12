@@ -780,5 +780,22 @@
  "Link skopiowany": "Enlace copiado",
  "Aktywny": "Activo",
  "· skan": "· escaneo",
- "· ważny do": "· válido hasta"
+ "· ważny do": "· válido hasta",
+ "TradingJam to darmowe narzędzie statystyczne i edukacyjne dla osób, które uczą się tradingu kryptowalut. Pokazuje, jak w przeszłości kończyły się podobne układy na wykresie – jak często cena dochodziła do celu, zanim uderzyła w stop.": "TradingJam es una herramienta estadística y educativa gratuita para quienes aprenden a operar con criptomonedas. Muestra cómo terminaron en el pasado configuraciones de gráfico similares: con qué frecuencia el precio llegó al objetivo antes de tocar el stop.",
+ "Dane: co godzinę skanujemy ok. 250 coinów z publicznych danych giełd Binance, BingX i OKX; ceny na żywo odświeżają się co minutę.": "Datos: cada hora escaneamos unas 250 monedas con datos públicos de Binance, BingX y OKX; los precios en vivo se actualizan cada minuto.",
+ "Każdy coin jest liczony na własnej historii. Zielony scenariusz musi przejść test na danych, których model nie widział, i być powyżej progu opłacalności. Każdy zielony scenariusz zapisujemy i rozliczamy na żywo w zakładce Wyniki – także przegrane.": "Cada moneda se calcula con su propio historial. Un escenario verde debe superar una prueba con datos que el modelo no vio y estar por encima del umbral de equilibrio. Registramos cada escenario verde y lo liquidamos en vivo en Resultados – también los perdidos.",
+ "Nie daje porad ani sygnałów kup/sprzedaj, nie zna przyszłości ani Twojej sytuacji i nie handluje za Ciebie. Wyniki to symulacja, nie prawdziwe transakcje.": "No da consejos ni señales de compra/venta, no conoce el futuro ni tu situación y no opera por ti. Los resultados son una simulación, no operaciones reales.",
+ "Ograniczenia: testy historyczne obejmują tylko coiny notowane dziś (mogą być lekko zbyt optymistyczne), wyniki na żywo są bez opłat i poślizgu, a przy małej liczbie rozliczonych scenariuszy wynik może być przypadkowy.": "Limitaciones: las pruebas históricas solo incluyen monedas que cotizan hoy (pueden ser algo optimistas), los resultados en vivo no incluyen comisiones ni deslizamiento y con pocos escenarios liquidados el resultado puede ser casual.",
+ "1.12.2026 – start zapisu wyników na żywo.": "1.12.2026 – empieza el registro de resultados en vivo.",
+ "9.12.2026 – nowe reguły: tylko układ 2:1, filtr trendu BTC i wolumenu.": "9.12.2026 – reglas nuevas: solo configuración 2:1, filtro de tendencia de BTC y volumen.",
+ "12.12.2026 – status scenariusza, linki do coina, nowy wygląd.": "12.12.2026 – estado del escenario, enlaces a monedas, nuevo diseño.",
+ "Bez kont, bez reklam, bez analityki i ciasteczek śledzących. Aplikacja zapisuje tylko Twoje ustawienia (kolor, język, zwinięte widżety) w pamięci przeglądarki na Twoim urządzeniu. Ceny pobiera Twoje urządzenie bezpośrednio z publicznych API giełd.": "Sin cuentas, sin anuncios, sin analítica ni cookies de seguimiento. La app solo guarda tus ajustes (color, idioma, widgets contraídos) en el navegador de tu dispositivo. Los precios los descarga tu dispositivo directamente de las API públicas de los exchanges.",
+ "Treści mają charakter wyłącznie informacyjny i edukacyjny. Nie są poradą inwestycyjną, rekomendacją ani ofertą (w tym w rozumieniu MiCA i MAR). Wyniki z przeszłości nie gwarantują przyszłych. Handel kryptoaktywami, zwłaszcza z dźwignią, wiąże się z wysokim ryzykiem utraty całości środków. Korzystasz na własną odpowiedzialność.": "El contenido es solo informativo y educativo. No es asesoramiento de inversión, recomendación ni oferta (incluido según MiCA y MAR). Los resultados pasados no garantizan los futuros. Operar con criptoactivos, sobre todo con apalancamiento, conlleva un alto riesgo de perder todos los fondos. Lo usas bajo tu propia responsabilidad.",
+ "Pytania, błędy, pomysły – napisz na Instagramie.": "Preguntas, errores, ideas – escríbeme en Instagram.",
+ "O aplikacji": "Sobre la app",
+ "Czego aplikacja nie robi": "Lo que la app no hace",
+ "Historia zmian": "Historial de cambios",
+ "Prywatność": "Privacidad",
+ "Zasady korzystania": "Condiciones de uso",
+ "Kontakt": "Contacto"
 }

@@ -6,7 +6,7 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import {
   SafeAreaView, View, Text, ScrollView, TouchableOpacity, TextInput, Image,
-  ActivityIndicator, StyleSheet, RefreshControl, StatusBar, Platform, Animated,
+  ActivityIndicator, StyleSheet, RefreshControl, StatusBar, Platform, Animated, Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -465,15 +465,54 @@ const GUIDE = [
   ['Czego aplikacja NIE robi', 'Nie zna przyszłości i nie gwarantuje zysku. Nie uwzględnia wiadomości, ogłoszeń ani manipulacji. Nie zna Twojej sytuacji finansowej, celów ani doświadczenia i nie wskazuje, co powinieneś kupić lub sprzedać. Pokazuje statystykę z przeszłości – decyzja i ryzyko są zawsze po Twojej stronie.'],
   ['Zastrzeżenia prawne', 'Treści w aplikacji mają charakter wyłącznie informacyjny i edukacyjny. Nie stanowią porady inwestycyjnej, doradztwa w zakresie kryptoaktywów, rekomendacji inwestycyjnej ani oferty w rozumieniu przepisów prawa, w tym rozporządzeń MiCA i MAR. Nie są spersonalizowane. Wyniki historyczne nie gwarantują przyszłych wyników. Handel kryptoaktywami, zwłaszcza z dźwignią, wiąże się z wysokim ryzykiem utraty całości zainwestowanych środków. Przed podjęciem decyzji rozważ skorzystanie z porady licencjonowanego doradcy.'],
 ];
+const CONTACT_IG = 'https://instagram.com/czny_';
 function Support() {
   const [copied, setCopied] = useState('');
   const copy = async () => {
     try { await navigator.clipboard.writeText(DONATE_ADDRESS); setCopied('Skopiowano adres ✓'); }
     catch (e) { setCopied('Przytrzymaj adres palcem, żeby go zaznaczyć i skopiować.'); }
   };
+  const Sec = ({ icon, title, children }) => (
+    <View style={s.card}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+        <Ionicons name={icon} size={20} color={C.accent} />
+        <Text style={{ color: C.text, fontSize: 17, fontWeight: '800' }}>{title}</Text>
+      </View>
+      {children}
+    </View>
+  );
+  const P = ({ children }) => <Text style={[s.li, { marginTop: 4 }]}>{children}</Text>;
   return (
     <View>
-      <Text style={s.h2}>☕ Wesprzyj TradingJam</Text>
+      <Sec icon="information-circle" title="O aplikacji">
+        <P>TradingJam to darmowe narzędzie statystyczne i edukacyjne dla osób, które uczą się tradingu kryptowalut. Pokazuje, jak w przeszłości kończyły się podobne układy na wykresie – jak często cena dochodziła do celu, zanim uderzyła w stop.</P>
+        <P>Dane: co godzinę skanujemy ok. 250 coinów z publicznych danych giełd Binance, BingX i OKX; ceny na żywo odświeżają się co minutę.</P>
+        <P>Każdy coin jest liczony na własnej historii. Zielony scenariusz musi przejść test na danych, których model nie widział, i być powyżej progu opłacalności. Każdy zielony scenariusz zapisujemy i rozliczamy na żywo w zakładce Wyniki – także przegrane.</P>
+      </Sec>
+      <Sec icon="alert-circle" title="Czego aplikacja nie robi">
+        <P>Nie daje porad ani sygnałów kup/sprzedaj, nie zna przyszłości ani Twojej sytuacji i nie handluje za Ciebie. Wyniki to symulacja, nie prawdziwe transakcje.</P>
+        <P>Ograniczenia: testy historyczne obejmują tylko coiny notowane dziś (mogą być lekko zbyt optymistyczne), wyniki na żywo są bez opłat i poślizgu, a przy małej liczbie rozliczonych scenariuszy wynik może być przypadkowy.</P>
+      </Sec>
+      <Sec icon="git-commit" title="Historia zmian">
+        <P>1.12.2026 – start zapisu wyników na żywo.</P>
+        <P>9.12.2026 – nowe reguły: tylko układ 2:1, filtr trendu BTC i wolumenu.</P>
+        <P>12.12.2026 – status scenariusza, linki do coina, nowy wygląd.</P>
+      </Sec>
+      <Sec icon="lock-closed" title="Prywatność">
+        <P>Bez kont, bez reklam, bez analityki i ciasteczek śledzących. Aplikacja zapisuje tylko Twoje ustawienia (kolor, język, zwinięte widżety) w pamięci przeglądarki na Twoim urządzeniu. Ceny pobiera Twoje urządzenie bezpośrednio z publicznych API giełd.</P>
+      </Sec>
+      <Sec icon="document-text" title="Zasady korzystania">
+        <P>Treści mają charakter wyłącznie informacyjny i edukacyjny. Nie są poradą inwestycyjną, rekomendacją ani ofertą (w tym w rozumieniu MiCA i MAR). Wyniki z przeszłości nie gwarantują przyszłych. Handel kryptoaktywami, zwłaszcza z dźwignią, wiąże się z wysokim ryzykiem utraty całości środków. Korzystasz na własną odpowiedzialność.</P>
+      </Sec>
+      <Sec icon="chatbubbles" title="Kontakt">
+        <P>Pytania, błędy, pomysły – napisz na Instagramie.</P>
+        <TouchableOpacity onPress={() => { try { Linking.openURL(CONTACT_IG); } catch (e) { } }} activeOpacity={0.8}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 14, height: 40, borderRadius: 20, backgroundColor: C.accent }}>
+          <Ionicons name="logo-instagram" size={18} color={C.bg} />
+          <Text style={{ color: C.bg, fontWeight: '800' }}>@czny_</Text>
+        </TouchableOpacity>
+      </Sec>
+      <Text style={[s.h2, { marginTop: 24 }]}>☕ Wesprzyj TradingJam</Text>
       <Text style={s.li}>Aplikacja jest <Text style={{ fontWeight: '800' }}>darmowa dla wszystkich</Text>. Jeśli pomaga Ci lepiej rozumieć rynek, możesz dobrowolnie wesprzeć jej rozwój – na przykład kwotą 5 {DONATE_TOKEN}.</Text>
       <View style={[s.card, { alignItems: 'center' }]}>
         <View style={{ backgroundColor: '#fff', padding: 8, borderRadius: 10 }}>

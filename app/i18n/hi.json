@@ -780,5 +780,22 @@
  "Link skopiowany": "लिंक कॉपी हुआ",
  "Aktywny": "सक्रिय",
  "· skan": "· स्कैन",
- "· ważny do": "· वैध तक"
+ "· ważny do": "· वैध तक",
+ "TradingJam to darmowe narzędzie statystyczne i edukacyjne dla osób, które uczą się tradingu kryptowalut. Pokazuje, jak w przeszłości kończyły się podobne układy na wykresie – jak często cena dochodziła do celu, zanim uderzyła w stop.": "TradingJam क्रिप्टो ट्रेडिंग सीखने वालों के लिए एक मुफ़्त सांख्यिकीय और शैक्षिक टूल है। यह दिखाता है कि पहले मिलते-जुलते चार्ट सेटअप का क्या अंत हुआ – कीमत कितनी बार स्टॉप से पहले टारगेट तक पहुँची।",
+ "Dane: co godzinę skanujemy ok. 250 coinów z publicznych danych giełd Binance, BingX i OKX; ceny na żywo odświeżają się co minutę.": "डेटा: हम हर घंटे Binance, BingX और OKX के सार्वजनिक डेटा से लगभग 250 कॉइन स्कैन करते हैं; लाइव कीमतें हर मिनट अपडेट होती हैं।",
+ "Każdy coin jest liczony na własnej historii. Zielony scenariusz musi przejść test na danych, których model nie widział, i być powyżej progu opłacalności. Każdy zielony scenariusz zapisujemy i rozliczamy na żywo w zakładce Wyniki – także przegrane.": "हर कॉइन उसके अपने इतिहास पर गिना जाता है। हरे सिनेरियो को उस डेटा पर टेस्ट पास करना होता है जो मॉडल ने नहीं देखा, और बराबरी सीमा से ऊपर होना होता है। हम हर हरे सिनेरियो को दर्ज करते हैं और नतीजे टैब में लाइव निपटाते हैं – हारे हुए भी।",
+ "Nie daje porad ani sygnałów kup/sprzedaj, nie zna przyszłości ani Twojej sytuacji i nie handluje za Ciebie. Wyniki to symulacja, nie prawdziwe transakcje.": "यह कोई सलाह या ख़रीद/बिक्री संकेत नहीं देता, भविष्य या आपकी स्थिति नहीं जानता और आपके लिए ट्रेड नहीं करता। नतीजे सिमुलेशन हैं, असली ट्रेड नहीं।",
+ "Ograniczenia: testy historyczne obejmują tylko coiny notowane dziś (mogą być lekko zbyt optymistyczne), wyniki na żywo są bez opłat i poślizgu, a przy małej liczbie rozliczonych scenariuszy wynik może być przypadkowy.": "सीमाएँ: ऐतिहासिक टेस्ट में सिर्फ़ आज लिस्टेड कॉइन हैं (थोड़े ज़्यादा आशावादी हो सकते हैं), लाइव नतीजों में फ़ीस और स्लिपेज शामिल नहीं, और कम निपटाए गए सिनेरियो पर नतीजा संयोग हो सकता है।",
+ "1.12.2026 – start zapisu wyników na żywo.": "1.12.2026 – लाइव नतीजों की रिकॉर्डिंग शुरू।",
+ "9.12.2026 – nowe reguły: tylko układ 2:1, filtr trendu BTC i wolumenu.": "9.12.2026 – नए नियम: सिर्फ़ 2:1 सेटअप, BTC ट्रेंड और वॉल्यूम फ़िल्टर।",
+ "12.12.2026 – status scenariusza, linki do coina, nowy wygląd.": "12.12.2026 – सिनेरियो स्टेटस, कॉइन लिंक, नया लुक।",
+ "Bez kont, bez reklam, bez analityki i ciasteczek śledzących. Aplikacja zapisuje tylko Twoje ustawienia (kolor, język, zwinięte widżety) w pamięci przeglądarki na Twoim urządzeniu. Ceny pobiera Twoje urządzenie bezpośrednio z publicznych API giełd.": "कोई खाता नहीं, कोई विज्ञापन नहीं, कोई एनालिटिक्स या ट्रैकिंग कुकी नहीं। ऐप सिर्फ़ आपकी सेटिंग्स (रंग, भाषा, छोटे किए विजेट) आपके डिवाइस के ब्राउज़र में सेव करता है। कीमतें आपका डिवाइस सीधे एक्सचेंज के सार्वजनिक API से लेता है।",
+ "Treści mają charakter wyłącznie informacyjny i edukacyjny. Nie są poradą inwestycyjną, rekomendacją ani ofertą (w tym w rozumieniu MiCA i MAR). Wyniki z przeszłości nie gwarantują przyszłych. Handel kryptoaktywami, zwłaszcza z dźwignią, wiąże się z wysokim ryzykiem utraty całości środków. Korzystasz na własną odpowiedzialność.": "सामग्री सिर्फ़ जानकारी और शिक्षा के लिए है। यह निवेश सलाह, सिफ़ारिश या प्रस्ताव नहीं है (MiCA और MAR के अर्थ में भी)। पिछले नतीजे भविष्य की गारंटी नहीं हैं। क्रिप्टो-एसेट ट्रेडिंग, ख़ासकर लीवरेज के साथ, में पूरी राशि खोने का बड़ा जोखिम है। उपयोग अपने जोखिम पर।",
+ "Pytania, błędy, pomysły – napisz na Instagramie.": "सवाल, बग, आइडिया – Instagram पर मैसेज करें।",
+ "O aplikacji": "ऐप के बारे में",
+ "Czego aplikacja nie robi": "ऐप क्या नहीं करता",
+ "Historia zmian": "बदलावों का इतिहास",
+ "Prywatność": "गोपनीयता",
+ "Zasady korzystania": "उपयोग की शर्तें",
+ "Kontakt": "संपर्क"
 }
