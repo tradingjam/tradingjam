@@ -132,10 +132,21 @@ async function main() {
     }
     if (!Array.isArray(history2)) history2 = [];
   } catch (e) { errors.push('Historia v2: ' + e.message); history2 = []; }
+  // Historia w cieniu (12.12.2026, audyt): reguły v2, ale kierunek wybierany wg przewagi nad normą. Tylko pomiar do decyzji 28.12.
+  let history2s = [];
+  try {
+    const H3 = CONF.HISTORY_IN ? CONF.HISTORY_IN.replace(/history(\.json)?$/, 'history2s.json') : null;
+    if (H3) history2s = fs.existsSync(H3) ? JSON.parse(fs.readFileSync(H3, 'utf8')) : [];
+    else if (process.env.GITHUB_REPOSITORY) {
+      const r = await fetch(`https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/data/history2s.json?t=${Date.now()}`);
+      if (r.ok) history2s = await r.json();
+    }
+    if (!Array.isArray(history2s)) history2s = [];
+  } catch (e) { errors.push('Historia w cieniu: ' + e.message); history2s = []; }
   // świece potrzebne też do wersji „z ciągnięciem zysku” (rt), dopóki nie jest policzona
   const needWhy = p => (p.status === 'loss' || (p.status === 'expired' && !(p.r > 0))) && p.why === undefined && !p.noData;
   const needPath = p => p.status === 'open' || (p.rt === undefined && !p.noData) || needWhy(p);
-  const pathKeys = new Set([...history, ...history2].filter(needPath).map(p => p.ex + p.sym));
+  const pathKeys = new Set([...history, ...history2, ...history2s].filter(needPath).map(p => p.ex + p.sym));
   const paths = new Map();
   console.log(`Historia: ${history.length} wpisów, otwartych ${pathKeys.size} coinów`);
 
@@ -160,17 +171,17 @@ async function main() {
   const now = Date.now();
   for (const key of pathKeys) {
     if (paths.has(key)) continue; // coin wypadł z listy – pobieramy świece osobno
-    const pk = [...history, ...history2].find(p => needPath(p) && p.ex + p.sym === key);
+    const pk = [...history, ...history2, ...history2s].find(p => needPath(p) && p.ex + p.sym === key);
     try { const k = await X.getKlines(pk.ex, pk.sym, '1h', 800); paths.set(key, { t: k.t, h: k.h, l: k.l, c: k.c, ...(k.v ? { v: k.v } : {}) }); } catch (e) { }
   }
   const settle = h => h.map(p => (p.status === 'open' ? E.resolvePick(p, paths.get(p.ex + p.sym), now) : p))
     .map(p => (p.rt === undefined ? E.resolveTrail(p, paths.get(p.ex + p.sym), now) : p))
     // Zbyt stare otwarte (brak danych > 3 dni po końcu) – zamykamy bez wyniku
     .map(p => (p.status === 'open' && now > p.end + 3 * 864e5 ? { ...p, status: 'expired', closedAt: p.end, r: 0, noData: true } : p));
-  history = settle(history); history2 = settle(history2);
+  history = settle(history); history2 = settle(history2); history2s = settle(history2s);
   // analiza przegranych: co prawdopodobnie nie wyszło (raz, po rozliczeniu)
   const addWhy = h => h.map(p => { if (!needWhy(p)) return p; const k = paths.get(p.ex + p.sym); if (!k) return p; try { const w = E.lossWhy(p, k, btcK['1h']); return w ? { ...p, why: w } : p; } catch (e) { return p; } });
-  history = addWhy(history); history2 = addWhy(history2);
+  history = addWhy(history); history2 = addWhy(history2); history2s = addWhy(history2s);
   const btcCoin = coins.find(c => c.ex === 'binance' && c.base === 'BTC');
   const addPicks = (history, opts) => { let added = 0;
   for (const iv of ['1h', '4h', '1d']) {
@@ -196,10 +207,11 @@ async function main() {
   }
   return added; };
   const prune = h => { const o = h.filter(p => p.status === 'open'), c = h.filter(p => p.status !== 'open').sort((a, b) => b.closedAt - a.closedAt).slice(0, CONF.HISTORY_MAX_CLOSED); return [...o, ...c]; };
-  const added = addPicks(history, {}), added2 = addPicks(history2, { rules: 2 });
-  history = prune(history); history2 = prune(history2);
+  const added = addPicks(history, {}), added2 = addPicks(history2, { rules: 2 }), added2s = addPicks(history2s, { rules: 2, dirBy: 'lift' });
+  history = prune(history); history2 = prune(history2); history2s = prune(history2s);
   console.log(`Historia: +${added} nowych, otwartych ${history.filter(p => p.status === 'open').length}, zamkniętych ${history.filter(p => p.status !== 'open').length}`);
   console.log(`Historia v2 (reguły aplikacji): +${added2} nowych, razem ${history2.length}`);
+  console.log(`Historia w cieniu (kierunek wg przewagi): +${added2s} nowych, razem ${history2s.length}`);
 
   const out = {
     version: 1,
@@ -213,6 +225,7 @@ async function main() {
   fs.writeFileSync(CONF.OUT, JSON.stringify(out));
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history.json'), JSON.stringify(history));
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history2.json'), JSON.stringify(history2));
+  fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history2s.json'), JSON.stringify(history2s));
   // Historia fundingu BingX (od 10.12.2026, do przyszłego badania): migawka co 8 godz. (0, 8, 16 UTC), stawki ×1e6 jako liczby całkowite, maks. 2 lata
   try {
     let fh = [];

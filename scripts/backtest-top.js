@@ -77,13 +77,16 @@ function walk(Z, Y, lab, H, l2, btcAt) {
   const out = []; if (lab.length < 500) return out;
   const vs = lab.slice(Math.max(300 + H, lab.length - VALID_N));
   let model = null, fittedAt = -Infinity, bm = 0, bb = 0, n = 0; const fz = Z.F ? I.foldZ(Z.F) : null; let Zc = Z;
+  // 12.12.2026 (audyt): wynik predykcji z chwili t znamy dopiero w t+H – wcześniej był doliczany od razu (wyciek).
+  const pending = [];
   for (const t of vs) {
+    while (pending.length && pending[0].t + H <= t) { const q = pending.shift(); bm += q.bm; bb += q.bb; n++; }
     if (t - fittedAt >= REFIT) { if (fz) Zc = fz(t); const TW = +(process.env.TRAIN_WIN || 0); model = I.fitModel(Zc, Y, lab.filter(i => i <= t - H && (!TW || i > t - H - TW)), model && model.W, l2); fittedAt = t; }
     const p = I.predictP(model, Zc[t]);
     const rskill = n >= 100 && bb > 0 ? 1 - bm / bb : null;
     out.push({ i: t, p: p[0], prior: model.prior[0], y: Y[t], rskill, bt: btcAt ? btcAt(t) : null, ct: walk.raw && walk.raw[t] ? walk.raw[t].trend : null, br: walk.br ? walk.br(t) : null });
     // skill liczony tylko z wcześniejszych punktów testu (bez zaglądania w przyszłość)
-    if (t + H <= vs[vs.length - 1]) { bm += I.brier(p, Y[t]); bb += I.brier(model.prior, Y[t]); n++; }
+    if (Y[t] !== null && Y[t] !== undefined) pending.push({ t, bm: I.brier(p, Y[t]), bb: I.brier(model.prior, Y[t]) });
   }
   return out;
 }

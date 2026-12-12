@@ -551,6 +551,17 @@ function rankTop(coins, iv, dir = 'all', n = 10, mode = 'equal', opts = {}) {
   const bt = opts.rules === 2 ? (opts.btcTrend !== undefined ? opts.btcTrend : btcTrendOf(coins, iv)) : null;
   for (const c of coins) {
     const a = c.res && c.res[iv];
+    if (opts.dirBy === 'lift' && dir === 'all') {
+      // 12.12.2026 (audyt, pomiar w cieniu): oba kierunki oceniane osobno, wybór wg grupy, potem przewagi nad normą
+      const cand = ['long', 'short'].map(sd => dirOf(a, mode, sd)).filter(d => d && d.p !== null).map(d => {
+        const r = { coin: c, a, d, iv }; r.tier = rankTier(r); r.lift = liftOf(d);
+        if (opts.rules === 2 && r.tier === 0) { const f = rules2Fail(r, bt); if (f) { r.tier = 1; r.rule2 = f; } }
+        return r;
+      });
+      cand.sort((x, y) => (x.tier - y.tier) || (y.lift - x.lift) || (y.d.p - x.d.p));
+      if (cand[0]) rows.push({ coin: c, a, d: cand[0].d, iv });
+      continue;
+    }
     const d = dirOf(a, mode, dir === 'all' ? null : dir); if (!d || d.p === null) continue;
     rows.push({ coin: c, a, d, iv });
   }
