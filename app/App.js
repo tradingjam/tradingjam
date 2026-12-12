@@ -1395,7 +1395,7 @@ function TileGrid({ coins, greenN, greenRows, generatedAt, onHorizon, onPickGree
             <Text style={{ color: C.mute, fontSize: 15, fontWeight: '600' }}>Zielone scenariusze teraz</Text>
             <TouchableOpacity onPress={() => setShowG(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}><Ionicons name="close" size={20} color={C.mute} /></TouchableOpacity>
           </View>
-          <Chips items={[['all', 'Wszystkie'], ...HORIZONS.map(([k, t]) => [k, `${t} · ${greenN[k] || 0}`])]} value={showG} onChange={setShowG} />
+          <Chips items={[['all', 'Wszystkie'], ...HORIZONS.map(([k]) => [k, `${({ '1h': '24h', '4h': '3d', '1d': '14d' })[k]} · ${greenN[k] || 0}`])]} value={showG} onChange={setShowG} />
           {!(showG === 'all' ? totG : greenN[showG]) ? <Text style={[s.meta, { marginTop: 8 }]}>Teraz żaden coin nie spełnia wszystkich warunków. Zajrzyj po następnym skanie.</Text> : null}
           {HORIZONS.filter(([k]) => showG === 'all' || showG === k).map(([k, t]) => (greenRows[k] || []).map(r => {
             const lg = r.d.dir === 'long', cat = E.CATS[catKey(r.coin)] || E.CATS.other;
