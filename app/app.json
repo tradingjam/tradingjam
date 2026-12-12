@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0b0f17"
+      "backgroundColor": "#000000"
     },
     "android": {
       "package": "pl.tradingjam.app",
@@ -28,8 +28,8 @@
       "name": "tradingjam",
       "shortName": "tradingjam",
       "favicon": "./assets/favicon.png",
-      "themeColor": "#0b0f17",
-      "backgroundColor": "#0b0f17",
+      "themeColor": "#000000",
+      "backgroundColor": "#000000",
       "bundler": "metro",
       "output": "single"
     }
