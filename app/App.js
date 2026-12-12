@@ -79,8 +79,10 @@ function applyTheme(t, wall) {
   const key = t + '|' + (wall || 'default');
   if (themeNow === key) return;
   Object.assign(C, THEMES[t]); themeNow = key;
-  // na kolorowych tłach (niebieskie, fioletowe) szary tekst poza kartami był nieczytelny – jaśniejszy odcień
-  if (wall === 'glow' || wall === 'colors') Object.assign(C, { mute: '#e6e9ff' });
+  // akcenty motywów z wstawkami
+  if (wall === 'neon') Object.assign(C, { accent: '#e879f9', violet: '#22d3ee' });
+  if (wall === 'pastel') Object.assign(C, { accent: '#f97316' });
+  if (wall === 'sky') Object.assign(C, { accent: '#0ea5e9' });
   s = makeStyles();
   try { if (typeof document !== 'undefined') { document.body.style.backgroundColor = C.bg; document.documentElement.style.backgroundColor = C.bg; } } catch (e) { }
 }
@@ -893,11 +895,15 @@ function LangPicker() {
 const WALL_KEY = 'tj_wall_v1';
 const WALLS = [
   ['default', 'Domyślne', null, null, '#0b0f17'],
-  ['glow', 'Blask', 'dark', 'radial-gradient(90% 45% at 85% 8%, rgba(0,200,255,0.55) 0%, rgba(0,200,255,0) 70%), radial-gradient(110% 55% at 10% 95%, rgba(140,80,255,0.75) 0%, rgba(140,80,255,0) 70%), linear-gradient(180deg, #000a5c 0%, #0019ff 38%, #1a3cff 68%, #4f6bff 100%)', '#0019ff'],
-  ['colors', 'Kolory', 'dark', 'linear-gradient(180deg, #8088ee 0%, #6c6fe6 55%, #9093e6 100%)', '#6c6fe6'],
+  // Neon: czarne tło z kolorowymi poświatami (fiolet, cyjan, róż, zieleń)
+  ['neon', 'Neon', 'dark', 'radial-gradient(70% 38% at 100% 0%, rgba(217,70,239,0.59) 0%, rgba(217,70,239,0) 70%), radial-gradient(75% 40% at 0% 45%, rgba(34,211,238,0.39) 0%, rgba(34,211,238,0) 70%), radial-gradient(80% 40% at 100% 85%, rgba(250,204,21,0.25) 0%, rgba(250,204,21,0) 70%), radial-gradient(70% 35% at 0% 100%, rgba(34,197,94,0.35) 0%, rgba(34,197,94,0) 70%), linear-gradient(180deg, #050507 0%, #0a0a0f 100%)', '#07070b'],
+  // Pastel: białe tło z miękkimi plamami brzoskwini, mięty i lawendy
+  ['pastel', 'Pastel', 'light', 'radial-gradient(70% 40% at 100% 0%, rgba(255,183,148,0.77) 0%, rgba(255,183,148,0) 70%), radial-gradient(70% 40% at 0% 50%, rgba(134,239,172,0.63) 0%, rgba(134,239,172,0) 70%), radial-gradient(80% 45% at 100% 100%, rgba(196,181,253,0.8) 0%, rgba(196,181,253,0) 70%), linear-gradient(180deg, #fdfbf8 0%, #f7f6fb 100%)', '#fbf9f9'],
+  // Błękit: białe tło z błękitną poświatą u góry i różową u dołu
+  ['sky', 'Błękit', 'light', 'radial-gradient(110% 45% at 50% 0%, rgba(56,189,248,0.7) 0%, rgba(56,189,248,0) 72%), radial-gradient(70% 40% at 0% 100%, rgba(244,114,182,0.49) 0%, rgba(244,114,182,0) 70%), radial-gradient(60% 35% at 100% 70%, rgba(99,102,241,0.31) 0%, rgba(99,102,241,0) 70%), linear-gradient(180deg, #f4faff 0%, #f8f9ff 100%)', '#f4f9ff'],
 ];
-// 5 podstawowych kolorów: [id, nazwa, motyw, tło]
-const COLORS = [['navy', 'Granatowy', 'navy', 'default'], ['black', 'Czarny', 'black', 'default'], ['white', 'Biały', 'white', 'default'], ['blue', 'Niebieski', 'navy', 'glow'], ['violet', 'Fioletowy', 'navy', 'colors']];
+// Kolory: [id, nazwa, motyw, tło] – rząd ciemnych i rząd jasnych
+const COLORS = [['navy', 'Granatowy', 'navy', 'default'], ['black', 'Czarny', 'black', 'default'], ['neon', 'Neon', 'black', 'neon'], ['white', 'Biały', 'white', 'default'], ['pastel', 'Pastel', 'white', 'pastel'], ['sky', 'Błękit', 'white', 'sky']];
 const readWall = () => { try { const w = localStorage.getItem(WALL_KEY); return WALLS.some(x => x[0] === w) ? w : 'default'; } catch (e) { return 'default'; } };
 const wallCss = w => ({ backgroundImage: w[3], backgroundSize: w[5] || 'cover', backgroundPosition: w[6] || 'center', backgroundRepeat: w[5] && w[5].includes('px') ? 'repeat' : 'no-repeat' });
 const wallStyle = id => {
@@ -910,9 +916,9 @@ function ColorCard({ c, on, onPress }) {
   const bg = w && w[3] ? (Platform.OS === 'web' ? { backgroundColor: w[4], ...wallCss(w) } : { backgroundColor: w[4] }) : { backgroundColor: t.bg };
   const light = !t.dark, dot = light ? 'rgba(60,60,80,0.25)' : 'rgba(255,255,255,0.22)';
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={{ flex: 1, alignItems: 'center', gap: 8 }}>
+    <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={{ width: '31%', alignItems: 'center', gap: 8 }}>
       <View style={{ width: '100%', padding: 2, borderRadius: 18, borderWidth: 2, borderColor: on ? C.accent : 'transparent' }}>
-        <View style={[{ width: '100%', aspectRatio: 0.5, borderRadius: 14, overflow: 'hidden', padding: 6, justifyContent: 'space-between', borderWidth: 1, borderColor: C.line }, bg]}>
+        <View style={[{ width: '100%', aspectRatio: 0.62, borderRadius: 14, overflow: 'hidden', padding: 6, justifyContent: 'space-between', borderWidth: 1, borderColor: C.line }, bg]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} />
             <View style={{ width: 22, height: 8, borderRadius: 4, backgroundColor: dot }} />
@@ -939,7 +945,7 @@ function Gallery({ wall, onWall, theme, onTheme, onClose }) {
         <Text style={{ flex: 1, textAlign: 'center', color: C.text, fontSize: 18, fontWeight: '700', marginRight: 46 }}>Wygląd</Text>
       </View>
       <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 18 }}>Kolor</Text>
-      <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 12 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 14, paddingVertical: 12 }}>
         {COLORS.map(c => <ColorCard key={c[0]} c={c} on={cur && cur[0] === c[0]} onPress={() => { onTheme(c[2]); onWall(c[3]); }} />)}
       </View>
       <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 16 }}>Język</Text>
