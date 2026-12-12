@@ -64,6 +64,11 @@ const THEMES = {
     bg: '#0b0f17', card: '#131a26', card2: '#1a2333', line: '#243045', text: '#e6edf7', mute: '#8a97ab',
     up: '#22c55e', down: '#ef4444', side: '#94a3b8', accent: '#60a5fa', warn: '#f59e0b', violet: '#a78bfa',
   },
+  graphite: {
+    name: 'Grafitowy', dark: true,
+    bg: '#1c1c1f', card: '#2a2a2e', card2: '#35353a', line: '#404046', text: '#f4f4f5', mute: '#a1a1aa',
+    up: '#22c55e', down: '#ef4444', side: '#a1a1aa', accent: '#e4e4e7', warn: '#f59e0b', violet: '#a78bfa',
+  },
   white: {
     name: 'Biały', dark: false,
     bg: '#e8eaf6', card: '#f7f8fd', card2: '#eceef8', line: '#dde0ef', text: '#14171c', mute: '#6b7280',
@@ -80,9 +85,7 @@ function applyTheme(t, wall) {
   if (themeNow === key) return;
   Object.assign(C, THEMES[t]); themeNow = key;
   // akcenty motywów z wstawkami
-  if (wall === 'neon') Object.assign(C, { accent: '#e879f9', violet: '#22d3ee' });
   if (wall === 'pastel') Object.assign(C, { accent: '#f97316' });
-  if (wall === 'sky') Object.assign(C, { accent: '#0ea5e9' });
   s = makeStyles();
   try { if (typeof document !== 'undefined') { document.body.style.backgroundColor = C.bg; document.documentElement.style.backgroundColor = C.bg; } } catch (e) { }
 }
@@ -895,15 +898,13 @@ function LangPicker() {
 const WALL_KEY = 'tj_wall_v1';
 const WALLS = [
   ['default', 'Domyślne', null, null, '#0b0f17'],
-  // Neon: czarne tło z kolorowymi poświatami (fiolet, cyjan, róż, zieleń)
-  ['neon', 'Neon', 'dark', 'radial-gradient(70% 38% at 100% 0%, rgba(217,70,239,0.59) 0%, rgba(217,70,239,0) 70%), radial-gradient(75% 40% at 0% 45%, rgba(34,211,238,0.39) 0%, rgba(34,211,238,0) 70%), radial-gradient(80% 40% at 100% 85%, rgba(250,204,21,0.25) 0%, rgba(250,204,21,0) 70%), radial-gradient(70% 35% at 0% 100%, rgba(34,197,94,0.35) 0%, rgba(34,197,94,0) 70%), linear-gradient(180deg, #050507 0%, #0a0a0f 100%)', '#07070b'],
   // Pastel: białe tło z miękkimi plamami brzoskwini, mięty i lawendy
   ['pastel', 'Pastel', 'light', 'radial-gradient(70% 40% at 100% 0%, rgba(255,183,148,0.77) 0%, rgba(255,183,148,0) 70%), radial-gradient(70% 40% at 0% 50%, rgba(134,239,172,0.63) 0%, rgba(134,239,172,0) 70%), radial-gradient(80% 45% at 100% 100%, rgba(196,181,253,0.8) 0%, rgba(196,181,253,0) 70%), linear-gradient(180deg, #fdfbf8 0%, #f7f6fb 100%)', '#fbf9f9'],
-  // Błękit: białe tło z błękitną poświatą u góry i różową u dołu
-  ['sky', 'Błękit', 'light', 'radial-gradient(110% 45% at 50% 0%, rgba(56,189,248,0.7) 0%, rgba(56,189,248,0) 72%), radial-gradient(70% 40% at 0% 100%, rgba(244,114,182,0.49) 0%, rgba(244,114,182,0) 70%), radial-gradient(60% 35% at 100% 70%, rgba(99,102,241,0.31) 0%, rgba(99,102,241,0) 70%), linear-gradient(180deg, #f4faff 0%, #f8f9ff 100%)', '#f4f9ff'],
 ];
 // Kolory: [id, nazwa, motyw, tło] – rząd ciemnych i rząd jasnych
-const COLORS = [['navy', 'Granatowy', 'navy', 'default'], ['black', 'Czarny', 'black', 'default'], ['neon', 'Neon', 'black', 'neon'], ['white', 'Biały', 'white', 'default'], ['pastel', 'Pastel', 'white', 'pastel'], ['sky', 'Błękit', 'white', 'sky']];
+// Srebrny: delikatne, chłodne srebro z jasnym odblaskiem
+WALLS.push(['silver', 'Srebrny', 'light', 'radial-gradient(120% 55% at 90% 0%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0) 60%), radial-gradient(90% 50% at 0% 70%, rgba(161,161,170,0.35) 0%, rgba(161,161,170,0) 70%), linear-gradient(165deg, #f4f4f6 0%, #e2e4e8 50%, #cdd0d6 100%)', '#e2e4e8']);
+const COLORS = [['navy', 'Granatowy', 'navy', 'default'], ['black', 'Czarny', 'black', 'default'], ['graphite', 'Grafitowy', 'graphite', 'default'], ['white', 'Biały', 'white', 'default'], ['pastel', 'Pastel', 'white', 'pastel'], ['silver', 'Srebrny', 'white', 'silver']];
 const readWall = () => { try { const w = localStorage.getItem(WALL_KEY); return WALLS.some(x => x[0] === w) ? w : 'default'; } catch (e) { return 'default'; } };
 const wallCss = w => ({ backgroundImage: w[3], backgroundSize: w[5] || 'cover', backgroundPosition: w[6] || 'center', backgroundRepeat: w[5] && w[5].includes('px') ? 'repeat' : 'no-repeat' });
 const wallStyle = id => {
