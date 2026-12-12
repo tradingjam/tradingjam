@@ -892,7 +892,7 @@ function LangPicker() {
 const WALL_KEY = 'tj_wall_v1';
 const WALLS = [
   ['default', 'Domyślne', null, null, '#0b0f17'],
-  ['glow', 'Blask', 'dark', 'linear-gradient(180deg, #01014f 0%, #0710b5 42%, #2f3fd6 70%, #8189e4 100%)', '#0710b5'],
+  ['glow', 'Blask', 'dark', 'radial-gradient(90% 45% at 85% 8%, rgba(0,200,255,0.55) 0%, rgba(0,200,255,0) 70%), radial-gradient(110% 55% at 10% 95%, rgba(140,80,255,0.75) 0%, rgba(140,80,255,0) 70%), linear-gradient(180deg, #000a5c 0%, #0019ff 38%, #1a3cff 68%, #4f6bff 100%)', '#0019ff'],
   ['colors', 'Kolory', 'dark', 'linear-gradient(180deg, #8088ee 0%, #6c6fe6 55%, #9093e6 100%)', '#6c6fe6'],
 ];
 // 5 podstawowych kolorów: [id, nazwa, motyw, tło]
