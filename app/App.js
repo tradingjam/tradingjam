@@ -1187,9 +1187,47 @@ function TopBar({ onSearch, onResults, onSettings, settingsOpen }) {
     </View>
   );
 }
-function WidgetTitle({ children, onPress }) {
+// zwijanie widżetów – stan zapamiętany na urządzeniu
+const FOLD_KEY = 'tj_fold_v1'; const foldSubs = new Set(); let foldMem = {};
+function readFold() { try { if (globalThis.localStorage) return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { } return foldMem; }
+function writeFold(o) { foldMem = o; try { globalThis.localStorage && localStorage.setItem(FOLD_KEY, JSON.stringify(o)); } catch (e) { } foldSubs.forEach(f => f(o)); }
+function useFolds() { const [o, setO] = useState(readFold); useEffect(() => { foldSubs.add(setO); return () => { foldSubs.delete(setO); }; }, []); return o; }
+const WIDGET_IDS = ['results', 'tiles', 'market', 'movers', 'sectors'];
+function FoldBtn({ id }) {
+  const f = useFolds(), open = !f[id];
   return (
-    <TouchableOpacity onPress={onPress} disabled={!onPress} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 6 }}>
+    <TouchableOpacity onPress={() => writeFold({ ...readFold(), [id]: open })} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel={open ? 'Zwiń' : 'Rozwiń'}
+      style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: C.dark ? C.card2 : 'rgba(225,228,245,0.9)' }}>
+      <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={17} color={C.mute} />
+    </TouchableOpacity>
+  );
+}
+function WidgetHead({ id, title, onTitle, right }) {
+  const open = !useFolds()[id];
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: open ? 6 : 0 }}>
+      <View style={{ flex: 1 }}><WidgetTitle onPress={onTitle} flat>{title}</WidgetTitle></View>
+      {open && right ? right : null}
+      <FoldBtn id={id} />
+    </View>
+  );
+}
+function DashHead() {
+  const f = useFolds(), allClosed = WIDGET_IDS.every(k => f[k]);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
+      <Text style={{ color: C.text, fontSize: 18, fontWeight: '800' }}>Pulpit</Text>
+      <TouchableOpacity onPress={() => { const o = { ...readFold() }; for (const k of WIDGET_IDS) o[k] = !allClosed; writeFold(o); }} activeOpacity={0.7}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.75)' }}>
+        <Ionicons name={allClosed ? 'chevron-down' : 'chevron-up'} size={15} color={C.accent} />
+        <Text style={{ color: C.accent, fontSize: 13, fontWeight: '700' }}>{allClosed ? 'Rozwiń wszystko' : 'Zwiń wszystko'}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+function WidgetTitle({ children, onPress, flat }) {
+  return (
+    <TouchableOpacity onPress={onPress} disabled={!onPress} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: flat ? 0 : 6 }}>
       <Text style={{ color: C.mute, fontSize: 15, fontWeight: '600' }}>{children}</Text>
       {onPress ? <Ionicons name="chevron-forward" size={16} color={C.mute} /> : null}
     </TouchableOpacity>
@@ -1205,14 +1243,16 @@ function IconCircle({ icon, color, text }) {
 function ResultsWidget({ onOpen }) {
   const [h, setH] = useState(null);
   useEffect(() => { if (!SERVER_ON) return; fetch(HISTORY_URL + '?t=' + Date.now()).then(r => (r.ok ? r.json() : [])).then(j => setH(Array.isArray(j) ? j : [])).catch(() => setH([])); }, []);
+  const open = !useFolds().results;
   if (!h) return null;
   const rows = [['1h', '24 godz.', 'flash', '#5b8def'], ['4h', '3 dni', 'trending-up', '#8b5cf6'], ['1d', '14 dni', 'calendar', '#f97316']].map(([iv, t, ic, col]) => ({ iv, t, ic, col, st: E.historyStats(h, iv) }));
   const tot = rows.reduce((a, r) => ({ w: a.w + r.st.win, l: a.l + r.st.loss, r: a.r + r.st.sumR }), { w: 0, l: 0, r: 0 });
   if (!(tot.w + tot.l)) return null;
   const money = tot.r * 10;
   return (
-    <TouchableOpacity activeOpacity={0.9} onPress={onOpen} style={s.card}>
-      <WidgetTitle onPress={onOpen}>Wyniki modelu na żywo</WidgetTitle>
+    <View style={s.card}>
+      <WidgetHead id="results" title="Wyniki modelu na żywo" onTitle={onOpen} />
+      {!open ? <Text style={[s.meta, { marginTop: 4 }]}><Text style={{ color: money >= 0 ? C.up : C.down, fontWeight: '800', fontSize: 15 }}>{money >= 0 ? '+' : '−'}{Math.abs(money).toFixed(0)} $</Text> · {pct0(tot.w / (tot.w + tot.l))} trafień</Text> : <TouchableOpacity activeOpacity={0.9} onPress={onOpen}>
       <Text style={{ color: C.text, fontSize: 38, fontWeight: '900', letterSpacing: -1 }}>{money >= 0 ? '+' : '−'}{Math.abs(money).toFixed(0)} $</Text>
       <Text style={{ color: C.mute, fontSize: 13, marginBottom: 6 }}><Text style={{ color: tot.w / (tot.w + tot.l) > 1 / 3 ? C.up : C.down, fontWeight: '700' }}>{tot.w / (tot.w + tot.l) > 1 / 3 ? '▲' : '▼'} {pct0(tot.w / (tot.w + tot.l))} trafień</Text> · ryzyko 10 $ na scenariusz · od 1.12</Text>
       {rows.map(r => {
@@ -1228,17 +1268,20 @@ function ResultsWidget({ onOpen }) {
           </View>
         );
       })}
-    </TouchableOpacity>
+      </TouchableOpacity>}
+    </View>
   );
 }
 function MarketWidget({ coins, onPick, onAll }) {
   const pick = ['BTC', 'ETH', 'SOL'].map(b => coins.find(c => c.base === b && c.ex === 'binance') || coins.find(c => c.base === b)).filter(Boolean);
   if (!pick.length) return null;
   const col = { BTC: '#f7931a', ETH: '#627eea', SOL: '#14b8a6' };
+  const open = !useFolds().market;
   return (
     <View style={s.card}>
-      <WidgetTitle onPress={onAll}>Rynek teraz</WidgetTitle>
-      {pick.map(c => (
+      <WidgetHead id="market" title="Rynek teraz" onTitle={onAll} />
+      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{pick.map(c => `${c.base} ${c.chg >= 0 ? '▲' : '▼'}${Math.abs(c.chg).toFixed(1)}%`).join('   ')}</Text> : null}
+      {open && pick.map(c => (
         <TouchableOpacity key={c.base} onPress={() => onPick(c)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 }}>
           <IconCircle text={c.base} color={col[c.base] || C.accent} />
           <View style={{ flex: 1 }}>
@@ -1292,9 +1335,23 @@ function TileGrid({ coins, greenN, generatedAt, onHorizon }) {
   const totG = Object.values(greenN || {}).reduce((a, b) => a + b, 0);
   const mins = generatedAt ? Math.max(0, Math.round((Date.now() - new Date(generatedAt)) / 6e4)) : null;
   const next = mins === null ? null : Math.max(1, 61 - (mins % 60));
+  const open = !useFolds().tiles;
   const big = { color: C.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 };
+  if (!open) return (
+    <View style={[s.card, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: C.mute, fontSize: 15, fontWeight: '600' }}>Przegląd rynku</Text>
+        <Text style={[s.meta, { marginTop: 4 }]}>{pct0(share)} na plusie · BTC: <Text style={{ color: btC, fontWeight: '700' }}>{btT}</Text> · zielone: {totG}{next === null ? '' : ` · skan za ${next} min`}</Text>
+      </View>
+      <FoldBtn id="tiles" />
+    </View>
+  );
   return (
     <View style={{ marginTop: 14, gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 }}>
+        <Text style={{ color: C.mute, fontSize: 15, fontWeight: '600' }}>Przegląd rynku</Text>
+        <FoldBtn id="tiles" />
+      </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Tile icon="pulse" color="#ec4899" title="Nastrój rynku">
           <Text style={big}>{pct0(share)}</Text>
@@ -1314,7 +1371,7 @@ function TileGrid({ coins, greenN, generatedAt, onHorizon }) {
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Tile icon="checkmark-circle" color={C.up} title="Zielone teraz">
           <Text style={big}>{totG}</Text>
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
             {HORIZONS.map(([k, t]) => (
               <TouchableOpacity key={k} onPress={() => onHorizon(k)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: greenN[k] ? C.up + '26' : C.card2 }}>
                 <Text style={{ color: greenN[k] ? C.up : C.mute, fontSize: 11.5, fontWeight: '700' }}>{({ '1h': '24h', '4h': '3d', '1d': '14d' })[k] || k} · {greenN[k] || 0}</Text>
@@ -1333,13 +1390,13 @@ function TileGrid({ coins, greenN, generatedAt, onHorizon }) {
 }
 function MoversWidget({ coins, onPick }) {
   const [side, setSide] = useState('up');
+  const open = !useFolds().movers;
   const u = uniqBase(coins).filter(c => c.qv >= 5e6 && typeof c.chg === 'number');
   const list = u.sort((a, b) => (side === 'up' ? b.chg - a.chg : a.chg - b.chg)).slice(0, 5);
   if (!list.length) return null;
   return (
     <View style={s.card}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-        <Text style={{ color: C.mute, fontSize: 15, fontWeight: '600' }}>Najwięksi ruszający</Text>
+      <WidgetHead id="movers" title="Najwięksi ruszający" right={
         <View style={{ flexDirection: 'row', backgroundColor: C.card2, borderRadius: 999, padding: 3 }}>
           {[['up', 'Rosną'], ['down', 'Spadają']].map(([k, t]) => (
             <TouchableOpacity key={k} onPress={() => setSide(k)} style={{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, backgroundColor: side === k ? (C.dark ? C.line : '#fff') : 'transparent' }}>
@@ -1347,8 +1404,9 @@ function MoversWidget({ coins, onPick }) {
             </TouchableOpacity>
           ))}
         </View>
-      </View>
-      {list.map(c => {
+      } />
+      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{list.slice(0, 3).map(c => `${c.base} ${c.chg >= 0 ? '+' : '−'}${Math.abs(c.chg).toFixed(0)}%`).join('   ')}</Text> : null}
+      {open && list.map(c => {
         const cat = E.CATS[catKey(c)] || E.CATS.other;
         return (
           <TouchableOpacity key={c.base} onPress={() => onPick(c)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9 }}>
@@ -1372,11 +1430,13 @@ function SectorsWidget({ coins, onCat }) {
   for (const c of uniqBase(coins)) { if (!(c.qv >= 1e6) || typeof c.chg !== 'number') continue; const k = catKey(c); (g[k] = g[k] || []).push(Math.max(-30, Math.min(30, c.chg))); }
   const rows = Object.entries(g).filter(([, a]) => a.length >= 3).map(([k, a]) => [k, a.reduce((x, y) => x + y, 0) / a.length, a.length]).sort((a, b) => b[1] - a[1]);
   if (!rows.length) return null;
+  const open = !useFolds().sectors;
   const mx = Math.max(...rows.map(r => Math.abs(r[1])), 0.1);
   return (
     <View style={s.card}>
-      <WidgetTitle>Sektory dziś</WidgetTitle>
-      {rows.map(([k, v, n]) => {
+      <WidgetHead id="sectors" title="Sektory dziś" />
+      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{rows.slice(0, 2).concat(rows.length > 2 ? [rows[rows.length - 1]] : []).map(([k, v]) => `${(E.CATS[k] || E.CATS.other).label} ${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`).join('   ')}</Text> : null}
+      {open && rows.map(([k, v, n]) => {
         const cat = E.CATS[k] || E.CATS.other, w = Math.max(3, Math.round(Math.abs(v) / mx * 100));
         return (
           <TouchableOpacity key={k} onPress={() => onCat(k)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 }}>
@@ -1389,7 +1449,7 @@ function SectorsWidget({ coins, onCat }) {
           </TouchableOpacity>
         );
       })}
-      <Text style={[s.meta, { marginTop: 6 }]}>średnia zmiana 24h coinów z sektora · dotknij, żeby filtrować</Text>
+      {open ? <Text style={[s.meta, { marginTop: 6 }]}>średnia zmiana 24h coinów z sektora · dotknij, żeby filtrować</Text> : null}
     </View>
   );
 }
@@ -1609,6 +1669,7 @@ function AppMain() {
             <Text style={{ color: C.mute, fontSize: 22 }}>›</Text>
           </TouchableOpacity>
         ) : null}
+        {tab === 'top' ? <DashHead /> : null}
         {tab === 'top' ? <ResultsWidget onOpen={() => setTab('results')} /> : null}
         {tab === 'top' ? <QuickActions onLong={() => { setDir('long'); toList(); }} onShort={() => { setDir('short'); toList(); }} onResults={() => setTab('results')} onGuide={() => setTab('guide')} /> : null}
         {tab === 'top' && data ? <TileGrid coins={coins} greenN={greenN} generatedAt={data.generatedAt} onHorizon={k => { setIv(k); toList(); }} /> : null}

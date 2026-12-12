@@ -678,5 +678,15 @@
  "Rosną": "Gainers",
  "Spadają": "Losers",
  "Sektory dziś": "Sectors today",
- "średnia zmiana 24h coinów z sektora · dotknij, żeby filtrować": "average 24h change per sector · tap to filter"
+ "średnia zmiana 24h coinów z sektora · dotknij, żeby filtrować": "average 24h change per sector · tap to filter",
+ "Rozwiń": "Expand",
+ "Rozwiń wszystko": "Expand all",
+ "Zwiń wszystko": "Collapse all",
+ "Pulpit": "Dashboard",
+ "Przegląd rynku": "Market overview",
+ " na plusie · BTC: ": " up · BTC: ",
+ " · zielone: ": " · green: ",
+ " · skan za ": " · next scan in ",
+ "na plusie · BTC:": "up · BTC:",
+ "· zielone:": "· green:"
 }
