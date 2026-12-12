@@ -75,9 +75,13 @@ const readTheme = () => { try { const t = localStorage.getItem(THEME_KEY); retur
 const saveTheme = t => { try { localStorage.setItem(THEME_KEY, t); } catch (e) { } };
 const C = { ...THEMES.black, binance: '#f0b90b', bingx: '#2a7cf6' };
 let themeNow = null;
-function applyTheme(t) {
-  if (themeNow === t) return;
-  Object.assign(C, THEMES[t]); themeNow = t; s = makeStyles();
+function applyTheme(t, wall) {
+  const key = t + '|' + (wall || 'default');
+  if (themeNow === key) return;
+  Object.assign(C, THEMES[t]); themeNow = key;
+  // na kolorowych tłach (niebieskie, fioletowe) szary tekst poza kartami był nieczytelny – jaśniejszy odcień
+  if (wall === 'glow' || wall === 'colors') Object.assign(C, { mute: '#e6e9ff' });
+  s = makeStyles();
   try { if (typeof document !== 'undefined') { document.body.style.backgroundColor = C.bg; document.documentElement.style.backgroundColor = C.bg; } } catch (e) { }
 }
 // horyzont z danych skanu jest po polsku („24 godz.”) – w aplikacji pokazujemy etykietę z CFG (tłumaczoną w wersji EN)
@@ -1575,7 +1579,8 @@ function FloatingTabs({ tab, onChange }) {
 
 function AppMain() {
   const [theme, setThemeState] = useState(readTheme());
-  applyTheme(theme);
+  const [wall, setWallState] = useState(readWall);
+  applyTheme(theme, wall);
   const setTheme = t => { saveTheme(t); setThemeState(t); };
   const [consent, setConsent] = useState(readConsent());
   const [botView, setBotView] = useState(() => { try { return typeof location !== 'undefined' && location.hash === '#bot'; } catch (e) { return false; } });
@@ -1603,7 +1608,6 @@ function AppMain() {
   const [bybitSet, setBybitSet] = useState(null);
   const scanning = useRef(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [wall, setWallState] = useState(readWall);
   const setWall = w => { try { localStorage.setItem(WALL_KEY, w); } catch (e) { } setWallState(w); };
   const searchRef = useRef(null);
   const scrollRef = useRef(null);
