@@ -1326,7 +1326,7 @@ function Tile({ icon, color, title, children, onPress }) {
   );
 }
 function TileGrid({ coins, greenN, greenRows, generatedAt, onHorizon, onPickGreen }) {
-  const [showG, setShowG] = useState(false);
+  const [showG, setShowG] = useState(false); // false | 'all' | '1h' | '4h' | '1d'
   const u = uniqBase(coins).filter(c => c.qv >= 1e6);
   const up = u.filter(c => c.chg > 0).length, share = u.length ? up / u.length : 0;
   const bt = E.btcTrendOf(coins, '1h');
@@ -1370,14 +1370,14 @@ function TileGrid({ coins, greenN, greenRows, generatedAt, onHorizon, onPickGree
         </Tile>
       </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Tile icon="checkmark-circle" color={C.up} title="Zielone teraz" onPress={() => setShowG(!showG)}>
+        <Tile icon="checkmark-circle" color={C.up} title="Zielone teraz" onPress={() => setShowG(showG ? false : 'all')}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={big}>{totG}</Text>
             <Ionicons name={showG ? 'chevron-up' : 'chevron-down'} size={18} color={C.mute} />
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
             {HORIZONS.map(([k, t]) => (
-              <TouchableOpacity key={k} onPress={() => onHorizon(k)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: greenN[k] ? C.up + '26' : C.card2 }}>
+              <TouchableOpacity key={k} onPress={() => setShowG(showG === k ? false : k)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: greenN[k] ? C.up + '26' : C.card2, borderWidth: 1, borderColor: showG === k ? C.up : 'transparent' }}>
                 <Text style={{ color: greenN[k] ? C.up : C.mute, fontSize: 11.5, fontWeight: '700' }}>{({ '1h': '24h', '4h': '3d', '1d': '14d' })[k] || k} · {greenN[k] || 0}</Text>
               </TouchableOpacity>
             ))}
@@ -1395,8 +1395,9 @@ function TileGrid({ coins, greenN, greenRows, generatedAt, onHorizon, onPickGree
             <Text style={{ color: C.mute, fontSize: 15, fontWeight: '600' }}>Zielone scenariusze teraz</Text>
             <TouchableOpacity onPress={() => setShowG(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}><Ionicons name="close" size={20} color={C.mute} /></TouchableOpacity>
           </View>
-          {!totG ? <Text style={s.meta}>Teraz żaden coin nie spełnia wszystkich warunków. Zajrzyj po następnym skanie.</Text> : null}
-          {HORIZONS.map(([k, t]) => (greenRows[k] || []).map(r => {
+          <Chips items={[['all', 'Wszystkie'], ...HORIZONS.map(([k, t]) => [k, `${t} · ${greenN[k] || 0}`])]} value={showG} onChange={setShowG} />
+          {!(showG === 'all' ? totG : greenN[showG]) ? <Text style={[s.meta, { marginTop: 8 }]}>Teraz żaden coin nie spełnia wszystkich warunków. Zajrzyj po następnym skanie.</Text> : null}
+          {HORIZONS.filter(([k]) => showG === 'all' || showG === k).map(([k, t]) => (greenRows[k] || []).map(r => {
             const lg = r.d.dir === 'long', cat = E.CATS[catKey(r.coin)] || E.CATS.other;
             return (
               <TouchableOpacity key={k + r.coin.ex + r.coin.sym} onPress={() => onPickGreen(r.coin, k)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9 }}>
