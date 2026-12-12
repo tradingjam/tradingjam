@@ -121,18 +121,19 @@ const CatBadge = ({ coin }) => {
 
 // ---------- Plakietki ----------
 const EX = { binance: ['Binance', '#d9a406'], bingx: ['BingX', '#2a7cf6'], okx: ['OKX', null], bybit: ['Bybit', '#e09600'], kraken: ['Kraken', '#7b61ff'] };
-const ExBadge = ({ ex, dim }) => {
+// main = giełda, z której liczona jest analiza: wypełniona plakietka z ikoną 📊; pozostałe – sam napis z obwódką
+const ExBadge = ({ ex, main }) => {
   const [label, c0] = EX[ex] || [ex, C.mute]; const color = c0 || C.text;
   return (
-    <View style={[s.badge, { borderColor: color, opacity: dim ? 0.55 : 1 }]}>
-      <Text style={{ color, fontSize: 10, fontWeight: '700' }}>{label}</Text>
+    <View style={[s.badge, main ? { backgroundColor: c0 ? c0 + '33' : 'rgba(255,255,255,0.18)' } : { borderWidth: 1, borderColor: color + (c0 ? '88' : ''), opacity: c0 ? 1 : 0.8 }]}>
+      <Text style={{ color, fontSize: 10, fontWeight: '700' }}>{main ? '📊 ' : ''}{label}</Text>
     </View>
   );
 };
 // Giełdy, na których jest coin (pierwsza = z niej liczona analiza)
 const ExBadges = ({ coin }) => {
   const list = [coin.ex, ...(coin.exs || []).filter(e => e !== coin.ex)];
-  return <>{list.map((e, i) => <ExBadge key={e} ex={e} dim={i > 0} />)}</>;
+  return <>{list.map((e, i) => <ExBadge key={e} ex={e} main={i === 0 && list.length > 1} />)}</>;
 };
 
 const MODE_INFO = {
@@ -1756,7 +1757,7 @@ function AppMain() {
           onSearch={() => { setTab('all'); setTimeout(() => { try { searchRef.current && searchRef.current.focus(); } catch (e) { } }, 150); }} />
         <Text style={[s.title, { letterSpacing: -0.8, fontSize: 30, marginTop: 18 }]}>{tab === 'results' ? 'Wyniki' : tab === 'guide' ? 'Poradnik' : tab === 'support' ? 'Wsparcie' : tab === 'all' ? 'Wszystkie coiny' : 'tradingjam'}</Text>
         <Text style={s.small}>
-          {data ? `${data.source === 'local' ? 'Skan z telefonu' : 'Statystyka'}: ${fmtTime(data.generatedAt)} · ${data.coins.length} coinów · Binance + BingX + OKX${hasKraken ? ' · oznaczone też na Kraken' : ''}${bybitSet ? ' · oznaczone też na Bybit' : ''}` : 'Binance + BingX'}
+          {data ? `${data.source === 'local' ? 'Skan z telefonu' : 'Statystyka'}: ${fmtTime(data.generatedAt)} · ${data.coins.length} coinów · Binance + BingX + OKX${hasKraken ? ' · oznaczone też na Kraken' : ''}${bybitSet ? ' · oznaczone też na Bybit' : ''} · 📊 = giełda, z której liczona jest analiza` : 'Binance + BingX'}
         </Text>
         {liveAt ? <Text style={s.small}><Text style={{ color: C.up }}>●</Text> Ceny na żywo · {liveAt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })} · statystyka odświeża się co godzinę</Text> : null}
         {age > 3 && data && data.source === 'server' ? <Text style={[s.small, { color: C.warn }]}>Wyniki mają ponad {Math.floor(age)} godz. – sprawdź, czy skaner na GitHubie działa.</Text> : null}
