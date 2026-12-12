@@ -113,7 +113,7 @@ function Sparkline({ data, h = 32, label }) {
 const CatBadge = ({ coin }) => {
   const k = catKey(coin); const c = E.CATS[k] || E.CATS.other;
   return (
-    <View style={[s.badge, { borderColor: c.color, backgroundColor: c.color + '22' }]}>
+    <View style={[s.badge, { borderColor: c.color + 'aa' }]}>
       <Text style={{ color: c.color, fontSize: 10, fontWeight: '700' }}>{c.label}</Text>
     </View>
   );
@@ -125,7 +125,7 @@ const EX = { binance: ['Binance', '#d9a406'], bingx: ['BingX', '#2a7cf6'], okx: 
 const ExBadge = ({ ex, main }) => {
   const [label, c0] = EX[ex] || [ex, C.mute]; const color = c0 || C.text;
   return (
-    <View style={[s.badge, main ? { backgroundColor: c0 ? c0 + '33' : 'rgba(255,255,255,0.18)' } : { borderWidth: 1, borderColor: color + (c0 ? '88' : ''), opacity: c0 ? 1 : 0.8 }]}>
+    <View style={[s.badge, { borderColor: c0 ? c0 + (main ? '' : '99') : C.line, borderWidth: main ? 1.5 : 1 }]}>
       <Text style={{ color, fontSize: 10, fontWeight: '700' }}>{main ? '📊 ' : ''}{label}</Text>
     </View>
   );
@@ -168,13 +168,13 @@ function WeakNote({ coin, why, sides, d, n }) {
   );
 }
 const ExtremeBadge = ({ coin }) => (E.isExtreme(coin) ? (
-  <View style={[s.badge, { borderColor: C.warn, backgroundColor: C.warn + '22' }]}>
+  <View style={[s.badge, { borderColor: C.warn + 'aa' }]}>
     <Text style={{ color: C.warn, fontSize: 10, fontWeight: '800' }}>⚡ {sgn(coin.chg)} / 24h</Text>
   </View>
 ) : null);
 
 const RegimeBadge = ({ a }) => (a && a.regime ? (
-  <View style={[s.badge, { borderColor: C.warn, backgroundColor: C.warn + '22' }]}>
+  <View style={[s.badge, { borderColor: C.warn + 'aa' }]}>
     <Text style={{ color: C.warn, fontSize: 10, fontWeight: '800' }}>⚠ 1 trend</Text>
   </View>
 ) : null);
@@ -222,12 +222,12 @@ function setBtcTrend(data) {
 // pod prąd = LONG przy BTC wyraźnie pod średnią EMA 50 (< −0,5 ATR) albo SHORT przy BTC wyraźnie nad nią (> +0,5 ATR) – jak w zakładce Wyniki
 const btcAgainst = (dir, h) => { const t = BTC_TR[h]; return typeof t === 'number' && ((dir === 'LONG' && t < -0.5) || (dir === 'SHORT' && t > 0.5)); };
 const BtcBadge = ({ dir, h }) => (btcAgainst(dir, h) ? (
-  <View style={[s.badge, { borderColor: C.warn, backgroundColor: C.warn + '22' }]}>
+  <View style={[s.badge, { borderColor: C.warn + 'aa' }]}>
     <Text style={{ color: C.warn, fontSize: 10, fontWeight: '800' }}>⚠️ pod prąd BTC</Text>
   </View>
 ) : null);
 const LiquidityBadge = ({ coin }) => (E.isIlliquid(coin) ? (
-  <View style={[s.badge, { borderColor: C.warn, backgroundColor: C.warn + '22' }]}>
+  <View style={[s.badge, { borderColor: C.warn + 'aa' }]}>
     <Text style={{ color: C.warn, fontSize: 10, fontWeight: '800' }}>💧 mały obrót</Text>
   </View>
 ) : null);
@@ -1896,7 +1896,8 @@ const makeStyles = () => StyleSheet.create({
   bigPct: { fontSize: 30, fontWeight: '900', marginTop: 4, letterSpacing: -1 },
   dirPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   dirPillT: { color: C.bg, fontWeight: '900', fontSize: 11, letterSpacing: 0.5 },
-  badge: { borderWidth: 0, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  // plakietki w pełnych ramkach (nieprzezroczyste tło), żeby nie zlewały się z kolorowym tłem
+  badge: { borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, backgroundColor: C.card2 },
   chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line },
   chipOn: { backgroundColor: C.accent, borderColor: C.accent },
   chipTxt: { color: C.text, fontSize: 13, fontWeight: '600' },
