@@ -22,7 +22,7 @@ jobs:
           cp -r app/* build/
           cd build
           npm install
-          npx expo install react-dom react-native-web @expo/metro-runtime
+          npx expo install react-dom react-native-web @expo/metro-runtime @expo/vector-icons
           sed -i "s#https://raw.githubusercontent.com/TWOJ_LOGIN/tradingjam/data/results.json#https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/results.json#" App.js
           node ../scripts/make-en.js . --switch
           node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('app.json'));j.expo.experiments={...(j.expo.experiments||{}),baseUrl:'/'+process.argv[1]};fs.writeFileSync('app.json',JSON.stringify(j,null,2))" "${GITHUB_REPOSITORY#*/}"
