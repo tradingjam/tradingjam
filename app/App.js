@@ -552,6 +552,8 @@ function liveStatus(row) {
   if (L ? p <= d.stop : p >= d.stop) return 'stop';
   return 'active';
 }
+const H_HOURS = { '1h': 24, '4h': 72, '1d': 336, '30d': 720 };
+const fmtDT = t => { try { const d = new Date(t); return d.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
 const fmtHM = t => { try { return new Date(t).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
 // Na górze pulpitu: najlepsze zielone scenariusze teraz (ze wszystkich horyzontów)
 function GreenHero({ greenRows, onPick }) {
@@ -613,12 +615,18 @@ function TopRow({ rank, row, horizonTxt, onPress, scanAt }) {
           <Text style={[s.bigPct, { color: col }]}>{pct0(d.p)}</Text>
         </View>
       </View>
-      {st !== 'active' ? (
+      {st === 'active' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.up }} />
+          <Text style={[s.meta, { color: C.text, fontWeight: '700' }]}>Aktywny</Text>
+          <Text style={s.meta}>{scanAt ? `· skan ${fmtHM(scanAt)} · ważny do ${fmtDT(new Date(scanAt).getTime() + (H_HOURS[row.iv] || 24) * 3600e3)}` : ''}</Text>
+        </View>
+      ) : (
         <View style={[s.box, { marginTop: 10, borderColor: st === 'stop' ? C.down : C.up, backgroundColor: (st === 'stop' ? C.down : C.up) + '1f' }]}>
           <Text style={{ color: st === 'stop' ? C.down : C.up, fontWeight: '800' }}>{st === 'stop' ? '✗ Cena przekroczyła już stop' : '✓ Cena doszła już do celu'}</Text>
           <Text style={s.small}>Scenariusz z ostatniego skanu jest nieaktualny – nie traktuj go jako aktywnego. Wynik pojawi się w zakładce Wyniki; nowy skan za mniej niż godzinę.</Text>
         </View>
-      ) : null}
+      )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', rowGap: 4, marginTop: 10 }}>
         <CatBadge coin={coin} /><ExBadges coin={coin} /><ExtremeBadge coin={coin} /><LiquidityBadge coin={coin} /><RegimeBadge a={row.a} /><BtcBadge dir={d.dir} h={horizonTxt} />
       </View>
@@ -630,7 +638,7 @@ function TopRow({ rank, row, horizonTxt, onPress, scanAt }) {
       )}
       {d.auto && !d.tooWide ? <Text style={[s.meta, { color: C.accent, fontWeight: '700', marginTop: 6 }]}>Układ {E.MODE_RR[d.mode]}</Text> : null}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
-        <Text style={s.meta}>{scanAt ? `skan ${fmtHM(scanAt)} · ` : ''}normalnie {pct0(d.hist)}{d.hiHit !== null && d.hiN >= 20 ? ` · trafność ${pct0(d.hiHit)}` : ''}</Text>
+        <Text style={s.meta}>normalnie {pct0(d.hist)}{d.hiHit !== null && d.hiN >= 20 ? ` · trafność ${pct0(d.hiHit)}` : ''}</Text>
         {d.weak
           ? <Text style={[s.meta, { color: C.warn }]}>{weakShort(E.weakWhy(d))}</Text>
           : aboveBE(d) ? <Text style={[s.meta, { color: C.up, fontWeight: '700' }]}>✓ powyżej progu {pct0(breakEven(d))}</Text>
@@ -830,8 +838,29 @@ function TrendCard({ a, coin }) {
 const errText = e => (/^Za młody/.test(e) ? e : /[\u4e00-\u9fff]|limit|frequen|later|ograniczył/i.test(e)
   ? 'Giełda chwilowo nie oddała danych dla tego horyzontu (limit zapytań). Dane pojawią się po kolejnym skanie – zwykle w ciągu godziny. Sprawdź też inne horyzonty.'
   : e);
+// Linki: …/#coin=ENS&h=3d otwiera kartę coina na danym horyzoncie (np. link z rolki)
+const H_TO_LINK = { '1h': '24h', '4h': '3d', '1d': '14d', '30d': '30d' };
+const LINK_TO_H = { '24h': '1h', '3d': '4h', '14d': '1d', '30d': '30d', '1h': '1h', '4h': '4h', '1d': '1d' };
+const setHash = h => { try { if (Platform.OS === 'web' && typeof history !== 'undefined') history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) { } };
+const readCoinLink = () => { try { const m = location.hash.match(/coin=([A-Za-z0-9]+)/); if (!m) return null; const h = (location.hash.match(/[&#]h=([0-9a-z]+)/) || [])[1]; return { base: m[1].toUpperCase(), iv: LINK_TO_H[h] || null }; } catch (e) { return null; } };
+function ShareBtn({ coin, iv }) {
+  const [done, setDone] = useState(false);
+  if (Platform.OS !== 'web') return null;
+  const share = async () => {
+    const url = location.origin + location.pathname + `#coin=${coin.base}&h=${H_TO_LINK[iv] || '24h'}`;
+    try { if (navigator.share) { await navigator.share({ title: `${coin.base} · tradingjam`, url }); return; } } catch (e) { return; }
+    try { await navigator.clipboard.writeText(url); setDone(true); setTimeout(() => setDone(false), 2000); } catch (e) { }
+  };
+  return (
+    <TouchableOpacity onPress={share} activeOpacity={0.8} accessibilityLabel="Udostępnij" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: 17, backgroundColor: C.card2 }}>
+      <Ionicons name={done ? 'checkmark' : 'share-outline'} size={17} color={C.text} />
+      <Text style={{ color: C.text, fontWeight: '700', fontSize: 13 }}>{done ? 'Link skopiowany' : 'Udostępnij'}</Text>
+    </TouchableOpacity>
+  );
+}
 function Detail({ coin, iv0, mode0, onBack }) {
   const [iv, setIv] = useState(iv0);
+  useEffect(() => { setHash(`coin=${coin.base}&h=${H_TO_LINK[iv] || '24h'}`); }, [coin.base, iv]);
   const a = coin.res[iv];
   // Od 9.12.2026 tylko układ 2:1 (jedyny sprawdzony w wynikach na żywo i w botach)
   const mode = 'big';
@@ -850,7 +879,7 @@ function Detail({ coin, iv0, mode0, onBack }) {
     <ScrollView contentContainerStyle={s.page}>
       <TouchableOpacity onPress={onBack} style={{ marginBottom: 10 }}><Text style={{ color: C.accent, fontSize: 16 }}>‹ Wróć</Text></TouchableOpacity>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Text style={s.title}>{coin.base}</Text><CatBadge coin={coin} /><ExBadges coin={coin} /><ExtremeBadge coin={coin} /><LiquidityBadge coin={coin} /><RegimeBadge a={a && !a.error ? a : null} />
+        <Text style={s.title}>{coin.base}</Text><ShareBtn coin={coin} iv={iv} /><CatBadge coin={coin} /><ExBadges coin={coin} /><ExtremeBadge coin={coin} /><LiquidityBadge coin={coin} /><RegimeBadge a={a && !a.error ? a : null} />
       </View>
       <Text style={s.small}>{fmtPrice(coin.price)} $ · 24h <Text style={{ color: coin.chg >= 0 ? C.up : C.down }}>{sgn(coin.chg)}</Text> · wol. {fmtVol(coin.qv)}</Text>
       {E.isExtreme(coin) ? (
@@ -1804,6 +1833,17 @@ function AppMain() {
   const age = data && data.generatedAt ? (Date.now() - new Date(data.generatedAt)) / 36e5 : 0;
 
   if (!consent) return <Consent onAccept={() => { saveConsent(); setConsent(true); }} />;
+  useEffect(() => { if (!sel && !botView) setHash(tab === 'top' ? '' : tab); }, [tab, sel, botView]);
+  const linkDone = useRef(false);
+  useEffect(() => {
+    if (linkDone.current || !coins.length) return;
+    const l = readCoinLink(); if (!l) { linkDone.current = true; return; }
+    const cands = coins.filter(c => c.base === l.base || E.cleanBase(c.base) === l.base);
+    if (!cands.length) return;
+    linkDone.current = true;
+    if (l.iv) setIv(l.iv);
+    setSel(cands.find(c => c.ex === 'binance') || cands[0]);
+  }, [coins]);
   if (botView) return <SafeAreaView style={s.root}><BotScreen onBack={() => { try { location.hash = ''; } catch (e) { } setBotView(false); }} /></SafeAreaView>;
 
   if (sel) {
