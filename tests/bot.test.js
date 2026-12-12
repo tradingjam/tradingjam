@@ -478,3 +478,12 @@ test('warianty w cieniu: szybkie cięcie po czasie bez ruchu', () => {
   const bars = [bar(T0, 100, 100.2, 99.8, 100), bar(T0 + H, 100, 100.5, 99.5, 99.9), bar(T0 + 2 * H, 99.9, 100.4, 99.4, 99.6), bar(T0 + 3 * H, 99.6, 99.6, 97, 97.5)];
   assert.strictEqual(B.simPath(v, bars, T0 + 30 * H).r, -0.2);   // wyjście po zamknięciu 3. świecy (99,6), zanim padł stop
 });
+
+test('konto K bierze tylko scenariusze 3 dni i 14 dni', () => {
+  const B = require('../bot/paper.js'); const now = Date.now();
+  const mk = iv => ({ method: 2, status: 'open', t: now - 6e4, end: now + 864e5, iv, price: 1, target: 1.1, stop: 0.95, dir: 'LONG', lift: 0.1 });
+  const ivs = B.copyCandidates({}, [mk('1h'), mk('4h'), mk('1d')], now, B.ACCOUNTS.K.ivs).map(p => p.iv).sort();
+  assert.deepStrictEqual(ivs, ['1d', '4h']);
+  const def = B.copyCandidates({}, [mk('1h'), mk('4h'), mk('1d')], now).map(p => p.iv).sort();
+  assert.deepStrictEqual(def, ['1h', '4h']);
+});

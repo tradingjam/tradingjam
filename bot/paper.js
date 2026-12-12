@@ -57,7 +57,8 @@ const ACCOUNTS = {
   H: { off: true, name: 'Kopia aplikacji + ciągnięcie zysku', desc: 'Kandydat na jednego, docelowego bota: to samo co F (dokładnie zielone scenariusze z aplikacji, wejście po cenie z aplikacji, ten sam stop i cel), ale po dojściu do celu NIE zamyka pozycji – stop idzie za ceną 1R za najlepszym poziomem (zysk co najmniej +1R zostaje zabezpieczony), a pozycja może trwać do 2× dłużej niż scenariusz. Pomysł z konta D. Od 27.11.2026 pomija scenariusze 24 godz., w których cel leży przy wsparciu (dla longa: oporze) przetestowanym co najmniej 2 razy w ostatnich 48 godz. – np. short z celem na podwójnym dołku (backtest 513 scenariuszy: takie wejścia średnio −0,15R, reszta +0,27R). Ryzyko 1% na pozycję, maks. 10 pozycji.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, lvlFilter: true },
   I: { off: true, name: 'Trader – wchodzi od razu, potwierdza w 3 godz.', desc: 'Model podsuwa scenariusz (szersza pula niż zielone: przewaga ≥ 5 pkt, 20 najlepszych na skan, 24 godz., układ 2:1). Bot wchodzi od razu po cenie BingX (poziomy celu i stopu w tych samych % co w aplikacji), a potem przez 3 godziny ocenia wykres jak trader: czeka na wybicie szczytu (dołka) 2 ostatnich świec przy co najmniej 2 z 5 punktów (nie łapie spadającego noża, RSI w dobrym zakresie i w kierunku ruchu, cena po właściwej stronie EMA20, wolumen co najmniej średni, trend 4h nie przeciw). Potwierdzenie = pozycja zostaje. Brak potwierdzenia w 3 godz. = stop przesuwa się na cenę wejścia. Po dojściu do celu nie zamyka – połowa drogi do celu zostaje zabezpieczona, a stop idzie za ceną (1R za najlepszym poziomem), pozycja do 48 godz. Ryzyko 1% na pozycję, maks. 10 pozycji. Konto zresetowane 27.11.2026 (nowa zasada wejścia).', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, trader: true, early: true, resetTag: '2026-11-27-wczesne' },
   O: { name: 'OKX Europe – kopia aplikacji + ciągnięcie zysku', desc: 'Ta sama strategia co konto BingX, ale tylko coiny dostępne na OKX Europe i po cenach OKX Europe. Wejście bliżej stopu jak na koncie BingX (3 dni: połowa drogi do stopu; 24 godz.: dołek/szczyt z 12 godz.). Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'okx', trail: true, lvlFilter: true, pull: true },
-  K: { name: 'Kraken – kopia aplikacji + ciągnięcie zysku', desc: 'Ta sama strategia co konto BingX, ale tylko coiny dostępne na Kraken i po cenach Kraken. Wejście bliżej stopu jak na koncie BingX (3 dni: połowa drogi do stopu; 24 godz.: dołek/szczyt z 12 godz.). Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'kraken', trail: true, lvlFilter: true, pull: true },
+  // 12.12.2026 (prośba Pawła po uczciwym backteście): K gra tylko 3 dni i 14 dni – 24 godz. bez przewagi w teście.
+  K: { name: 'Kraken – kopia aplikacji (3 dni i 14 dni) + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji tylko na 3 dni i 14 dni (od 12.12.2026 bez 24 godz.), coiny dostępne na Kraken i po cenach Kraken, najpierw te z największą przewagą. 3 dni: zlecenie z limitem w połowie drogi do stopu; 14 dni: wejście od razu. Po dojściu do celu stop idzie 1R za ceną. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'kraken', trail: true, lvlFilter: true, pull: true, ivs: ['4h', '1d'] },
   G: { off: true, name: 'Wskaźniki + filtr modelu', desc: 'Gra z trendem na wykresie godzinowym: trend (EMA20 i EMA50), RSI, wolumen i zmienność (ATR). W trendzie spadkowym czeka na odbicie do EMA20 na słabym wolumenie i wchodzi w shorta, gdy odbicie gaśnie (świeca zamyka się z powrotem pod EMA20, RSI zawraca w dół). W trendzie wzrostowym odwrotnie – long po korekcie. Wchodzi tylko wtedy, gdy model w układzie 2:1 daje w tym kierunku co najmniej 38% (próg opłacalności to ok. 33%). Stop za szczytem (dołkiem) odbicia, cel 2× dalej, po dojściu do celu ciągnie zysk. Eksperyment: tej reguły nie testowaliśmy na historii – wynik na żywo jest testem.', maxOpen: 6, ind: true },
 };
 // konto F: maks. pogorszenie ceny względem aplikacji i czas ważności zlecenia z limitem
@@ -312,10 +313,10 @@ async function indCandidates(res, byBase, now) {
 
 // ---------- konto F: kopia aplikacji ----------
 // nowe zielone scenariusze z historii aplikacji (zapisane po ostatnim uruchomieniu konta)
-function copyCandidates(st, hist, now) {
+function copyCandidates(st, hist, now, ivs = ['1h', '4h']) {
   const since = st.lastPickT || now - 30 * 6e4;
   return (hist || []).filter(p => p.method === 2 && p.status === 'open' && p.t > since && p.t <= now && p.end > now
-    && (p.iv === '1h' || p.iv === '4h') // 14 dni wyłączone na prośbę (20.11.2026)
+    && ivs.includes(p.iv) // domyślnie 24 godz. i 3 dni; konto K od 12.12.2026: 3 dni i 14 dni
     && p.price > 0 && p.target > 0 && p.stop > 0 && (p.dir === 'LONG' || p.dir === 'SHORT'))
     .sort((a, b) => (b.lift || 0) - (a.lift || 0));
 }
@@ -432,7 +433,7 @@ function levelNearTarget(k, now, long, target) {
 // 3. nowe wejścia F
 async function copyEntries(key, st, hist, byBase, now, skip) {
   st.pending = st.pending || [];
-  const picks = copyCandidates(st, hist, now);
+  const picks = copyCandidates(st, hist, now, ACCOUNTS[key].ivs);
   st.lastPickT = Math.max(st.lastPickT || now - 30 * 6e4, ...picks.map(p => p.t));
   let opened = 0;
   const pass = (p, why) => { skip(why); st.log.unshift(`${stamp(now)} pominięto ${p.base} ${p.dir} (${IV_LABEL[p.iv] || p.iv}): ${why}`); };
@@ -882,7 +883,7 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
   if (st.day.halted) {
     skip('dzienny limit straty');
     // konta-kopie: scenariusze z czasu blokady oznaczamy jako pominięte, żeby następnego dnia nie wchodzić w stare
-    if (ACCOUNTS[key].copy) for (const p of copyCandidates(st, res.history, now)) { st.lastPickT = Math.max(st.lastPickT || 0, p.t); st.log.unshift(`${stamp(now)} pominięto ${p.base} ${p.dir} (${IV_LABEL[p.iv] || p.iv}): dzienny limit straty`); }
+    if (ACCOUNTS[key].copy) for (const p of copyCandidates(st, res.history, now, ACCOUNTS[key].ivs)) { st.lastPickT = Math.max(st.lastPickT || 0, p.t); st.log.unshift(`${stamp(now)} pominięto ${p.base} ${p.dir} (${IV_LABEL[p.iv] || p.iv}): dzienny limit straty`); }
   }
   else if (st.observe) skip('tryb obserwacji');
   else if (ACCOUNTS[key].copy) { CHART_RES = res; opened = await copyEntries(key, st, res.history, byBase, now, skip); }
