@@ -585,6 +585,8 @@ function ScenarioChart({ coin, iv, a, mode }) {
   const L = E.dirOf(a, mode, 'long'), S = E.dirOf(a, mode, 'short');
   const first = L.weak === S.weak ? (L.p >= S.p ? 'LONG' : 'SHORT') : (L.weak ? 'SHORT' : 'LONG');
   const [side, setSide] = useState(first);
+  // po zmianie horyzontu / coina wykres wraca do kierunku z karty scenariusza (wcześniej zostawał stary kierunek)
+  useEffect(() => { setSide(first); }, [iv, coin.ex, coin.sym, first]);
   const [k, setK] = useState(null); const [err, setErr] = useState(false); const [w, setW] = useState(0);
   // świece: najpierw z danych skanu (48 świec 1h – działa dla każdej giełdy, także w przeglądarce), inaczej prosto z giełdy
   const srv = coin.ohlc && coin.spark && coin.ohlc.h && coin.ohlc.h.length === coin.spark.length && coin.spark.length > 20;
@@ -884,37 +886,13 @@ function LangPicker() {
 }
 // ---------- Tła w stylu galerii (web: gradienty CSS; w aplikacji kolor bazowy) ----------
 const WALL_KEY = 'tj_wall_v1';
-const svgBg = svg => `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
-const LINES_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800">' + [['#22c55e', 0], ['#3b82f6', 40], ['#1d4ed8', 80], ['#4ade80', 120], ['#6366f1', 160]].map(([c, o]) => `<path d="M-40 ${160 + o} C 80 ${40 + o}, 200 ${380 + o}, 440 ${200 + o} S 300 ${560 + o}, -40 ${520 + o}" fill="none" stroke="${c}" stroke-width="2.2" opacity="0.8"/>`).join('') + '</svg>';
-const GRID_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a855f7" stop-opacity="0"/><stop offset="1" stop-color="#ec4899" stop-opacity="0.9"/></linearGradient></defs>' + Array.from({ length: 9 }, (_, i) => `<line x1="${200 + (i - 4) * 18}" y1="520" x2="${200 + (i - 4) * 140}" y2="800" stroke="url(#g)" stroke-width="1.5"/>`).join('') + Array.from({ length: 7 }, (_, i) => `<line x1="0" y1="${520 + i * i * 7}" x2="400" y2="${520 + i * i * 7}" stroke="#ec4899" stroke-opacity="${0.25 + i * 0.1}" stroke-width="1.5"/>`).join('') + '</svg>';
-const WAVES_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800">' + Array.from({ length: 14 }, (_, i) => `<path d="M-20 ${430 + i * 22} C 90 ${380 + i * 22}, 220 ${500 + i * 22}, 420 ${420 + i * 22}" fill="none" stroke="${i % 2 ? '#38bdf8' : '#6366f1'}" stroke-opacity="${0.15 + i * 0.04}" stroke-width="1.6"/>`).join('') + '</svg>';
-const STARS_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800">' + Array.from({ length: 90 }, (_, i) => { const x = (i * 97) % 400, y = (i * 173) % 800, r = (i % 7 === 0) ? 1.6 : (i % 3 === 0 ? 1 : 0.6); return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity="${0.35 + (i % 5) * 0.13}"/>`; }).join('') + '</svg>';
 const WALLS = [
   ['default', 'Domyślne', null, null, '#0b0f17'],
   ['glow', 'Blask', 'dark', 'linear-gradient(180deg, #01014f 0%, #0710b5 42%, #2f3fd6 70%, #8189e4 100%)', '#0710b5'],
-  ['lights', 'Światła', 'dark', 'radial-gradient(150% 40% at 50% 66%, #ffffff 0%, #8f98ff 5%, #2330f0 13%, rgba(0,0,40,0) 34%), linear-gradient(180deg, #000 0%, #02021c 100%)', '#02021c'],
-  ['glass', 'Szkło', 'dark', 'radial-gradient(45% 30% at 28% 22%, #e7ff7d 0%, rgba(231,255,125,0) 70%), radial-gradient(70% 55% at 45% 38%, #b14dff 0%, rgba(150,60,255,0) 70%), linear-gradient(180deg, #2b12e6 0%, #1f2fe0 60%, #5865d8 100%)', '#2b12e6'],
   ['colors', 'Kolory', 'dark', 'linear-gradient(180deg, #8088ee 0%, #6c6fe6 55%, #9093e6 100%)', '#6c6fe6'],
-  ['frost', 'Mróz', 'dark', 'radial-gradient(55% 35% at 25% 18%, #eef2f7 0%, rgba(238,242,247,0) 70%), radial-gradient(60% 45% at 85% 45%, #8e97a8 0%, rgba(142,151,168,0) 70%), radial-gradient(40% 30% at 15% 60%, #a3354a 0%, rgba(163,53,74,0) 70%), linear-gradient(170deg, #c9d0da 0%, #6f7787 100%)', '#6f7787'],
-  ['lines', 'Linie', 'dark', svgBg(LINES_SVG), '#000000', 'cover', 'center'],
-  ['particles', 'Cząsteczki', 'light', 'radial-gradient(circle, rgba(30,30,50,.55) 1px, transparent 1.7px), radial-gradient(circle, rgba(30,30,50,.35) 1.4px, transparent 2px), linear-gradient(180deg, #eceefc 0%, #dcdff5 100%)', '#e4e6f8', '37px 43px, 59px 67px, 100% 100%', '0 0, 17px 21px, 0 0'],
-  ['minimal', 'Minimalizm', 'light', 'linear-gradient(#fff, #fff)', '#ffffff'],
-  ['aurora', 'Zorza', 'dark', 'radial-gradient(70% 35% at 30% 25%, rgba(34,197,94,0.75) 0%, rgba(34,197,94,0) 70%), radial-gradient(60% 40% at 75% 35%, rgba(139,92,246,0.7) 0%, rgba(139,92,246,0) 70%), radial-gradient(50% 30% at 50% 55%, rgba(20,184,166,0.5) 0%, rgba(20,184,166,0) 70%), linear-gradient(180deg, #020617 0%, #04101f 100%)', '#04101f'],
-  ['sunset', 'Zachód słońca', 'dark', 'linear-gradient(180deg, #1e1b4b 0%, #6d28d9 35%, #db2777 65%, #f97316 88%, #fbbf24 100%)', '#6d28d9'],
-  ['ocean', 'Ocean', 'dark', 'radial-gradient(80% 40% at 50% 0%, rgba(56,189,248,0.45) 0%, rgba(56,189,248,0) 70%), linear-gradient(180deg, #0c4a6e 0%, #082f49 50%, #020617 100%)', '#082f49'],
-  ['forest', 'Las', 'dark', 'radial-gradient(60% 40% at 20% 15%, rgba(132,204,22,0.35) 0%, rgba(132,204,22,0) 70%), linear-gradient(170deg, #14532d 0%, #052e16 55%, #021208 100%)', '#052e16'],
-  ['lava', 'Lawa', 'dark', 'radial-gradient(90% 40% at 50% 100%, rgba(249,115,22,0.85) 0%, rgba(220,38,38,0.5) 35%, rgba(0,0,0,0) 70%), linear-gradient(180deg, #0a0a0a 0%, #1c0606 100%)', '#1c0606'],
-  ['graphite', 'Grafit', 'dark', 'radial-gradient(80% 50% at 80% 10%, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 60%), linear-gradient(160deg, #3f3f46 0%, #18181b 55%, #09090b 100%)', '#18181b'],
-  ['neon', 'Neon', 'dark', svgBg(GRID_SVG) + ', radial-gradient(60% 25% at 50% 64%, rgba(236,72,153,0.55) 0%, rgba(236,72,153,0) 70%), linear-gradient(180deg, #0b0221 0%, #1e0b3a 60%, #2a0a3d 100%)', '#1e0b3a', 'cover, 100% 100%, 100% 100%', 'center, center, center'],
-  ['waves', 'Fale', 'dark', svgBg(WAVES_SVG) + ', linear-gradient(180deg, #0b1026 0%, #111a3d 100%)', '#111a3d', 'cover, 100% 100%', 'center, center'],
-  ['night', 'Gwiazdy', 'dark', svgBg(STARS_SVG) + ', radial-gradient(80% 50% at 50% 110%, rgba(99,102,241,0.55) 0%, rgba(99,102,241,0) 70%), linear-gradient(180deg, #020617 0%, #0b1033 100%)', '#0b1033', 'cover, 100% 100%, 100% 100%', 'center, center, center'],
-  ['mesh', 'Tęcza', 'dark', 'radial-gradient(50% 35% at 15% 20%, #f472b6 0%, rgba(244,114,182,0) 70%), radial-gradient(50% 35% at 85% 30%, #60a5fa 0%, rgba(96,165,250,0) 70%), radial-gradient(55% 40% at 30% 75%, #a78bfa 0%, rgba(167,139,250,0) 70%), radial-gradient(50% 35% at 85% 85%, #34d399 0%, rgba(52,211,153,0) 70%), linear-gradient(180deg, #312e81 0%, #1e1b4b 100%)', '#312e81'],
-  ['silk', 'Jedwab', 'light', 'radial-gradient(120% 60% at 100% 0%, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0) 55%), radial-gradient(90% 50% at 0% 60%, rgba(148,163,184,0.55) 0%, rgba(148,163,184,0) 70%), linear-gradient(160deg, #e2e8f0 0%, #cbd5e1 50%, #e5e7eb 100%)', '#e2e8f0'],
-  ['mint', 'Mięta', 'light', 'radial-gradient(70% 40% at 20% 10%, #a7f3d0 0%, rgba(167,243,208,0) 70%), linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%)', '#ecfdf5'],
-  ['rose', 'Róż', 'light', 'radial-gradient(70% 40% at 80% 10%, #fbcfe8 0%, rgba(251,207,232,0) 70%), linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%)', '#fff1f2'],
-  ['sand', 'Piasek', 'light', 'radial-gradient(70% 40% at 20% 15%, #fde68a 0%, rgba(253,230,138,0) 70%), linear-gradient(180deg, #fefce8 0%, #f5f0e1 100%)', '#fefce8'],
-  ['sky', 'Niebo', 'light', 'linear-gradient(180deg, #bae6fd 0%, #e0f2fe 45%, #f8fafc 100%)', '#e0f2fe'],
 ];
+// 5 podstawowych kolorów: [id, nazwa, motyw, tło]
+const COLORS = [['navy', 'Granatowy', 'navy', 'default'], ['black', 'Czarny', 'black', 'default'], ['white', 'Biały', 'white', 'default'], ['blue', 'Niebieski', 'navy', 'glow'], ['violet', 'Fioletowy', 'navy', 'colors']];
 const readWall = () => { try { const w = localStorage.getItem(WALL_KEY); return WALLS.some(x => x[0] === w) ? w : 'default'; } catch (e) { return 'default'; } };
 const wallCss = w => ({ backgroundImage: w[3], backgroundSize: w[5] || 'cover', backgroundPosition: w[6] || 'center', backgroundRepeat: w[5] && w[5].includes('px') ? 'repeat' : 'no-repeat' });
 const wallStyle = id => {
@@ -922,62 +900,45 @@ const wallStyle = id => {
   if (!w || !w[3]) return null;
   return Platform.OS === 'web' ? { backgroundColor: w[4], ...wallCss(w), backgroundAttachment: 'fixed' } : { backgroundColor: w[4] };
 };
-function WallCard({ w, on, onPress }) {
-  const light = w[2] === 'light' || (!w[2] && !C.dark);
-  const dot = light ? 'rgba(60,60,80,0.3)' : 'rgba(255,255,255,0.22)';
-  const bg = w[3] ? (Platform.OS === 'web' ? { backgroundColor: w[4], ...wallCss(w) } : { backgroundColor: w[4] }) : { backgroundColor: C.bg };
+function ColorCard({ c, on, onPress }) {
+  const t = THEMES[c[2]], w = WALLS.find(x => x[0] === c[3]);
+  const bg = w && w[3] ? (Platform.OS === 'web' ? { backgroundColor: w[4], ...wallCss(w) } : { backgroundColor: w[4] }) : { backgroundColor: t.bg };
+  const light = !t.dark, dot = light ? 'rgba(60,60,80,0.25)' : 'rgba(255,255,255,0.22)';
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={{ alignItems: 'center', gap: 8 }}>
       <View style={{ padding: 3, borderRadius: 26, borderWidth: 2, borderColor: on ? C.accent : 'transparent' }}>
-        <View style={[{ width: 118, height: 236, borderRadius: 22, overflow: 'hidden', padding: 10, justifyContent: 'space-between', borderWidth: 1, borderColor: C.line }, bg]}>
+        <View style={[{ width: 104, height: 208, borderRadius: 20, overflow: 'hidden', padding: 9, justifyContent: 'space-between', borderWidth: 1, borderColor: C.line }, bg]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: dot }} />
-            <View style={{ width: 46, height: 14, borderRadius: 7, backgroundColor: dot }} />
-            <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: dot }} />
+            <View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: dot }} />
+            <View style={{ width: 40, height: 13, borderRadius: 7, backgroundColor: dot }} />
+            <View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: dot }} />
           </View>
           <View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
-              {[0, 1, 2, 3].map(i => <View key={i} style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: dot }} />)}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 7 }}>
+              {[0, 1, 2, 3].map(i => <View key={i} style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: dot }} />)}
             </View>
-            <View style={{ height: 86, borderRadius: 14, backgroundColor: light ? 'rgba(255,255,255,0.75)' : 'rgba(20,22,30,0.55)' }} />
+            <View style={{ height: 76, borderRadius: 13, backgroundColor: light ? '#ffffff' : t.card }} />
           </View>
         </View>
       </View>
-      <Text style={{ color: on ? C.text : C.mute, fontSize: 13.5, fontWeight: on ? '700' : '500' }}>{w[1]}</Text>
+      <Text style={{ color: on ? C.text : C.mute, fontSize: 13.5, fontWeight: on ? '700' : '500' }}>{c[1]}</Text>
     </TouchableOpacity>
   );
 }
 function Gallery({ wall, onWall, theme, onTheme, onClose }) {
-  const modes = [['navy', 'Granatowy', 'moon'], ['black', 'Czarny', 'contrast'], ['white', 'Jasny', 'sunny']];
+  const cur = COLORS.find(c => c[2] === theme && c[3] === wall) || COLORS.find(c => c[2] === theme && c[3] === 'default');
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
         <RoundBtn icon="close" label="Zamknij" onPress={onClose} />
         <Text style={{ flex: 1, textAlign: 'center', color: C.text, fontSize: 18, fontWeight: '700', marginRight: 46 }}>Wygląd</Text>
       </View>
-      <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 18 }}>Tło</Text>
-      {[['dark', 'Ciemne'], ['light', 'Jasne']].map(([g, t]) => (
-        <View key={g}>
-          <Text style={{ color: C.mute, fontSize: 14, fontWeight: '700', marginTop: 10 }}>{t} · {WALLS.filter(w => (w[2] || 'dark') === g).length}</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 10, paddingRight: 16 }}>
-            {WALLS.filter(w => (w[2] || 'dark') === g).map(w => <WallCard key={w[0]} w={w} on={wall === w[0]} onPress={() => onWall(w[0], w[2])} />)}
-          </ScrollView>
-        </View>
-      ))}
-      <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 10 }}>Tryb</Text>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 14 }}>
-        {modes.map(([k, t, ic]) => (
-          <TouchableOpacity key={k} onPress={() => onTheme(k)} activeOpacity={0.8} style={{ alignItems: 'center', width: 90 }}>
-            <View style={{ width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: THEMES[k].bg, borderWidth: 2, borderColor: theme === k ? C.accent : C.line }}>
-              <Ionicons name={ic} size={24} color={THEMES[k].text} />
-            </View>
-            <Text style={{ color: theme === k ? C.text : C.mute, fontSize: 13, fontWeight: '600', marginTop: 6 }}>{t}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-      <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 26 }}>Język</Text>
+      <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 18 }}>Kolor</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 12, paddingRight: 16 }}>
+        {COLORS.map(c => <ColorCard key={c[0]} c={c} on={cur && cur[0] === c[0]} onPress={() => { onTheme(c[2]); onWall(c[3]); }} />)}
+      </ScrollView>
+      <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 16 }}>Język</Text>
       <View style={{ marginTop: 12 }}><LangPicker /></View>
-      <Text style={[s.meta, { marginTop: 20 }]}>Tła z gradientem działają w wersji web; w aplikacji na telefon tło przyjmuje kolor przewodni.</Text>
     </View>
   );
 }
@@ -1643,7 +1604,7 @@ function AppMain() {
   const scanning = useRef(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [wall, setWallState] = useState(readWall);
-  const setWall = (w, mode) => { try { localStorage.setItem(WALL_KEY, w); } catch (e) { } setWallState(w); if (mode === 'light' && C.dark) setTheme('white'); if (mode === 'dark' && !C.dark) setTheme('navy'); };
+  const setWall = w => { try { localStorage.setItem(WALL_KEY, w); } catch (e) { } setWallState(w); };
   const searchRef = useRef(null);
   const scrollRef = useRef(null);
   const listY = useRef(0);

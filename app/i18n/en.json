@@ -748,5 +748,8 @@
  "Piasek": "Sand",
  "Niebo": "Sky",
  "Ciemne": "Dark",
- "Jasne": "Light"
+ "Jasne": "Light",
+ "Kolor": "Colour",
+ "Niebieski": "Blue",
+ "Fioletowy": "Violet"
 }
