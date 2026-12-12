@@ -1254,6 +1254,146 @@ function MarketWidget({ coins, onPick, onAll }) {
     </View>
   );
 }
+
+const uniqBase = coins => { const m = {}; for (const c of coins) { const o = m[c.base]; if (!o || (c.ex === 'binance' && o.ex !== 'binance')) m[c.base] = c; } return Object.values(m); };
+function QuickActions({ onLong, onShort, onResults, onGuide }) {
+  const items = [['trending-up', 'Longi', onLong, C.up], ['trending-down', 'Shorty', onShort, C.down], ['stats-chart', 'Wyniki', onResults, C.accent], ['book', 'Poradnik', onGuide, C.violet]];
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 18 }}>
+      {items.map(([ic, t, fn, col]) => (
+        <TouchableOpacity key={ic} onPress={fn} activeOpacity={0.75} style={{ alignItems: 'center', width: 76 }}>
+          <View style={{ width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.8)', borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : 'rgba(255,255,255,0.95)', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}) }}>
+            <Ionicons name={ic} size={24} color={col} />
+          </View>
+          <Text style={{ color: C.text, fontSize: 12.5, fontWeight: '600', marginTop: 6 }}>{t}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+function Tile({ icon, color, title, children, onPress }) {
+  return (
+    <TouchableOpacity onPress={onPress} disabled={!onPress} activeOpacity={0.85} style={[s.card, { flex: 1, marginTop: 0, padding: 16, minHeight: 138 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+        <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icon} size={15} color="#fff" /></View>
+        <Text style={{ color: C.mute, fontSize: 13, fontWeight: '600', flex: 1 }} numberOfLines={1}>{title}</Text>
+      </View>
+      {children}
+    </TouchableOpacity>
+  );
+}
+function TileGrid({ coins, greenN, generatedAt, onHorizon }) {
+  const u = uniqBase(coins).filter(c => c.qv >= 1e6);
+  const up = u.filter(c => c.chg > 0).length, share = u.length ? up / u.length : 0;
+  const bt = E.btcTrendOf(coins, '1h');
+  const btT = bt === null ? '–' : bt > 0.5 ? 'Wzrostowy' : bt < -0.5 ? 'Spadkowy' : 'Boczny';
+  const btC = bt === null ? C.mute : bt > 0.5 ? C.up : bt < -0.5 ? C.down : C.side;
+  const btI = bt === null ? 'remove' : bt > 0.5 ? 'arrow-up' : bt < -0.5 ? 'arrow-down' : 'swap-horizontal';
+  const totG = Object.values(greenN || {}).reduce((a, b) => a + b, 0);
+  const mins = generatedAt ? Math.max(0, Math.round((Date.now() - new Date(generatedAt)) / 6e4)) : null;
+  const next = mins === null ? null : Math.max(1, 61 - (mins % 60));
+  const big = { color: C.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 };
+  return (
+    <View style={{ marginTop: 14, gap: 12 }}>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <Tile icon="pulse" color="#ec4899" title="Nastrój rynku">
+          <Text style={big}>{pct0(share)}</Text>
+          <Text style={s.meta}>coinów na plusie dziś</Text>
+          <View style={{ flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', marginTop: 10, backgroundColor: C.down }}>
+            <View style={{ width: `${Math.round(share * 100)}%`, backgroundColor: C.up }} />
+          </View>
+        </Tile>
+        <Tile icon="logo-bitcoin" color="#f7931a" title="Trend BTC">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name={btI} size={22} color={btC} />
+            <Text style={[big, { color: btC, fontSize: 22 }]}>{btT}</Text>
+          </View>
+          <Text style={[s.meta, { marginTop: 4 }]}>na 24 godz. · longi i shorty z prądem BTC wypadają lepiej</Text>
+        </Tile>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <Tile icon="checkmark-circle" color={C.up} title="Zielone teraz">
+          <Text style={big}>{totG}</Text>
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+            {HORIZONS.map(([k, t]) => (
+              <TouchableOpacity key={k} onPress={() => onHorizon(k)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: greenN[k] ? C.up + '26' : C.card2 }}>
+                <Text style={{ color: greenN[k] ? C.up : C.mute, fontSize: 11.5, fontWeight: '700' }}>{({ '1h': '24h', '4h': '3d', '1d': '14d' })[k] || k} · {greenN[k] || 0}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </Tile>
+        <Tile icon="time" color="#0ea5e9" title="Skaner">
+          <Text style={big}>{next === null ? '–' : `${next} min`}</Text>
+          <Text style={s.meta}>do następnego skanu</Text>
+          <Text style={[s.meta, { marginTop: 6 }]}>{mins === null ? '' : `ostatni ${mins} min temu`}</Text>
+        </Tile>
+      </View>
+    </View>
+  );
+}
+function MoversWidget({ coins, onPick }) {
+  const [side, setSide] = useState('up');
+  const u = uniqBase(coins).filter(c => c.qv >= 5e6 && typeof c.chg === 'number');
+  const list = u.sort((a, b) => (side === 'up' ? b.chg - a.chg : a.chg - b.chg)).slice(0, 5);
+  if (!list.length) return null;
+  return (
+    <View style={s.card}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+        <Text style={{ color: C.mute, fontSize: 15, fontWeight: '600' }}>Najwięksi ruszający</Text>
+        <View style={{ flexDirection: 'row', backgroundColor: C.card2, borderRadius: 999, padding: 3 }}>
+          {[['up', 'Rosną'], ['down', 'Spadają']].map(([k, t]) => (
+            <TouchableOpacity key={k} onPress={() => setSide(k)} style={{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, backgroundColor: side === k ? (C.dark ? C.line : '#fff') : 'transparent' }}>
+              <Text style={{ color: side === k ? C.text : C.mute, fontSize: 12.5, fontWeight: '700' }}>{t}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+      {list.map(c => {
+        const cat = E.CATS[catKey(c)] || E.CATS.other;
+        return (
+          <TouchableOpacity key={c.base} onPress={() => onPick(c)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9 }}>
+            <IconCircle text={c.base.slice(0, 3)} color={cat.color} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{c.base}</Text>
+              <Text style={s.meta}>{cat.label} · {fmtVol(c.qv)}</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={{ color: C.text, fontSize: 15, fontWeight: '600' }}>{fmtPrice(c.price)} $</Text>
+              <Text style={{ color: c.chg >= 0 ? C.up : C.down, fontSize: 14, fontWeight: '700' }}>{c.chg >= 0 ? '▲' : '▼'} {Math.abs(c.chg).toFixed(2)}%</Text>
+            </View>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+function SectorsWidget({ coins, onCat }) {
+  const g = {};
+  for (const c of uniqBase(coins)) { if (!(c.qv >= 1e6) || typeof c.chg !== 'number') continue; const k = catKey(c); (g[k] = g[k] || []).push(Math.max(-30, Math.min(30, c.chg))); }
+  const rows = Object.entries(g).filter(([, a]) => a.length >= 3).map(([k, a]) => [k, a.reduce((x, y) => x + y, 0) / a.length, a.length]).sort((a, b) => b[1] - a[1]);
+  if (!rows.length) return null;
+  const mx = Math.max(...rows.map(r => Math.abs(r[1])), 0.1);
+  return (
+    <View style={s.card}>
+      <WidgetTitle>Sektory dziś</WidgetTitle>
+      {rows.map(([k, v, n]) => {
+        const cat = E.CATS[k] || E.CATS.other, w = Math.max(3, Math.round(Math.abs(v) / mx * 100));
+        return (
+          <TouchableOpacity key={k} onPress={() => onCat(k)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 }}>
+            <Text style={{ fontSize: 18, width: 26 }}>{CAT_ICON[k] || CAT_ICON.other}</Text>
+            <Text style={{ color: C.text, fontSize: 14.5, fontWeight: '600', width: 92 }} numberOfLines={1}>{cat.label}</Text>
+            <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: C.card2, overflow: 'hidden' }}>
+              <View style={{ width: `${w}%`, height: 8, borderRadius: 4, backgroundColor: v >= 0 ? C.up : C.down }} />
+            </View>
+            <Text style={{ color: v >= 0 ? C.up : C.down, fontSize: 13.5, fontWeight: '700', width: 62, textAlign: 'right' }}>{v >= 0 ? '+' : '−'}{Math.abs(v).toFixed(1)}%</Text>
+          </TouchableOpacity>
+        );
+      })}
+      <Text style={[s.meta, { marginTop: 6 }]}>średnia zmiana 24h coinów z sektora · dotknij, żeby filtrować</Text>
+    </View>
+  );
+}
+
 const TABS = [['top', 'TOP 10', 'trophy'], ['all', 'Wszystkie', 'list'], ['results', 'Wyniki', 'stats-chart'], ['guide', 'Poradnik', 'book'], ['support', 'Wsparcie', 'cafe']];
 function FloatingTabs({ tab, onChange }) {
   return (
@@ -1304,6 +1444,9 @@ function AppMain() {
   const scanning = useRef(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const searchRef = useRef(null);
+  const scrollRef = useRef(null);
+  const listY = useRef(0);
+  const toList = () => setTimeout(() => { try { scrollRef.current && scrollRef.current.scrollTo({ y: Math.max(0, listY.current - 10), animated: true }); } catch (e) { } }, 60);
 
   const localScan = useCallback(async () => {
     if (scanning.current) return; scanning.current = true;
@@ -1431,7 +1574,7 @@ function AppMain() {
     <SafeAreaView style={s.root}>
       <StatusBar barStyle={C.dark ? 'light-content' : 'dark-content'} />
       <ScrollView
-        contentContainerStyle={s.pageMain} keyboardShouldPersistTaps="handled"
+        ref={scrollRef} contentContainerStyle={s.pageMain} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.accent} />}
       >
         <TopBar settingsOpen={settingsOpen} onSettings={() => setSettingsOpen(!settingsOpen)} onResults={() => setTab('results')}
@@ -1467,9 +1610,13 @@ function AppMain() {
           </TouchableOpacity>
         ) : null}
         {tab === 'top' ? <ResultsWidget onOpen={() => setTab('results')} /> : null}
+        {tab === 'top' ? <QuickActions onLong={() => { setDir('long'); toList(); }} onShort={() => { setDir('short'); toList(); }} onResults={() => setTab('results')} onGuide={() => setTab('guide')} /> : null}
+        {tab === 'top' && data ? <TileGrid coins={coins} greenN={greenN} generatedAt={data.generatedAt} onHorizon={k => { setIv(k); toList(); }} /> : null}
         {tab === 'top' ? <MarketWidget coins={coins} onPick={c => setSel(c)} onAll={() => setTab('all')} /> : null}
+        {tab === 'top' ? <MoversWidget coins={coins} onPick={c => setSel(c)} /> : null}
+        {tab === 'top' ? <SectorsWidget coins={coins} onCat={k => { setCatF(k); toList(); }} /> : null}
         {tab === 'guide' ? <Guide /> : tab === 'support' ? <Support /> : tab === 'results' ? <Results /> : <>
-        <View>
+        <View onLayout={e => { listY.current = e.nativeEvent.layout.y; }}>
           <HorizonHero iv={iv} onChange={setIv} counts={greenN} />
           <Segmented items={[['all', 'Long i Short'], ['long', '▲ LONG', C.up], ['short', '▼ SHORT', C.down]]} value={dir} onChange={setDir} />
           <CatScroller items={catItems} value={catF} onChange={setCatF} />

@@ -30,7 +30,7 @@ for (const f of ['App.js', 'engine.js']) {
   out[f.replace('.js', '.en.js')] = src;
 }
 for (const [f, s] of Object.entries(out)) fs.writeFileSync(path.join(dir, f), s);
-// --switch (tylko przy budowaniu): App.js -> App.pl.js, a App.js wybiera wersję wg zapisanego wyboru albo języka telefonu
+// --switch (tylko przy budowaniu): App.js -> App.pl.js, a App.js wybiera wersję wg zapisanego wyboru albo domyślnie angielski
 if (process.argv.includes('--switch')) {
   fs.renameSync(path.join(dir, 'App.js'), path.join(dir, 'App.pl.js'));
   fs.writeFileSync(path.join(dir, 'App.js'), `import React, { useState } from 'react';
@@ -39,9 +39,7 @@ import AppEn from './App.en';
 const KEY = 'tj_lang';
 function initialLang() {
   try { const s = globalThis.localStorage && localStorage.getItem(KEY); if (s === 'pl' || s === 'en') return s; } catch (e) { }
-  try { if (typeof navigator !== 'undefined' && navigator.language) return navigator.language.toLowerCase().startsWith('pl') ? 'pl' : 'en'; } catch (e) { }
-  try { const l = Intl.DateTimeFormat().resolvedOptions().locale || ''; if (l) return l.toLowerCase().startsWith('pl') ? 'pl' : 'en'; } catch (e) { }
-  return 'pl';
+  return 'en'; // domyślnie angielski; polski po wyborze w ustawieniach
 }
 export default function App() {
   const [lang, setLang] = useState(initialLang);
