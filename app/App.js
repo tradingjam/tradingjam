@@ -785,7 +785,7 @@ function Detail({ coin, iv0, mode0, onBack }) {
     <ScrollView contentContainerStyle={s.page}>
       <TouchableOpacity onPress={onBack} style={{ marginBottom: 10 }}><Text style={{ color: C.accent, fontSize: 16 }}>‹ Wróć</Text></TouchableOpacity>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Text style={s.title}>{coin.base}</Text><CatBadge coin={coin} /><ExBadges coin={coin} /><ExtremeBadge coin={coin} /><LiquidityBadge coin={coin} /><RegimeBadge a={a && !a.error ? a : null} />
+        <Text style={s.title}>{coin.base}</Text><FavStar base={coin.base} /><CatBadge coin={coin} /><ExBadges coin={coin} /><ExtremeBadge coin={coin} /><LiquidityBadge coin={coin} /><RegimeBadge a={a && !a.error ? a : null} />
       </View>
       <Text style={s.small}>{fmtPrice(coin.price)} $ · 24h <Text style={{ color: coin.chg >= 0 ? C.up : C.down }}>{sgn(coin.chg)}</Text> · wol. {fmtVol(coin.qv)}</Text>
       {E.isExtreme(coin) ? (
@@ -866,13 +866,96 @@ const saveConsent = () => { try { if (typeof localStorage !== 'undefined') local
 
 // Język: wersja angielska (App.en.js) jest generowana z tego pliku przez scripts/make-en.js; przełącznik działa po zbudowaniu
 const LANG = 'pl';
-function LangButton() {
-  if (!globalThis.__tjSetLang) return null;
+const LANG_NAMES = { en: 'EN', pl: 'PL', es: 'ES', zh: '中文', hi: 'हिन्दी' };
+function LangButton() { return null; }
+function LangPicker() {
+  const list = globalThis.__tjLangs;
+  if (!globalThis.__tjSetLang || !list) return null;
   return (
-    <TouchableOpacity onPress={() => globalThis.__tjSetLang(LANG === 'pl' ? 'en' : 'pl')} accessibilityLabel="Language"
-      style={{ height: 24, paddingHorizontal: 8, borderRadius: 12, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: C.mute, fontSize: 11, fontWeight: '800' }}>{LANG === 'pl' ? 'EN' : 'PL'}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {list.map(l => (
+        <TouchableOpacity key={l} onPress={() => globalThis.__tjSetLang(l)} accessibilityLabel={'Language ' + l}
+          style={{ paddingHorizontal: 12, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: LANG === l ? C.accent : C.card2 }}>
+          <Text style={{ color: LANG === l ? C.bg : C.text, fontSize: 13, fontWeight: '800' }}>{LANG_NAMES[l] || l}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+// ---------- Tła w stylu galerii (web: gradienty CSS; w aplikacji kolor bazowy) ----------
+const WALL_KEY = 'tj_wall_v1';
+const svgBg = svg => `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+const LINES_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800">' + [['#22c55e', 0], ['#3b82f6', 40], ['#1d4ed8', 80], ['#4ade80', 120], ['#6366f1', 160]].map(([c, o]) => `<path d="M-40 ${160 + o} C 80 ${40 + o}, 200 ${380 + o}, 440 ${200 + o} S 300 ${560 + o}, -40 ${520 + o}" fill="none" stroke="${c}" stroke-width="2.2" opacity="0.8"/>`).join('') + '</svg>';
+const WALLS = [
+  ['default', 'Domyślne', null, null, '#0b0f17'],
+  ['glow', 'Blask', 'dark', 'linear-gradient(180deg, #01014f 0%, #0710b5 42%, #2f3fd6 70%, #8189e4 100%)', '#0710b5'],
+  ['lights', 'Światła', 'dark', 'radial-gradient(150% 40% at 50% 66%, #ffffff 0%, #8f98ff 5%, #2330f0 13%, rgba(0,0,40,0) 34%), linear-gradient(180deg, #000 0%, #02021c 100%)', '#02021c'],
+  ['glass', 'Szkło', 'dark', 'radial-gradient(45% 30% at 28% 22%, #e7ff7d 0%, rgba(231,255,125,0) 70%), radial-gradient(70% 55% at 45% 38%, #b14dff 0%, rgba(150,60,255,0) 70%), linear-gradient(180deg, #2b12e6 0%, #1f2fe0 60%, #5865d8 100%)', '#2b12e6'],
+  ['colors', 'Kolory', 'dark', 'linear-gradient(180deg, #8088ee 0%, #6c6fe6 55%, #9093e6 100%)', '#6c6fe6'],
+  ['frost', 'Mróz', 'dark', 'radial-gradient(55% 35% at 25% 18%, #eef2f7 0%, rgba(238,242,247,0) 70%), radial-gradient(60% 45% at 85% 45%, #8e97a8 0%, rgba(142,151,168,0) 70%), radial-gradient(40% 30% at 15% 60%, #a3354a 0%, rgba(163,53,74,0) 70%), linear-gradient(170deg, #c9d0da 0%, #6f7787 100%)', '#6f7787'],
+  ['lines', 'Linie', 'dark', svgBg(LINES_SVG), '#000000', 'cover', 'center'],
+  ['particles', 'Cząsteczki', 'light', 'radial-gradient(circle, rgba(30,30,50,.55) 1px, transparent 1.7px), radial-gradient(circle, rgba(30,30,50,.35) 1.4px, transparent 2px), linear-gradient(180deg, #eceefc 0%, #dcdff5 100%)', '#e4e6f8', '37px 43px, 59px 67px, 100% 100%', '0 0, 17px 21px, 0 0'],
+  ['minimal', 'Minimalizm', 'light', 'linear-gradient(#fff, #fff)', '#ffffff'],
+];
+const readWall = () => { try { const w = localStorage.getItem(WALL_KEY); return WALLS.some(x => x[0] === w) ? w : 'default'; } catch (e) { return 'default'; } };
+const wallCss = w => ({ backgroundImage: w[3], backgroundSize: w[5] || 'cover', backgroundPosition: w[6] || 'center', backgroundRepeat: w[5] && w[5].includes('px') ? 'repeat' : 'no-repeat' });
+const wallStyle = id => {
+  const w = WALLS.find(x => x[0] === id);
+  if (!w || !w[3]) return null;
+  return Platform.OS === 'web' ? { backgroundColor: w[4], ...wallCss(w), backgroundAttachment: 'fixed' } : { backgroundColor: w[4] };
+};
+function WallCard({ w, on, onPress }) {
+  const light = w[2] === 'light' || (!w[2] && !C.dark);
+  const dot = light ? 'rgba(60,60,80,0.3)' : 'rgba(255,255,255,0.22)';
+  const bg = w[3] ? (Platform.OS === 'web' ? { backgroundColor: w[4], ...wallCss(w) } : { backgroundColor: w[4] }) : { backgroundColor: C.bg };
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={{ alignItems: 'center', gap: 8 }}>
+      <View style={{ padding: 3, borderRadius: 26, borderWidth: 2, borderColor: on ? C.accent : 'transparent' }}>
+        <View style={[{ width: 118, height: 236, borderRadius: 22, overflow: 'hidden', padding: 10, justifyContent: 'space-between', borderWidth: 1, borderColor: C.line }, bg]}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: dot }} />
+            <View style={{ width: 46, height: 14, borderRadius: 7, backgroundColor: dot }} />
+            <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: dot }} />
+          </View>
+          <View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+              {[0, 1, 2, 3].map(i => <View key={i} style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: dot }} />)}
+            </View>
+            <View style={{ height: 86, borderRadius: 14, backgroundColor: light ? 'rgba(255,255,255,0.75)' : 'rgba(20,22,30,0.55)' }} />
+          </View>
+        </View>
+      </View>
+      <Text style={{ color: on ? C.text : C.mute, fontSize: 13.5, fontWeight: on ? '700' : '500' }}>{w[1]}</Text>
     </TouchableOpacity>
+  );
+}
+function Gallery({ wall, onWall, theme, onTheme, onClose }) {
+  const modes = [['navy', 'Granatowy', 'moon'], ['black', 'Czarny', 'contrast'], ['white', 'Jasny', 'sunny']];
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+        <RoundBtn icon="close" label="Zamknij" onPress={onClose} />
+        <Text style={{ flex: 1, textAlign: 'center', color: C.text, fontSize: 18, fontWeight: '700', marginRight: 46 }}>Wygląd</Text>
+      </View>
+      <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 18 }}>Tło</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 12, paddingRight: 16 }}>
+        {WALLS.map(w => <WallCard key={w[0]} w={w} on={wall === w[0]} onPress={() => onWall(w[0], w[2])} />)}
+      </ScrollView>
+      <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 10 }}>Tryb</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 14 }}>
+        {modes.map(([k, t, ic]) => (
+          <TouchableOpacity key={k} onPress={() => onTheme(k)} activeOpacity={0.8} style={{ alignItems: 'center', width: 90 }}>
+            <View style={{ width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: THEMES[k].bg, borderWidth: 2, borderColor: theme === k ? C.accent : C.line }}>
+              <Ionicons name={ic} size={24} color={THEMES[k].text} />
+            </View>
+            <Text style={{ color: theme === k ? C.text : C.mute, fontSize: 13, fontWeight: '600', marginTop: 6 }}>{t}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 26 }}>Język</Text>
+      <View style={{ marginTop: 12 }}><LangPicker /></View>
+      <Text style={[s.meta, { marginTop: 20 }]}>Tła z gradientem działają w wersji web; w aplikacji na telefon tło przyjmuje kolor przewodni.</Text>
+    </View>
   );
 }
 function ThemePicker({ value, onChange }) {
@@ -1192,7 +1275,7 @@ const FOLD_KEY = 'tj_fold_v1'; const foldSubs = new Set(); let foldMem = {};
 function readFold() { try { if (globalThis.localStorage) return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { } return foldMem; }
 function writeFold(o) { foldMem = o; try { globalThis.localStorage && localStorage.setItem(FOLD_KEY, JSON.stringify(o)); } catch (e) { } foldSubs.forEach(f => f(o)); }
 function useFolds() { const [o, setO] = useState(readFold); useEffect(() => { foldSubs.add(setO); return () => { foldSubs.delete(setO); }; }, []); return o; }
-const WIDGET_IDS = ['results', 'tiles', 'market', 'movers', 'sectors'];
+const WIDGET_IDS = ['results', 'tiles', 'watch', 'market', 'movers', 'rsi', 'funding', 'volume', 'sectors', 'sessions'];
 function FoldBtn({ id }) {
   const f = useFolds(), open = !f[id];
   return (
@@ -1486,6 +1569,159 @@ function SectorsWidget({ coins, onCat }) {
   );
 }
 
+// ---------- Ulubione (zapamiętane na urządzeniu) ----------
+const FAV_KEY = 'tj_fav_v1'; const favSubs = new Set(); let favMem = [];
+function readFav() { try { if (globalThis.localStorage) return JSON.parse(localStorage.getItem(FAV_KEY) || '[]') || []; } catch (e) { } return favMem; }
+function toggleFav(base) { const f = readFav(); const n = f.includes(base) ? f.filter(x => x !== base) : [...f, base]; favMem = n; try { globalThis.localStorage && localStorage.setItem(FAV_KEY, JSON.stringify(n)); } catch (e) { } favSubs.forEach(fn => fn(n)); }
+function useFav() { const [f, setF] = useState(readFav); useEffect(() => { favSubs.add(setF); return () => { favSubs.delete(setF); }; }, []); return f; }
+function FavStar({ base }) {
+  const on = useFav().includes(base);
+  return (
+    <TouchableOpacity onPress={() => toggleFav(base)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Ulubione"
+      style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: C.card2 }}>
+      <Ionicons name={on ? 'star' : 'star-outline'} size={19} color={on ? '#f5b301' : C.mute} />
+    </TouchableOpacity>
+  );
+}
+function CoinRow({ c, right, sub, onPick }) {
+  const cat = E.CATS[catKey(c)] || E.CATS.other;
+  return (
+    <TouchableOpacity onPress={() => onPick(c)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9 }}>
+      <IconCircle text={c.base.slice(0, 3)} color={cat.color} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{c.base}</Text>
+        <Text style={s.meta} numberOfLines={1}>{sub !== undefined ? sub : `${cat.label} · ${fmtVol(c.qv)}`}</Text>
+      </View>
+      {right}
+    </TouchableOpacity>
+  );
+}
+const PriceChg = ({ c }) => (
+  <View style={{ alignItems: 'flex-end' }}>
+    <Text style={{ color: C.text, fontSize: 15, fontWeight: '600' }}>{fmtPrice(c.price)} $</Text>
+    <Text style={{ color: c.chg >= 0 ? C.up : C.down, fontSize: 14, fontWeight: '700' }}>{c.chg >= 0 ? '▲' : '▼'} {Math.abs(c.chg).toFixed(2)}%</Text>
+  </View>
+);
+function Seg({ items, value, onChange }) {
+  return (
+    <View style={{ flexDirection: 'row', backgroundColor: C.card2, borderRadius: 999, padding: 3 }}>
+      {items.map(([k, t]) => (
+        <TouchableOpacity key={k} onPress={() => onChange(k)} style={{ paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, backgroundColor: value === k ? (C.dark ? C.line : '#fff') : 'transparent' }}>
+          <Text style={{ color: value === k ? C.text : C.mute, fontSize: 12.5, fontWeight: '700' }}>{t}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+function WatchWidget({ coins, onPick, onSearch }) {
+  const fav = useFav(), open = !useFolds().watch;
+  const u = uniqBase(coins), list = fav.map(b => u.find(c => c.base === b)).filter(Boolean);
+  return (
+    <View style={s.card}>
+      <WidgetHead id="watch" title="Obserwowane" />
+      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{list.length ? list.slice(0, 4).map(c => `${c.base} ${c.chg >= 0 ? '▲' : '▼'}${Math.abs(c.chg).toFixed(1)}%`).join('   ') : 'Brak obserwowanych'}</Text> : null}
+      {open && list.map(c => <CoinRow key={c.base} c={c} onPick={onPick} right={<PriceChg c={c} />} />)}
+      {open && !list.length ? (
+        <TouchableOpacity onPress={onSearch} activeOpacity={0.8} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
+          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="star-outline" size={20} color="#f5b301" /></View>
+          <Text style={[s.meta, { flex: 1 }]}>Dodaj coiny gwiazdką na karcie coina – pojawią się tutaj.</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
+function RsiWidget({ coins, onPick }) {
+  const [side, setSide] = useState('hi');
+  const open = !useFolds().rsi;
+  const rs = c => { const r = c.res && c.res['4h'] && c.res['4h'].raw; return r && typeof r.rsi === 'number' ? r.rsi : null; };
+  const u = uniqBase(coins).filter(c => c.qv >= 5e6 && rs(c) !== null);
+  const list = u.filter(c => (side === 'hi' ? rs(c) >= 70 : rs(c) <= 30)).sort((a, b) => (side === 'hi' ? rs(b) - rs(a) : rs(a) - rs(b))).slice(0, 5);
+  const nHi = u.filter(c => rs(c) >= 70).length, nLo = u.filter(c => rs(c) <= 30).length;
+  return (
+    <View style={s.card}>
+      <WidgetHead id="rsi" title="RSI (4h)" right={<Seg items={[['hi', `Wykupione ${nHi}`], ['lo', `Wyprzedane ${nLo}`]]} value={side} onChange={setSide} />} />
+      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>wykupione: {nHi} · wyprzedane: {nLo}</Text> : null}
+      {open && list.map(c => (
+        <CoinRow key={c.base} c={c} onPick={onPick} right={
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ color: side === 'hi' ? C.down : C.up, fontSize: 18, fontWeight: '800' }}>{Math.round(rs(c))}</Text>
+            <Text style={s.meta}>RSI</Text>
+          </View>} />
+      ))}
+      {open && !list.length ? <Text style={[s.meta, { marginTop: 4 }]}>Teraz brak coinów w tej strefie.</Text> : null}
+      {open ? <Text style={[s.meta, { marginTop: 6 }]}>RSI powyżej 70 = mocno rozgrzany, poniżej 30 = mocno wyprzedany. To nie sygnał sam w sobie.</Text> : null}
+    </View>
+  );
+}
+function FundingWidget({ coins, onPick }) {
+  const [side, setSide] = useState('pos');
+  const open = !useFolds().funding;
+  const u = uniqBase(coins.filter(c => typeof c.funding === 'number')).filter(c => c.qv >= 5e6);
+  if (!u.length) return null;
+  const list = [...u].sort((a, b) => (side === 'pos' ? b.funding - a.funding : a.funding - b.funding)).slice(0, 5);
+  const fmtF = f => `${f >= 0 ? '+' : '−'}${Math.abs(f).toFixed(3)}%`;
+  return (
+    <View style={s.card}>
+      <WidgetHead id="funding" title="Funding" right={<Seg items={[['pos', 'Tłok na longach'], ['neg', 'Tłok na shortach']]} value={side} onChange={setSide} />} />
+      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{list.slice(0, 3).map(c => `${c.base} ${fmtF(c.funding)}`).join('   ')}</Text> : null}
+      {open && list.map(c => <CoinRow key={c.base} c={c} onPick={onPick} right={<Text style={{ color: c.funding >= 0 ? C.up : C.down, fontSize: 15, fontWeight: '800' }}>{fmtF(c.funding)}</Text>} />)}
+      {open ? <Text style={[s.meta, { marginTop: 6 }]}>Stawka co 8 godz. na kontraktach. Plus = longi płacą shortom (dużo chętnych na wzrost), minus = odwrotnie.</Text> : null}
+    </View>
+  );
+}
+function VolumeWidget({ coins, onPick }) {
+  const open = !useFolds().volume;
+  const list = uniqBase(coins).filter(c => !['USDC', 'FDUSD', 'USDE', 'DAI', 'TUSD'].includes(c.base)).sort((a, b) => b.qv - a.qv).slice(0, 5);
+  if (!list.length) return null;
+  const mx = list[0].qv;
+  return (
+    <View style={s.card}>
+      <WidgetHead id="volume" title="Największy obrót (24h)" />
+      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{list.slice(0, 4).map(c => c.base).join(' · ')}</Text> : null}
+      {open && list.map(c => (
+        <CoinRow key={c.base} c={c} onPick={onPick} sub={null} right={<PriceChg c={c} />} />
+      )).map((el, i) => (
+        <View key={list[i].base}>
+          {el}
+          <View style={{ height: 4, borderRadius: 2, backgroundColor: C.card2, marginLeft: 58, marginTop: -4, marginBottom: 4 }}>
+            <View style={{ width: `${Math.max(4, Math.round(list[i].qv / mx * 100))}%`, height: 4, borderRadius: 2, backgroundColor: C.accent }} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+const SESSIONS = [['Azja', 'Tokio', 0, 9], ['Europa', 'Londyn', 7, 16], ['USA', 'Nowy Jork', 13.5, 20]];
+function SessionsWidget() {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t); }, []);
+  const open = !useFolds().sessions;
+  const d = new Date(now), h = d.getUTCHours() + d.getUTCMinutes() / 60, wk = d.getUTCDay() === 0 || d.getUTCDay() === 6;
+  const rows = SESSIONS.map(([n, city, a, b]) => {
+    const on = !wk && h >= a && h < b;
+    const left = on ? b - h : (h < a ? a - h : 24 - h + a);
+    const hm = x => `${Math.floor(x)} h ${Math.round((x % 1) * 60)} min`;
+    return { n, city, on, txt: wk ? 'weekend – giełdy tradycyjne zamknięte' : on ? `otwarta · zamknięcie za ${hm(left)}` : `zamknięta · otwarcie za ${hm(left)}` };
+  });
+  return (
+    <View style={s.card}>
+      <WidgetHead id="sessions" title="Sesje na świecie" />
+      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{rows.map(r => `${r.n} ${r.on ? '●' : '○'}`).join('   ')}</Text> : null}
+      {open && rows.map(r => (
+        <View key={r.n} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 }}>
+          <IconCircle icon={r.on ? 'sunny' : 'moon'} color={r.on ? '#f59e0b' : '#475569'} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{r.n} <Text style={s.meta}>· {r.city}</Text></Text>
+            <Text style={s.meta}>{r.txt}</Text>
+          </View>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: r.on ? C.up : C.line }} />
+        </View>
+      ))}
+      {open ? <Text style={[s.meta, { marginTop: 6 }]}>Krypto działa 24/7, ale ruch i zmienność rosną, gdy otwiera się Europa i USA.</Text> : null}
+    </View>
+  );
+}
+
 const TABS = [['top', 'TOP 10', 'trophy'], ['all', 'Wszystkie', 'list'], ['results', 'Wyniki', 'stats-chart'], ['guide', 'Poradnik', 'book'], ['support', 'Wsparcie', 'cafe']];
 function FloatingTabs({ tab, onChange }) {
   return (
@@ -1535,6 +1771,8 @@ function AppMain() {
   const [bybitSet, setBybitSet] = useState(null);
   const scanning = useRef(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [wall, setWallState] = useState(readWall);
+  const setWall = (w, mode) => { try { localStorage.setItem(WALL_KEY, w); } catch (e) { } setWallState(w); if (mode === 'light' && C.dark) setTheme('white'); if (mode === 'dark' && !C.dark) setTheme('navy'); };
   const searchRef = useRef(null);
   const scrollRef = useRef(null);
   const listY = useRef(0);
@@ -1663,8 +1901,16 @@ function AppMain() {
     );
   }
 
+  if (settingsOpen) return (
+    <SafeAreaView style={[s.root, wallStyle(wall)]}>
+      <StatusBar barStyle={C.dark ? 'light-content' : 'dark-content'} />
+      <ScrollView contentContainerStyle={s.pageMain}>
+        <Gallery wall={wall} onWall={setWall} theme={theme} onTheme={setTheme} onClose={() => setSettingsOpen(false)} />
+      </ScrollView>
+    </SafeAreaView>
+  );
   return (
-    <SafeAreaView style={s.root}>
+    <SafeAreaView style={[s.root, wallStyle(wall)]}>
       <StatusBar barStyle={C.dark ? 'light-content' : 'dark-content'} />
       <ScrollView
         ref={scrollRef} contentContainerStyle={s.pageMain} keyboardShouldPersistTaps="handled"
@@ -1672,12 +1918,6 @@ function AppMain() {
       >
         <TopBar settingsOpen={settingsOpen} onSettings={() => setSettingsOpen(!settingsOpen)} onResults={() => setTab('results')}
           onSearch={() => { setTab('all'); setTimeout(() => { try { searchRef.current && searchRef.current.focus(); } catch (e) { } }, 150); }} />
-        {settingsOpen ? (
-          <View style={[s.card, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
-            <Text style={{ color: C.text, fontWeight: '700' }}>Język i motyw</Text>
-            <ThemePicker value={theme} onChange={setTheme} />
-          </View>
-        ) : null}
         <Text style={[s.title, { letterSpacing: -0.8, fontSize: 30, marginTop: 18 }]}>{tab === 'results' ? 'Wyniki' : tab === 'guide' ? 'Poradnik' : tab === 'support' ? 'Wsparcie' : tab === 'all' ? 'Wszystkie coiny' : 'tradingjam'}</Text>
         <Text style={s.small}>
           {data ? `${data.source === 'local' ? 'Skan z telefonu' : 'Statystyka'}: ${fmtTime(data.generatedAt)} · ${data.coins.length} coinów · Binance + BingX + OKX${hasKraken ? ' · oznaczone też na Kraken' : ''}${bybitSet ? ' · oznaczone też na Bybit' : ''}` : 'Binance + BingX'}
@@ -1706,9 +1946,14 @@ function AppMain() {
         {tab === 'top' ? <ResultsWidget onOpen={() => setTab('results')} /> : null}
         {tab === 'top' ? <QuickActions onLong={() => { setDir('long'); toList(); }} onShort={() => { setDir('short'); toList(); }} onResults={() => setTab('results')} onGuide={() => setTab('guide')} /> : null}
         {tab === 'top' && data ? <TileGrid coins={coins} greenN={greenN} greenRows={greenRows} onPickGreen={(c, k) => { setIv(k); setSel(c); }} generatedAt={data.generatedAt} onHorizon={k => { setIv(k); toList(); }} /> : null}
+        {tab === 'top' ? <WatchWidget coins={coins} onPick={c => setSel(c)} onSearch={() => setTab('all')} /> : null}
         {tab === 'top' ? <MarketWidget coins={coins} onPick={c => setSel(c)} onAll={() => setTab('all')} /> : null}
         {tab === 'top' ? <MoversWidget coins={coins} onPick={c => setSel(c)} /> : null}
+        {tab === 'top' ? <RsiWidget coins={coins} onPick={c => setSel(c)} /> : null}
+        {tab === 'top' ? <FundingWidget coins={coins} onPick={c => setSel(c)} /> : null}
+        {tab === 'top' ? <VolumeWidget coins={coins} onPick={c => setSel(c)} /> : null}
         {tab === 'top' ? <SectorsWidget coins={coins} onCat={k => { setCatF(k); toList(); }} /> : null}
+        {tab === 'top' ? <SessionsWidget /> : null}
         {tab === 'guide' ? <Guide /> : tab === 'support' ? <Support /> : tab === 'results' ? <Results /> : <>
         <View onLayout={e => { listY.current = e.nativeEvent.layout.y; }}>
           <HorizonHero iv={iv} onChange={setIv} counts={greenN} />

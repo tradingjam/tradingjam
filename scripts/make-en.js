@@ -4,13 +4,22 @@
 const fs = require('fs'), path = require('path');
 const dir = process.argv[2] || path.join(__dirname, '..', 'app');
 const report = process.argv.includes('--report');
-const MAP = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'app', 'i18n', 'en.json'), 'utf8'));
-const pairs = Object.entries(MAP).filter(([k]) => !k.startsWith('//')).sort((a, b) => b[0].length - a[0].length);
+const I18N = path.join(__dirname, '..', 'app', 'i18n');
+const MAP = JSON.parse(fs.readFileSync(path.join(I18N, 'en.json'), 'utf8'));
+// inne języki: tłumaczą te same klucze; brakujący klucz bierze tekst angielski
+const LANGS = { en: 'en-GB', es: 'es-ES', zh: 'zh-CN', hi: 'hi-IN' };
+let pairs = [];
+const setLang = l => {
+  const m = l === 'en' ? {} : (fs.existsSync(path.join(I18N, l + '.json')) ? JSON.parse(fs.readFileSync(path.join(I18N, l + '.json'), 'utf8')) : {});
+  pairs = Object.entries(MAP).filter(([k]) => !k.startsWith('//')).map(([k, v]) => [k, typeof m[k] === 'string' ? m[k] : v]).sort((a, b) => b[0].length - a[0].length);
+};
+setLang('en');
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function translate(src) {
+  const pairsNow = pairs;
   const used = new Set();
   // zamiana w jednym przejściu (dłuższe frazy najpierw), żeby tłumaczenie nie było tłumaczone drugi raz
-  const longP = pairs.filter(([k]) => k.length >= 12 && /\s/.test(k)), shortP = pairs.filter(([k]) => !(k.length >= 12 && /\s/.test(k)));
+  const longP = pairsNow.filter(([k]) => k.length >= 12 && /\s/.test(k)), shortP = pairsNow.filter(([k]) => !(k.length >= 12 && /\s/.test(k)));
   const reLong = longP.length ? new RegExp(longP.map(([k]) => esc(k)).join('|'), 'g') : null;
   const mLong = new Map(longP);
   if (reLong) src = src.replace(reLong, m => { used.add(m); return mLong.get(m); });
@@ -23,28 +32,38 @@ function translate(src) {
   return { src, used };
 }
 const out = {}, allUsed = new Set();
-for (const f of ['App.js', 'engine.js']) {
-  let { src, used } = translate(fs.readFileSync(path.join(dir, f), 'utf8'));
-  used.forEach(u => allUsed.add(u));
-  if (f === 'App.js') src = src.replace(/require\('\.\/engine'\)/g, "require('./engine.en')").replace(/'pl-PL'/g, "'en-GB'").replace("const LANG = 'pl';", "const LANG = 'en';");
-  out[f.replace('.js', '.en.js')] = src;
+for (const [lg, loc] of Object.entries(LANGS)) {
+  if (lg !== 'en' && !fs.existsSync(path.join(I18N, lg + '.json'))) continue;
+  setLang(lg);
+  for (const f of ['App.js', 'engine.js']) {
+    let { src, used } = translate(fs.readFileSync(path.join(dir, f), 'utf8'));
+    if (lg === 'en') used.forEach(u => allUsed.add(u));
+    if (f === 'App.js') src = src.replace(/require\('\.\/engine'\)/g, `require('./engine.${lg}')`).replace(/'pl-PL'/g, `'${loc}'`).replace("const LANG = 'pl';", `const LANG = '${lg}';`);
+    out[f.replace('.js', `.${lg}.js`)] = src;
+  }
 }
+setLang('en');
 for (const [f, s] of Object.entries(out)) fs.writeFileSync(path.join(dir, f), s);
+const built = Object.keys(LANGS).filter(l => out[`App.${l}.js`]);
 // --switch (tylko przy budowaniu): App.js -> App.pl.js, a App.js wybiera wersję wg zapisanego wyboru albo domyślnie angielski
 if (process.argv.includes('--switch')) {
   fs.renameSync(path.join(dir, 'App.js'), path.join(dir, 'App.pl.js'));
+  const cap = l => 'App' + l[0].toUpperCase() + l.slice(1);
   fs.writeFileSync(path.join(dir, 'App.js'), `import React, { useState } from 'react';
 import AppPl from './App.pl';
-import AppEn from './App.en';
+${built.map(l => `import ${cap(l)} from './App.${l}';`).join('\n')}
 const KEY = 'tj_lang';
+const ALL = { pl: AppPl, ${built.map(l => `${l}: ${cap(l)}`).join(', ')} };
+globalThis.__tjLangs = ['en', 'pl', ${built.filter(l => l !== 'en').map(l => `'${l}'`).join(', ')}];
 function initialLang() {
-  try { const s = globalThis.localStorage && localStorage.getItem(KEY); if (s === 'pl' || s === 'en') return s; } catch (e) { }
-  return 'en'; // domyślnie angielski; polski po wyborze w ustawieniach
+  try { const s = globalThis.localStorage && localStorage.getItem(KEY); if (ALL[s]) return s; } catch (e) { }
+  return 'en'; // domyślnie angielski; inne języki po wyborze w ustawieniach
 }
 export default function App() {
   const [lang, setLang] = useState(initialLang);
   globalThis.__tjSetLang = l => { try { globalThis.localStorage && localStorage.setItem(KEY, l); } catch (e) { } setLang(l); };
-  return lang === 'en' ? <AppEn /> : <AppPl />;
+  const A = ALL[lang] || AppEn;
+  return <A />;
 }
 `);
 }
