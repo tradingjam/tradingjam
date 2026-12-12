@@ -1247,7 +1247,7 @@ function BotScreen({ onBack }) {
 function RoundBtn({ icon, onPress, label, active }) {
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.75} accessibilityLabel={label}
-      style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? C.accent : (C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.75)'), borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : 'rgba(255,255,255,0.95)', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}) }}>
+      style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? C.accent : (C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.75)'), borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : C.line, ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}) }}>
       <Ionicons name={icon} size={21} color={active ? C.bg : C.text} />
     </TouchableOpacity>
   );
@@ -1256,10 +1256,10 @@ function TopBar({ onSearch, onResults, onSettings, settingsOpen }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <TouchableOpacity onPress={onSettings} activeOpacity={0.8} accessibilityLabel="Ustawienia: motyw i język">
-        <Image source={require('./assets/icon.png')} style={{ width: 46, height: 46, borderRadius: 23, borderWidth: settingsOpen ? 2 : 1, borderColor: settingsOpen ? C.accent : (C.dark ? C.line : 'rgba(255,255,255,0.95)') }} />
+        <Image source={require('./assets/icon.png')} style={{ width: 46, height: 46, borderRadius: 23, borderWidth: settingsOpen ? 2 : 1, borderColor: settingsOpen ? C.accent : (C.dark ? C.line : C.line) }} />
       </TouchableOpacity>
       <TouchableOpacity onPress={onSearch} activeOpacity={0.8}
-        style={{ flex: 1, height: 46, borderRadius: 23, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, backgroundColor: C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.75)', borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : 'rgba(255,255,255,0.95)', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}) }}>
+        style={{ flex: 1, height: 46, borderRadius: 23, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, backgroundColor: C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.75)', borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : C.line, ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}) }}>
         <Ionicons name="search" size={19} color={C.text} />
         <Text style={{ color: C.mute, fontSize: 15 }} numberOfLines={1}>Szukaj coina</Text>
       </TouchableOpacity>
@@ -1385,7 +1385,7 @@ function QuickActions({ onLong, onShort, onResults, onGuide }) {
     <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 18 }}>
       {items.map(([ic, t, fn, col]) => (
         <TouchableOpacity key={ic} onPress={fn} activeOpacity={0.75} style={{ alignItems: 'center', width: 76 }}>
-          <View style={{ width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.8)', borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : 'rgba(255,255,255,0.95)', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}) }}>
+          <View style={{ width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.8)', borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : C.line, ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}) }}>
             <Ionicons name={ic} size={24} color={col} />
           </View>
           <Text style={{ color: C.text, fontSize: 12.5, fontWeight: '600', marginTop: 6 }}>{t}</Text>
@@ -1571,7 +1571,7 @@ const TABS = [['top', 'TOP 10', 'trophy'], ['all', 'Wszystkie', 'list'], ['resul
 function FloatingTabs({ tab, onChange }) {
   return (
     <View pointerEvents="box-none" style={{ position: Platform.OS === 'web' ? 'fixed' : 'absolute', left: 0, right: 0, bottom: Platform.OS === 'ios' ? 28 : 16, alignItems: 'center' }}>
-      <View style={{ flexDirection: 'row', padding: 6, borderRadius: 999, width: '92%', maxWidth: 520, backgroundColor: C.dark ? C.card + 'eb' : 'rgba(250,251,255,0.82)', borderWidth: 1, borderColor: C.dark ? C.line : 'rgba(255,255,255,0.95)', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(22px)' } : {}), shadowColor: '#000', shadowOpacity: C.dark ? 0.35 : 0.12, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 10 }}>
+      <View style={{ flexDirection: 'row', padding: 6, borderRadius: 999, width: '92%', maxWidth: 520, backgroundColor: C.dark ? C.card + 'eb' : 'rgba(250,251,255,0.82)', borderWidth: 1, borderColor: C.dark ? C.line : C.line, ...(Platform.OS === 'web' ? { backdropFilter: 'blur(22px)' } : {}), shadowColor: '#000', shadowOpacity: C.dark ? 0.35 : 0.12, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 10 }}>
         {TABS.map(([k, t, ic]) => {
           const on = tab === k;
           return (
@@ -1889,9 +1889,9 @@ const makeStyles = () => StyleSheet.create({
   small: { color: C.mute, fontSize: 12, marginTop: 3, lineHeight: 17 },
   meta: { color: C.mute, fontSize: 12 },
   li: { color: C.text, fontSize: 13, marginBottom: 5, lineHeight: 18 },
-  card: { backgroundColor: C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.72)', borderRadius: 28, padding: 18, marginTop: 14, borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : 'rgba(255,255,255,0.9)', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(18px)' } : {}), ...(C.dark ? {} : { shadowColor: '#3b3f8a', shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 6 } }) },
+  card: { backgroundColor: C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.72)', borderRadius: 28, padding: 18, marginTop: 14, borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : C.line, ...(Platform.OS === 'web' ? { backdropFilter: 'blur(18px)' } : {}), ...(C.dark ? {} : { shadowColor: '#3b3f8a', shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 6 } }) },
   // lista „Wszystkie coiny”: każdy coin w osobnej karcie z ramką, żeby nie zlewał się z kolorowym tłem
-  coinCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14, marginTop: 10, borderRadius: 20, borderWidth: 1, backgroundColor: C.dark ? C.card + 'eb' : 'rgba(255,255,255,0.8)', borderColor: C.dark ? C.line : 'rgba(255,255,255,0.95)', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}) },
+  coinCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14, marginTop: 10, borderRadius: 20, borderWidth: 1, backgroundColor: C.dark ? C.card + 'eb' : 'rgba(255,255,255,0.8)', borderColor: C.dark ? C.line : C.line, ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}) },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line },
   rank: { color: C.mute, fontSize: 18, fontWeight: '800', width: 30 },
   sym: { color: C.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.3 },
