@@ -554,17 +554,23 @@ function liveStatus(row) {
 }
 const fmtHM = t => { try { return new Date(t).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
 // Na górze pulpitu: najlepsze zielone scenariusze teraz (ze wszystkich horyzontów)
-function GreenHero({ greenRows, onPick, onAll }) {
+function GreenHero({ greenRows, onPick }) {
+  const [more, setMore] = useState(false);
   const all = HORIZONS.flatMap(([k, t]) => (greenRows[k] || []).map(r => ({ ...r, k, t }))).sort((a, b) => b.d.p - a.d.p);
   return (
     <View style={[s.card, { borderColor: all.length ? C.up + '88' : C.line }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: all.length ? C.up : C.mute }} />
         <Text style={{ color: C.text, fontSize: 17, fontWeight: '800', flex: 1 }}>Zielone teraz: {all.length}</Text>
-        {all.length > 3 ? <TouchableOpacity onPress={onAll}><Text style={{ color: C.accent, fontWeight: '700' }}>Wszystkie ›</Text></TouchableOpacity> : null}
+        {all.length > 3 ? (
+          <TouchableOpacity onPress={() => setMore(!more)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Text style={{ color: C.accent, fontWeight: '700' }}>{more ? 'Zwiń' : `Wszystkie (${all.length})`}</Text>
+            <Ionicons name={more ? 'chevron-up' : 'chevron-down'} size={16} color={C.accent} />
+          </TouchableOpacity>
+        ) : null}
       </View>
       {!all.length ? <Text style={s.small}>Teraz żaden coin nie spełnia wszystkich warunków na żadnym horyzoncie. Nowy skan co godzinę.</Text> : null}
-      {all.slice(0, 3).map(r => {
+      {(more ? all : all.slice(0, 3)).map(r => {
         const lg = r.d.dir === 'LONG';
         return (
           <TouchableOpacity key={r.k + r.coin.ex + r.coin.sym} onPress={() => onPick(r.coin, r.k)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
@@ -1849,7 +1855,7 @@ function AppMain() {
             <Text style={{ color: C.mute, fontSize: 22 }}>›</Text>
           </TouchableOpacity>
         ) : null}
-        {tab === 'top' && data ? <GreenHero greenRows={greenRows} onPick={(c, k) => { setIv(k); setSel(c); }} onAll={() => toList()} /> : null}
+        {tab === 'top' && data ? <GreenHero greenRows={greenRows} onPick={(c, k) => { setIv(k); setSel(c); }} /> : null}
         {tab === 'top' ? <DashHead /> : null}
         {tab === 'top' ? <ResultsWidget onOpen={() => setTab('results')} /> : null}
         {tab === 'top' ? <QuickActions onLong={() => { setDir('long'); toList(); }} onShort={() => { setDir('short'); toList(); }} onResults={() => setTab('results')} onGuide={() => setTab('guide')} /> : null}
