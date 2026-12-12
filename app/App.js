@@ -1325,7 +1325,8 @@ function Tile({ icon, color, title, children, onPress }) {
     </TouchableOpacity>
   );
 }
-function TileGrid({ coins, greenN, generatedAt, onHorizon }) {
+function TileGrid({ coins, greenN, greenRows, generatedAt, onHorizon, onPickGreen }) {
+  const [showG, setShowG] = useState(false);
   const u = uniqBase(coins).filter(c => c.qv >= 1e6);
   const up = u.filter(c => c.chg > 0).length, share = u.length ? up / u.length : 0;
   const bt = E.btcTrendOf(coins, '1h');
@@ -1369,8 +1370,11 @@ function TileGrid({ coins, greenN, generatedAt, onHorizon }) {
         </Tile>
       </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Tile icon="checkmark-circle" color={C.up} title="Zielone teraz">
-          <Text style={big}>{totG}</Text>
+        <Tile icon="checkmark-circle" color={C.up} title="Zielone teraz" onPress={() => setShowG(!showG)}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={big}>{totG}</Text>
+            <Ionicons name={showG ? 'chevron-up' : 'chevron-down'} size={18} color={C.mute} />
+          </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
             {HORIZONS.map(([k, t]) => (
               <TouchableOpacity key={k} onPress={() => onHorizon(k)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: greenN[k] ? C.up + '26' : C.card2 }}>
@@ -1385,6 +1389,33 @@ function TileGrid({ coins, greenN, generatedAt, onHorizon }) {
           <Text style={[s.meta, { marginTop: 6 }]}>{mins === null ? '' : `ostatni ${mins} min temu`}</Text>
         </Tile>
       </View>
+      {showG ? (
+        <View style={[s.card, { marginTop: 0 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+            <Text style={{ color: C.mute, fontSize: 15, fontWeight: '600' }}>Zielone scenariusze teraz</Text>
+            <TouchableOpacity onPress={() => setShowG(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}><Ionicons name="close" size={20} color={C.mute} /></TouchableOpacity>
+          </View>
+          {!totG ? <Text style={s.meta}>Teraz żaden coin nie spełnia wszystkich warunków. Zajrzyj po następnym skanie.</Text> : null}
+          {HORIZONS.map(([k, t]) => (greenRows[k] || []).map(r => {
+            const lg = r.d.dir === 'long', cat = E.CATS[catKey(r.coin)] || E.CATS.other;
+            return (
+              <TouchableOpacity key={k + r.coin.ex + r.coin.sym} onPress={() => onPickGreen(r.coin, k)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9 }}>
+                <IconCircle text={r.coin.base.slice(0, 3)} color={cat.color} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{r.coin.base}</Text>
+                  <Text style={s.meta}>{t} · {cat.label}</Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={{ color: lg ? C.up : C.down, fontSize: 13, fontWeight: '800' }}>{lg ? '▲ LONG' : '▼ SHORT'}</Text>
+                  <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{pct0(r.d.p)}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={C.mute} />
+              </TouchableOpacity>
+            );
+          }))}
+          {totG ? <Text style={[s.meta, { marginTop: 6 }]}>% = szansa scenariusza wg statystyki · dotknij, żeby zobaczyć cel i stop</Text> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -1590,7 +1621,8 @@ function AppMain() {
     return [['all', 'Wszystkie', coins.length], ...Object.keys(E.CATS).filter(k => n[k]).map(k => [k, E.CATS[k].label, n[k]])];
   }, [coins]);
   const coinsCat = useMemo(() => (catF === 'all' ? coins : coins.filter(c => catKey(c) === catF)), [coins, catF]);
-  const greenN = useMemo(() => { const o = {}; for (const [k] of HORIZONS) o[k] = E.rankTop(coinsCat, k, dir, 10, 'big', { rules: 2, btcTrend: E.btcTrendOf(coins, k) }).filter(r => r.tier === 0).length; return o; }, [coinsCat, coins, dir]);
+  const greenRows = useMemo(() => { const o = {}; for (const [k] of HORIZONS) o[k] = E.rankTop(coinsCat, k, dir, 10, 'big', { rules: 2, btcTrend: E.btcTrendOf(coins, k) }).filter(r => r.tier === 0); return o; }, [coinsCat, coins, dir]);
+  const greenN = useMemo(() => { const o = {}; for (const k in greenRows) o[k] = greenRows[k].length; return o; }, [greenRows]);
   const top = useMemo(() => E.rankTop(coinsCat, iv, dir, 10, mode, { rules: 2, btcTrend: E.btcTrendOf(coins, iv) }), [coinsCat, coins, iv, dir, mode]);
   const horizonTxt = E.CFG[iv].horizonTxt;
 
@@ -1672,7 +1704,7 @@ function AppMain() {
         {tab === 'top' ? <DashHead /> : null}
         {tab === 'top' ? <ResultsWidget onOpen={() => setTab('results')} /> : null}
         {tab === 'top' ? <QuickActions onLong={() => { setDir('long'); toList(); }} onShort={() => { setDir('short'); toList(); }} onResults={() => setTab('results')} onGuide={() => setTab('guide')} /> : null}
-        {tab === 'top' && data ? <TileGrid coins={coins} greenN={greenN} generatedAt={data.generatedAt} onHorizon={k => { setIv(k); toList(); }} /> : null}
+        {tab === 'top' && data ? <TileGrid coins={coins} greenN={greenN} greenRows={greenRows} onPickGreen={(c, k) => { setIv(k); setSel(c); }} generatedAt={data.generatedAt} onHorizon={k => { setIv(k); toList(); }} /> : null}
         {tab === 'top' ? <MarketWidget coins={coins} onPick={c => setSel(c)} onAll={() => setTab('all')} /> : null}
         {tab === 'top' ? <MoversWidget coins={coins} onPick={c => setSel(c)} /> : null}
         {tab === 'top' ? <SectorsWidget coins={coins} onCat={k => { setCatF(k); toList(); }} /> : null}

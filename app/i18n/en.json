@@ -688,5 +688,8 @@
  " · zielone: ": " · green: ",
  " · skan za ": " · next scan in ",
  "na plusie · BTC:": "up · BTC:",
- "· zielone:": "· green:"
+ "· zielone:": "· green:",
+ "Zielone scenariusze teraz": "Green scenarios now",
+ "Teraz żaden coin nie spełnia wszystkich warunków. Zajrzyj po następnym skanie.": "No coin meets all the conditions right now. Check again after the next scan.",
+ "% = szansa scenariusza wg statystyki · dotknij, żeby zobaczyć cel i stop": "% = scenario chance from the statistics · tap to see target and stop"
 }
