@@ -1833,17 +1833,18 @@ function AppMain() {
   const age = data && data.generatedAt ? (Date.now() - new Date(data.generatedAt)) / 36e5 : 0;
 
   if (!consent) return <Consent onAccept={() => { saveConsent(); setConsent(true); }} />;
-  useEffect(() => { if (!sel && !botView) setHash(tab === 'top' ? '' : tab); }, [tab, sel, botView]);
-  const linkDone = useRef(false);
+  const pendingLink = useRef(undefined);
+  if (pendingLink.current === undefined) pendingLink.current = readCoinLink();
+  useEffect(() => { if (!sel && !botView && !pendingLink.current) setHash(tab === 'top' ? '' : tab); }, [tab, sel, botView]);
   useEffect(() => {
-    if (linkDone.current || !coins.length) return;
-    const l = readCoinLink(); if (!l) { linkDone.current = true; return; }
+    const l = pendingLink.current;
+    if (!l || !coins.length || !data) return;
+    pendingLink.current = null;
     const cands = coins.filter(c => c.base === l.base || E.cleanBase(c.base) === l.base);
-    if (!cands.length) return;
-    linkDone.current = true;
+    if (!cands.length) { setHash(''); return; }
     if (l.iv) setIv(l.iv);
     setSel(cands.find(c => c.ex === 'binance') || cands[0]);
-  }, [coins]);
+  }, [coins, data]);
   if (botView) return <SafeAreaView style={s.root}><BotScreen onBack={() => { try { location.hash = ''; } catch (e) { } setBotView(false); }} /></SafeAreaView>;
 
   if (sel) {
