@@ -66,7 +66,7 @@ const THEMES = {
   },
   graphite: {
     name: 'Grafitowy', dark: true,
-    bg: '#1c1c1f', card: '#2a2a2e', card2: '#35353a', line: '#404046', text: '#f4f4f5', mute: '#a1a1aa',
+    bg: '#34353a', card: '#43444a', card2: '#4e4f56', line: '#5b5c63', text: '#f7f7f8', mute: '#c4c5cc',
     up: '#22c55e', down: '#ef4444', side: '#a1a1aa', accent: '#e4e4e7', warn: '#f59e0b', violet: '#a78bfa',
   },
   white: {
@@ -903,8 +903,9 @@ const WALLS = [
 ];
 // Kolory: [id, nazwa, motyw, tło] – rząd ciemnych i rząd jasnych
 // Srebrny: delikatne, chłodne srebro z jasnym odblaskiem
+WALLS.push(['pure', 'Biały', 'light', 'linear-gradient(180deg, #ffffff 0%, #f5f5f6 100%)', '#ffffff']);
 WALLS.push(['silver', 'Srebrny', 'light', 'radial-gradient(120% 55% at 90% 0%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0) 60%), radial-gradient(90% 50% at 0% 70%, rgba(161,161,170,0.35) 0%, rgba(161,161,170,0) 70%), linear-gradient(165deg, #f4f4f6 0%, #e2e4e8 50%, #cdd0d6 100%)', '#e2e4e8']);
-const COLORS = [['navy', 'Granatowy', 'navy', 'default'], ['black', 'Czarny', 'black', 'default'], ['graphite', 'Grafitowy', 'graphite', 'default'], ['white', 'Biały', 'white', 'default'], ['pastel', 'Pastel', 'white', 'pastel'], ['silver', 'Srebrny', 'white', 'silver']];
+const COLORS = [['navy', 'Granatowy', 'navy', 'default'], ['black', 'Czarny', 'black', 'default'], ['graphite', 'Grafitowy', 'graphite', 'default'], ['white', 'Biały', 'white', 'pure'], ['pastel', 'Pastel', 'white', 'pastel'], ['silver', 'Srebrny', 'white', 'silver']];
 const readWall = () => { try { const w = localStorage.getItem(WALL_KEY); return WALLS.some(x => x[0] === w) ? w : 'default'; } catch (e) { return 'default'; } };
 const wallCss = w => ({ backgroundImage: w[3], backgroundSize: w[5] || 'cover', backgroundPosition: w[6] || 'center', backgroundRepeat: w[5] && w[5].includes('px') ? 'repeat' : 'no-repeat' });
 const wallStyle = id => {
