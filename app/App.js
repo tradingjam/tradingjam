@@ -465,7 +465,7 @@ const GUIDE = [
   ['Czego aplikacja NIE robi', 'Nie zna przyszłości i nie gwarantuje zysku. Nie uwzględnia wiadomości, ogłoszeń ani manipulacji. Nie zna Twojej sytuacji finansowej, celów ani doświadczenia i nie wskazuje, co powinieneś kupić lub sprzedać. Pokazuje statystykę z przeszłości – decyzja i ryzyko są zawsze po Twojej stronie.'],
   ['Zastrzeżenia prawne', 'Treści w aplikacji mają charakter wyłącznie informacyjny i edukacyjny. Nie stanowią porady inwestycyjnej, doradztwa w zakresie kryptoaktywów, rekomendacji inwestycyjnej ani oferty w rozumieniu przepisów prawa, w tym rozporządzeń MiCA i MAR. Nie są spersonalizowane. Wyniki historyczne nie gwarantują przyszłych wyników. Handel kryptoaktywami, zwłaszcza z dźwignią, wiąże się z wysokim ryzykiem utraty całości zainwestowanych środków. Przed podjęciem decyzji rozważ skorzystanie z porady licencjonowanego doradcy.'],
 ];
-const CONTACT_IG = 'https://instagram.com/czny_';
+const CONTACT_EMAIL = 'tradingjam.contact@gmail.com';
 function Support() {
   const [copied, setCopied] = useState('');
   const copy = async () => {
@@ -505,11 +505,11 @@ function Support() {
         <P>Treści mają charakter wyłącznie informacyjny i edukacyjny. Nie są poradą inwestycyjną, rekomendacją ani ofertą (w tym w rozumieniu MiCA i MAR). Wyniki z przeszłości nie gwarantują przyszłych. Handel kryptoaktywami, zwłaszcza z dźwignią, wiąże się z wysokim ryzykiem utraty całości środków. Korzystasz na własną odpowiedzialność.</P>
       </Sec>
       <Sec icon="chatbubbles" title="Kontakt">
-        <P>Pytania, błędy, pomysły – napisz na Instagramie.</P>
-        <TouchableOpacity onPress={() => { try { Linking.openURL(CONTACT_IG); } catch (e) { } }} activeOpacity={0.8}
+        <P>Pytania, błędy, pomysły – napisz e-mail.</P>
+        <TouchableOpacity onPress={() => { try { Linking.openURL('mailto:' + CONTACT_EMAIL + '?subject=TradingJam'); } catch (e) { } }} activeOpacity={0.8}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 14, height: 40, borderRadius: 20, backgroundColor: C.accent }}>
-          <Ionicons name="logo-instagram" size={18} color={C.bg} />
-          <Text style={{ color: C.bg, fontWeight: '800' }}>@czny_</Text>
+          <Ionicons name="mail" size={18} color={C.bg} />
+          <Text style={{ color: C.bg, fontWeight: '800' }} selectable>{CONTACT_EMAIL}</Text>
         </TouchableOpacity>
       </Sec>
       <Text style={[s.h2, { marginTop: 24 }]}>☕ Wesprzyj TradingJam</Text>
