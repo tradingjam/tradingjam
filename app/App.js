@@ -1161,7 +1161,7 @@ function BotScreen({ onBack }) {
   );
 }
 
-export default function App() {
+function AppMain() {
   const [theme, setThemeState] = useState(readTheme());
   applyTheme(theme);
   const setTheme = t => { saveTheme(t); setThemeState(t); };
@@ -1475,3 +1475,34 @@ const makeStyles = () => StyleSheet.create({
   tabBtn: { flex: 1, alignItems: 'center', paddingTop: 12, paddingBottom: 10 },
 });
 let s = makeStyles();
+
+
+// ---------- Ekran powitalny przy otwarciu (logo + napis, jak w aplikacjach bankowych) ----------
+function Splash({ onDone }) {
+  const logo = useRef(new Animated.Value(0)).current, cover = useRef(new Animated.Value(1)).current;
+  const nd = Platform.OS !== 'web';
+  useEffect(() => {
+    Animated.sequence([
+      Animated.timing(logo, { toValue: 1, duration: 450, useNativeDriver: nd }),
+      Animated.delay(650),
+      Animated.timing(cover, { toValue: 0, duration: 350, useNativeDriver: nd }),
+    ]).start(() => onDone());
+  }, []);
+  return (
+    <Animated.View pointerEvents="none" style={{ position: Platform.OS === 'web' ? 'fixed' : 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', opacity: cover }}>
+      <Animated.Image source={C.dark ? require('./assets/logo-white.png') : require('./assets/logo-dark.png')} resizeMode="contain"
+        style={{ width: 240, height: 48, opacity: logo, transform: [{ scale: logo.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }} />
+    </Animated.View>
+  );
+}
+
+export default function App() {
+  applyTheme(readTheme());
+  const [splash, setSplash] = useState(true);
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <AppMain />
+      {splash ? <Splash onDone={() => setSplash(false)} /> : null}
+    </View>
+  );
+}
