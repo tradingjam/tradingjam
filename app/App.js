@@ -905,23 +905,23 @@ function ColorCard({ c, on, onPress }) {
   const bg = w && w[3] ? (Platform.OS === 'web' ? { backgroundColor: w[4], ...wallCss(w) } : { backgroundColor: w[4] }) : { backgroundColor: t.bg };
   const light = !t.dark, dot = light ? 'rgba(60,60,80,0.25)' : 'rgba(255,255,255,0.22)';
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={{ alignItems: 'center', gap: 8 }}>
-      <View style={{ padding: 3, borderRadius: 26, borderWidth: 2, borderColor: on ? C.accent : 'transparent' }}>
-        <View style={[{ width: 104, height: 208, borderRadius: 20, overflow: 'hidden', padding: 9, justifyContent: 'space-between', borderWidth: 1, borderColor: C.line }, bg]}>
+    <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={{ flex: 1, alignItems: 'center', gap: 8 }}>
+      <View style={{ width: '100%', padding: 2, borderRadius: 18, borderWidth: 2, borderColor: on ? C.accent : 'transparent' }}>
+        <View style={[{ width: '100%', aspectRatio: 0.5, borderRadius: 14, overflow: 'hidden', padding: 6, justifyContent: 'space-between', borderWidth: 1, borderColor: C.line }, bg]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: dot }} />
-            <View style={{ width: 40, height: 13, borderRadius: 7, backgroundColor: dot }} />
-            <View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: dot }} />
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} />
+            <View style={{ width: 22, height: 8, borderRadius: 4, backgroundColor: dot }} />
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} />
           </View>
           <View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 7 }}>
-              {[0, 1, 2, 3].map(i => <View key={i} style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: dot }} />)}
+              {[0, 1, 2, 3].map(i => <View key={i} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dot }} />)}
             </View>
-            <View style={{ height: 76, borderRadius: 13, backgroundColor: light ? '#ffffff' : t.card }} />
+            <View style={{ height: 44, borderRadius: 8, backgroundColor: light ? '#ffffff' : t.card }} />
           </View>
         </View>
       </View>
-      <Text style={{ color: on ? C.text : C.mute, fontSize: 13.5, fontWeight: on ? '700' : '500' }}>{c[1]}</Text>
+      <Text style={{ color: on ? C.text : C.mute, fontSize: 12, fontWeight: on ? '700' : '500' }} numberOfLines={1}>{c[1]}</Text>
     </TouchableOpacity>
   );
 }
@@ -934,9 +934,9 @@ function Gallery({ wall, onWall, theme, onTheme, onClose }) {
         <Text style={{ flex: 1, textAlign: 'center', color: C.text, fontSize: 18, fontWeight: '700', marginRight: 46 }}>Wygląd</Text>
       </View>
       <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 18 }}>Kolor</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 12, paddingRight: 16 }}>
+      <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 12 }}>
         {COLORS.map(c => <ColorCard key={c[0]} c={c} on={cur && cur[0] === c[0]} onPress={() => { onTheme(c[2]); onWall(c[3]); }} />)}
-      </ScrollView>
+      </View>
       <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 16 }}>Język</Text>
       <View style={{ marginTop: 12 }}><LangPicker /></View>
     </View>
