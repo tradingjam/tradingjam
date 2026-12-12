@@ -1934,7 +1934,7 @@ function Splash({ onDone }) {
   }, []);
   return (
     <Animated.View pointerEvents="none" style={{ position: Platform.OS === 'web' ? 'fixed' : 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center', opacity: cover }}>
-      <Animated.Image source={require('./assets/logo-white.png')} resizeMode="contain"
+      <Animated.Image source={require('./assets/logo-splash.png')} resizeMode="contain"
         style={{ width: 260, height: 52, opacity: logo, transform: [{ scale: logo.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }} />
     </Animated.View>
   );
