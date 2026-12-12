@@ -731,5 +731,22 @@
  "otwarta · zamknięcie za ": "open · closes in ",
  "zamknięta · otwarcie za ": "closed · opens in ",
  "Sesje na świecie": "World sessions",
- "Krypto działa 24/7, ale ruch i zmienność rosną, gdy otwiera się Europa i USA.": "Crypto trades 24/7, but activity and volatility rise when Europe and the US open."
+ "Krypto działa 24/7, ale ruch i zmienność rosną, gdy otwiera się Europa i USA.": "Crypto trades 24/7, but activity and volatility rise when Europe and the US open.",
+ "Zorza": "Aurora",
+ "Zachód słońca": "Sunset",
+ "Ocean": "Ocean",
+ "Las": "Forest",
+ "Lawa": "Lava",
+ "Grafit": "Graphite",
+ "Neon": "Neon",
+ "Fale": "Waves",
+ "Gwiazdy": "Stars",
+ "Tęcza": "Rainbow",
+ "Jedwab": "Silk",
+ "Mięta": "Mint",
+ "Róż": "Rose",
+ "Piasek": "Sand",
+ "Niebo": "Sky",
+ "Ciemne": "Dark",
+ "Jasne": "Light"
 }

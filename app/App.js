@@ -785,7 +785,7 @@ function Detail({ coin, iv0, mode0, onBack }) {
     <ScrollView contentContainerStyle={s.page}>
       <TouchableOpacity onPress={onBack} style={{ marginBottom: 10 }}><Text style={{ color: C.accent, fontSize: 16 }}>‹ Wróć</Text></TouchableOpacity>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Text style={s.title}>{coin.base}</Text><FavStar base={coin.base} /><CatBadge coin={coin} /><ExBadges coin={coin} /><ExtremeBadge coin={coin} /><LiquidityBadge coin={coin} /><RegimeBadge a={a && !a.error ? a : null} />
+        <Text style={s.title}>{coin.base}</Text><CatBadge coin={coin} /><ExBadges coin={coin} /><ExtremeBadge coin={coin} /><LiquidityBadge coin={coin} /><RegimeBadge a={a && !a.error ? a : null} />
       </View>
       <Text style={s.small}>{fmtPrice(coin.price)} $ · 24h <Text style={{ color: coin.chg >= 0 ? C.up : C.down }}>{sgn(coin.chg)}</Text> · wol. {fmtVol(coin.qv)}</Text>
       {E.isExtreme(coin) ? (
@@ -886,6 +886,9 @@ function LangPicker() {
 const WALL_KEY = 'tj_wall_v1';
 const svgBg = svg => `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
 const LINES_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800">' + [['#22c55e', 0], ['#3b82f6', 40], ['#1d4ed8', 80], ['#4ade80', 120], ['#6366f1', 160]].map(([c, o]) => `<path d="M-40 ${160 + o} C 80 ${40 + o}, 200 ${380 + o}, 440 ${200 + o} S 300 ${560 + o}, -40 ${520 + o}" fill="none" stroke="${c}" stroke-width="2.2" opacity="0.8"/>`).join('') + '</svg>';
+const GRID_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a855f7" stop-opacity="0"/><stop offset="1" stop-color="#ec4899" stop-opacity="0.9"/></linearGradient></defs>' + Array.from({ length: 9 }, (_, i) => `<line x1="${200 + (i - 4) * 18}" y1="520" x2="${200 + (i - 4) * 140}" y2="800" stroke="url(#g)" stroke-width="1.5"/>`).join('') + Array.from({ length: 7 }, (_, i) => `<line x1="0" y1="${520 + i * i * 7}" x2="400" y2="${520 + i * i * 7}" stroke="#ec4899" stroke-opacity="${0.25 + i * 0.1}" stroke-width="1.5"/>`).join('') + '</svg>';
+const WAVES_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800">' + Array.from({ length: 14 }, (_, i) => `<path d="M-20 ${430 + i * 22} C 90 ${380 + i * 22}, 220 ${500 + i * 22}, 420 ${420 + i * 22}" fill="none" stroke="${i % 2 ? '#38bdf8' : '#6366f1'}" stroke-opacity="${0.15 + i * 0.04}" stroke-width="1.6"/>`).join('') + '</svg>';
+const STARS_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800">' + Array.from({ length: 90 }, (_, i) => { const x = (i * 97) % 400, y = (i * 173) % 800, r = (i % 7 === 0) ? 1.6 : (i % 3 === 0 ? 1 : 0.6); return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity="${0.35 + (i % 5) * 0.13}"/>`; }).join('') + '</svg>';
 const WALLS = [
   ['default', 'Domyślne', null, null, '#0b0f17'],
   ['glow', 'Blask', 'dark', 'linear-gradient(180deg, #01014f 0%, #0710b5 42%, #2f3fd6 70%, #8189e4 100%)', '#0710b5'],
@@ -896,6 +899,21 @@ const WALLS = [
   ['lines', 'Linie', 'dark', svgBg(LINES_SVG), '#000000', 'cover', 'center'],
   ['particles', 'Cząsteczki', 'light', 'radial-gradient(circle, rgba(30,30,50,.55) 1px, transparent 1.7px), radial-gradient(circle, rgba(30,30,50,.35) 1.4px, transparent 2px), linear-gradient(180deg, #eceefc 0%, #dcdff5 100%)', '#e4e6f8', '37px 43px, 59px 67px, 100% 100%', '0 0, 17px 21px, 0 0'],
   ['minimal', 'Minimalizm', 'light', 'linear-gradient(#fff, #fff)', '#ffffff'],
+  ['aurora', 'Zorza', 'dark', 'radial-gradient(70% 35% at 30% 25%, rgba(34,197,94,0.75) 0%, rgba(34,197,94,0) 70%), radial-gradient(60% 40% at 75% 35%, rgba(139,92,246,0.7) 0%, rgba(139,92,246,0) 70%), radial-gradient(50% 30% at 50% 55%, rgba(20,184,166,0.5) 0%, rgba(20,184,166,0) 70%), linear-gradient(180deg, #020617 0%, #04101f 100%)', '#04101f'],
+  ['sunset', 'Zachód słońca', 'dark', 'linear-gradient(180deg, #1e1b4b 0%, #6d28d9 35%, #db2777 65%, #f97316 88%, #fbbf24 100%)', '#6d28d9'],
+  ['ocean', 'Ocean', 'dark', 'radial-gradient(80% 40% at 50% 0%, rgba(56,189,248,0.45) 0%, rgba(56,189,248,0) 70%), linear-gradient(180deg, #0c4a6e 0%, #082f49 50%, #020617 100%)', '#082f49'],
+  ['forest', 'Las', 'dark', 'radial-gradient(60% 40% at 20% 15%, rgba(132,204,22,0.35) 0%, rgba(132,204,22,0) 70%), linear-gradient(170deg, #14532d 0%, #052e16 55%, #021208 100%)', '#052e16'],
+  ['lava', 'Lawa', 'dark', 'radial-gradient(90% 40% at 50% 100%, rgba(249,115,22,0.85) 0%, rgba(220,38,38,0.5) 35%, rgba(0,0,0,0) 70%), linear-gradient(180deg, #0a0a0a 0%, #1c0606 100%)', '#1c0606'],
+  ['graphite', 'Grafit', 'dark', 'radial-gradient(80% 50% at 80% 10%, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 60%), linear-gradient(160deg, #3f3f46 0%, #18181b 55%, #09090b 100%)', '#18181b'],
+  ['neon', 'Neon', 'dark', svgBg(GRID_SVG) + ', radial-gradient(60% 25% at 50% 64%, rgba(236,72,153,0.55) 0%, rgba(236,72,153,0) 70%), linear-gradient(180deg, #0b0221 0%, #1e0b3a 60%, #2a0a3d 100%)', '#1e0b3a', 'cover, 100% 100%, 100% 100%', 'center, center, center'],
+  ['waves', 'Fale', 'dark', svgBg(WAVES_SVG) + ', linear-gradient(180deg, #0b1026 0%, #111a3d 100%)', '#111a3d', 'cover, 100% 100%', 'center, center'],
+  ['night', 'Gwiazdy', 'dark', svgBg(STARS_SVG) + ', radial-gradient(80% 50% at 50% 110%, rgba(99,102,241,0.55) 0%, rgba(99,102,241,0) 70%), linear-gradient(180deg, #020617 0%, #0b1033 100%)', '#0b1033', 'cover, 100% 100%, 100% 100%', 'center, center, center'],
+  ['mesh', 'Tęcza', 'dark', 'radial-gradient(50% 35% at 15% 20%, #f472b6 0%, rgba(244,114,182,0) 70%), radial-gradient(50% 35% at 85% 30%, #60a5fa 0%, rgba(96,165,250,0) 70%), radial-gradient(55% 40% at 30% 75%, #a78bfa 0%, rgba(167,139,250,0) 70%), radial-gradient(50% 35% at 85% 85%, #34d399 0%, rgba(52,211,153,0) 70%), linear-gradient(180deg, #312e81 0%, #1e1b4b 100%)', '#312e81'],
+  ['silk', 'Jedwab', 'light', 'radial-gradient(120% 60% at 100% 0%, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0) 55%), radial-gradient(90% 50% at 0% 60%, rgba(148,163,184,0.55) 0%, rgba(148,163,184,0) 70%), linear-gradient(160deg, #e2e8f0 0%, #cbd5e1 50%, #e5e7eb 100%)', '#e2e8f0'],
+  ['mint', 'Mięta', 'light', 'radial-gradient(70% 40% at 20% 10%, #a7f3d0 0%, rgba(167,243,208,0) 70%), linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%)', '#ecfdf5'],
+  ['rose', 'Róż', 'light', 'radial-gradient(70% 40% at 80% 10%, #fbcfe8 0%, rgba(251,207,232,0) 70%), linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%)', '#fff1f2'],
+  ['sand', 'Piasek', 'light', 'radial-gradient(70% 40% at 20% 15%, #fde68a 0%, rgba(253,230,138,0) 70%), linear-gradient(180deg, #fefce8 0%, #f5f0e1 100%)', '#fefce8'],
+  ['sky', 'Niebo', 'light', 'linear-gradient(180deg, #bae6fd 0%, #e0f2fe 45%, #f8fafc 100%)', '#e0f2fe'],
 ];
 const readWall = () => { try { const w = localStorage.getItem(WALL_KEY); return WALLS.some(x => x[0] === w) ? w : 'default'; } catch (e) { return 'default'; } };
 const wallCss = w => ({ backgroundImage: w[3], backgroundSize: w[5] || 'cover', backgroundPosition: w[6] || 'center', backgroundRepeat: w[5] && w[5].includes('px') ? 'repeat' : 'no-repeat' });
@@ -938,9 +956,14 @@ function Gallery({ wall, onWall, theme, onTheme, onClose }) {
         <Text style={{ flex: 1, textAlign: 'center', color: C.text, fontSize: 18, fontWeight: '700', marginRight: 46 }}>Wygląd</Text>
       </View>
       <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 18 }}>Tło</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 12, paddingRight: 16 }}>
-        {WALLS.map(w => <WallCard key={w[0]} w={w} on={wall === w[0]} onPress={() => onWall(w[0], w[2])} />)}
-      </ScrollView>
+      {[['dark', 'Ciemne'], ['light', 'Jasne']].map(([g, t]) => (
+        <View key={g}>
+          <Text style={{ color: C.mute, fontSize: 14, fontWeight: '700', marginTop: 10 }}>{t} · {WALLS.filter(w => (w[2] || 'dark') === g).length}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 10, paddingRight: 16 }}>
+            {WALLS.filter(w => (w[2] || 'dark') === g).map(w => <WallCard key={w[0]} w={w} on={wall === w[0]} onPress={() => onWall(w[0], w[2])} />)}
+          </ScrollView>
+        </View>
+      ))}
       <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginTop: 10 }}>Tryb</Text>
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 14 }}>
         {modes.map(([k, t, ic]) => (
@@ -1275,7 +1298,7 @@ const FOLD_KEY = 'tj_fold_v1'; const foldSubs = new Set(); let foldMem = {};
 function readFold() { try { if (globalThis.localStorage) return JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { } return foldMem; }
 function writeFold(o) { foldMem = o; try { globalThis.localStorage && localStorage.setItem(FOLD_KEY, JSON.stringify(o)); } catch (e) { } foldSubs.forEach(f => f(o)); }
 function useFolds() { const [o, setO] = useState(readFold); useEffect(() => { foldSubs.add(setO); return () => { foldSubs.delete(setO); }; }, []); return o; }
-const WIDGET_IDS = ['results', 'tiles', 'watch', 'market', 'movers', 'rsi', 'funding', 'volume', 'sectors', 'sessions'];
+const WIDGET_IDS = ['results', 'tiles', 'market', 'movers', 'sectors'];
 function FoldBtn({ id }) {
   const f = useFolds(), open = !f[id];
   return (
@@ -1569,158 +1592,6 @@ function SectorsWidget({ coins, onCat }) {
   );
 }
 
-// ---------- Ulubione (zapamiętane na urządzeniu) ----------
-const FAV_KEY = 'tj_fav_v1'; const favSubs = new Set(); let favMem = [];
-function readFav() { try { if (globalThis.localStorage) return JSON.parse(localStorage.getItem(FAV_KEY) || '[]') || []; } catch (e) { } return favMem; }
-function toggleFav(base) { const f = readFav(); const n = f.includes(base) ? f.filter(x => x !== base) : [...f, base]; favMem = n; try { globalThis.localStorage && localStorage.setItem(FAV_KEY, JSON.stringify(n)); } catch (e) { } favSubs.forEach(fn => fn(n)); }
-function useFav() { const [f, setF] = useState(readFav); useEffect(() => { favSubs.add(setF); return () => { favSubs.delete(setF); }; }, []); return f; }
-function FavStar({ base }) {
-  const on = useFav().includes(base);
-  return (
-    <TouchableOpacity onPress={() => toggleFav(base)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel="Ulubione"
-      style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: C.card2 }}>
-      <Ionicons name={on ? 'star' : 'star-outline'} size={19} color={on ? '#f5b301' : C.mute} />
-    </TouchableOpacity>
-  );
-}
-function CoinRow({ c, right, sub, onPick }) {
-  const cat = E.CATS[catKey(c)] || E.CATS.other;
-  return (
-    <TouchableOpacity onPress={() => onPick(c)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9 }}>
-      <IconCircle text={c.base.slice(0, 3)} color={cat.color} />
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{c.base}</Text>
-        <Text style={s.meta} numberOfLines={1}>{sub !== undefined ? sub : `${cat.label} · ${fmtVol(c.qv)}`}</Text>
-      </View>
-      {right}
-    </TouchableOpacity>
-  );
-}
-const PriceChg = ({ c }) => (
-  <View style={{ alignItems: 'flex-end' }}>
-    <Text style={{ color: C.text, fontSize: 15, fontWeight: '600' }}>{fmtPrice(c.price)} $</Text>
-    <Text style={{ color: c.chg >= 0 ? C.up : C.down, fontSize: 14, fontWeight: '700' }}>{c.chg >= 0 ? '▲' : '▼'} {Math.abs(c.chg).toFixed(2)}%</Text>
-  </View>
-);
-function Seg({ items, value, onChange }) {
-  return (
-    <View style={{ flexDirection: 'row', backgroundColor: C.card2, borderRadius: 999, padding: 3 }}>
-      {items.map(([k, t]) => (
-        <TouchableOpacity key={k} onPress={() => onChange(k)} style={{ paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, backgroundColor: value === k ? (C.dark ? C.line : '#fff') : 'transparent' }}>
-          <Text style={{ color: value === k ? C.text : C.mute, fontSize: 12.5, fontWeight: '700' }}>{t}</Text>
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-}
-function WatchWidget({ coins, onPick, onSearch }) {
-  const fav = useFav(), open = !useFolds().watch;
-  const u = uniqBase(coins), list = fav.map(b => u.find(c => c.base === b)).filter(Boolean);
-  return (
-    <View style={s.card}>
-      <WidgetHead id="watch" title="Obserwowane" />
-      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{list.length ? list.slice(0, 4).map(c => `${c.base} ${c.chg >= 0 ? '▲' : '▼'}${Math.abs(c.chg).toFixed(1)}%`).join('   ') : 'Brak obserwowanych'}</Text> : null}
-      {open && list.map(c => <CoinRow key={c.base} c={c} onPick={onPick} right={<PriceChg c={c} />} />)}
-      {open && !list.length ? (
-        <TouchableOpacity onPress={onSearch} activeOpacity={0.8} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
-          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card2, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="star-outline" size={20} color="#f5b301" /></View>
-          <Text style={[s.meta, { flex: 1 }]}>Dodaj coiny gwiazdką na karcie coina – pojawią się tutaj.</Text>
-        </TouchableOpacity>
-      ) : null}
-    </View>
-  );
-}
-function RsiWidget({ coins, onPick }) {
-  const [side, setSide] = useState('hi');
-  const open = !useFolds().rsi;
-  const rs = c => { const r = c.res && c.res['4h'] && c.res['4h'].raw; return r && typeof r.rsi === 'number' ? r.rsi : null; };
-  const u = uniqBase(coins).filter(c => c.qv >= 5e6 && rs(c) !== null);
-  const list = u.filter(c => (side === 'hi' ? rs(c) >= 70 : rs(c) <= 30)).sort((a, b) => (side === 'hi' ? rs(b) - rs(a) : rs(a) - rs(b))).slice(0, 5);
-  const nHi = u.filter(c => rs(c) >= 70).length, nLo = u.filter(c => rs(c) <= 30).length;
-  return (
-    <View style={s.card}>
-      <WidgetHead id="rsi" title="RSI (4h)" right={<Seg items={[['hi', `Wykupione ${nHi}`], ['lo', `Wyprzedane ${nLo}`]]} value={side} onChange={setSide} />} />
-      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>wykupione: {nHi} · wyprzedane: {nLo}</Text> : null}
-      {open && list.map(c => (
-        <CoinRow key={c.base} c={c} onPick={onPick} right={
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={{ color: side === 'hi' ? C.down : C.up, fontSize: 18, fontWeight: '800' }}>{Math.round(rs(c))}</Text>
-            <Text style={s.meta}>RSI</Text>
-          </View>} />
-      ))}
-      {open && !list.length ? <Text style={[s.meta, { marginTop: 4 }]}>Teraz brak coinów w tej strefie.</Text> : null}
-      {open ? <Text style={[s.meta, { marginTop: 6 }]}>RSI powyżej 70 = mocno rozgrzany, poniżej 30 = mocno wyprzedany. To nie sygnał sam w sobie.</Text> : null}
-    </View>
-  );
-}
-function FundingWidget({ coins, onPick }) {
-  const [side, setSide] = useState('pos');
-  const open = !useFolds().funding;
-  const u = uniqBase(coins.filter(c => typeof c.funding === 'number')).filter(c => c.qv >= 5e6);
-  if (!u.length) return null;
-  const list = [...u].sort((a, b) => (side === 'pos' ? b.funding - a.funding : a.funding - b.funding)).slice(0, 5);
-  const fmtF = f => `${f >= 0 ? '+' : '−'}${Math.abs(f * 100).toFixed(3)}%`;
-  return (
-    <View style={s.card}>
-      <WidgetHead id="funding" title="Funding" right={<Seg items={[['pos', 'Longi'], ['neg', 'Shorty']]} value={side} onChange={setSide} />} />
-      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{list.slice(0, 3).map(c => `${c.base} ${fmtF(c.funding)}`).join('   ')}</Text> : null}
-      {open && list.map(c => <CoinRow key={c.base} c={c} onPick={onPick} right={<Text style={{ color: c.funding >= 0 ? C.up : C.down, fontSize: 15, fontWeight: '800' }}>{fmtF(c.funding)}</Text>} />)}
-      {open ? <Text style={[s.meta, { marginTop: 6 }]}>Stawka co 8 godz. na kontraktach. Plus = longi płacą shortom (dużo chętnych na wzrost), minus = odwrotnie.</Text> : null}
-    </View>
-  );
-}
-function VolumeWidget({ coins, onPick }) {
-  const open = !useFolds().volume;
-  const list = uniqBase(coins).filter(c => !['USDC', 'FDUSD', 'USDE', 'DAI', 'TUSD'].includes(c.base)).sort((a, b) => b.qv - a.qv).slice(0, 5);
-  if (!list.length) return null;
-  const mx = list[0].qv;
-  return (
-    <View style={s.card}>
-      <WidgetHead id="volume" title="Największy obrót (24h)" />
-      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{list.slice(0, 4).map(c => c.base).join(' · ')}</Text> : null}
-      {open && list.map(c => (
-        <CoinRow key={c.base} c={c} onPick={onPick} sub={null} right={<PriceChg c={c} />} />
-      )).map((el, i) => (
-        <View key={list[i].base}>
-          {el}
-          <View style={{ height: 4, borderRadius: 2, backgroundColor: C.card2, marginLeft: 58, marginTop: -4, marginBottom: 4 }}>
-            <View style={{ width: `${Math.max(4, Math.round(list[i].qv / mx * 100))}%`, height: 4, borderRadius: 2, backgroundColor: C.accent }} />
-          </View>
-        </View>
-      ))}
-    </View>
-  );
-}
-const SESSIONS = [['Azja', 'Tokio', 0, 9], ['Europa', 'Londyn', 7, 16], ['USA', 'Nowy Jork', 13.5, 20]];
-function SessionsWidget() {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t); }, []);
-  const open = !useFolds().sessions;
-  const d = new Date(now), h = d.getUTCHours() + d.getUTCMinutes() / 60, wk = d.getUTCDay() === 0 || d.getUTCDay() === 6;
-  const rows = SESSIONS.map(([n, city, a, b]) => {
-    const on = !wk && h >= a && h < b;
-    const left = on ? b - h : (h < a ? a - h : 24 - h + a);
-    const hm = x => `${Math.floor(x)} h ${Math.round((x % 1) * 60)} min`;
-    return { n, city, on, txt: wk ? 'weekend – giełdy tradycyjne zamknięte' : on ? `otwarta · zamknięcie za ${hm(left)}` : `zamknięta · otwarcie za ${hm(left)}` };
-  });
-  return (
-    <View style={s.card}>
-      <WidgetHead id="sessions" title="Sesje na świecie" />
-      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{rows.map(r => `${r.n} ${r.on ? '●' : '○'}`).join('   ')}</Text> : null}
-      {open && rows.map(r => (
-        <View key={r.n} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 }}>
-          <IconCircle icon={r.on ? 'sunny' : 'moon'} color={r.on ? '#f59e0b' : '#475569'} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{r.n} <Text style={s.meta}>· {r.city}</Text></Text>
-            <Text style={s.meta}>{r.txt}</Text>
-          </View>
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: r.on ? C.up : C.line }} />
-        </View>
-      ))}
-      {open ? <Text style={[s.meta, { marginTop: 6 }]}>Krypto działa 24/7, ale ruch i zmienność rosną, gdy otwiera się Europa i USA.</Text> : null}
-    </View>
-  );
-}
 
 const TABS = [['top', 'TOP 10', 'trophy'], ['all', 'Wszystkie', 'list'], ['results', 'Wyniki', 'stats-chart'], ['guide', 'Poradnik', 'book'], ['support', 'Wsparcie', 'cafe']];
 function FloatingTabs({ tab, onChange }) {
@@ -1946,14 +1817,9 @@ function AppMain() {
         {tab === 'top' ? <ResultsWidget onOpen={() => setTab('results')} /> : null}
         {tab === 'top' ? <QuickActions onLong={() => { setDir('long'); toList(); }} onShort={() => { setDir('short'); toList(); }} onResults={() => setTab('results')} onGuide={() => setTab('guide')} /> : null}
         {tab === 'top' && data ? <TileGrid coins={coins} greenN={greenN} greenRows={greenRows} onPickGreen={(c, k) => { setIv(k); setSel(c); }} generatedAt={data.generatedAt} onHorizon={k => { setIv(k); toList(); }} /> : null}
-        {tab === 'top' ? <WatchWidget coins={coins} onPick={c => setSel(c)} onSearch={() => setTab('all')} /> : null}
         {tab === 'top' ? <MarketWidget coins={coins} onPick={c => setSel(c)} onAll={() => setTab('all')} /> : null}
         {tab === 'top' ? <MoversWidget coins={coins} onPick={c => setSel(c)} /> : null}
-        {tab === 'top' ? <RsiWidget coins={coins} onPick={c => setSel(c)} /> : null}
-        {tab === 'top' ? <FundingWidget coins={coins} onPick={c => setSel(c)} /> : null}
-        {tab === 'top' ? <VolumeWidget coins={coins} onPick={c => setSel(c)} /> : null}
         {tab === 'top' ? <SectorsWidget coins={coins} onCat={k => { setCatF(k); toList(); }} /> : null}
-        {tab === 'top' ? <SessionsWidget /> : null}
         {tab === 'guide' ? <Guide /> : tab === 'support' ? <Support /> : tab === 'results' ? <Results /> : <>
         <View onLayout={e => { listY.current = e.nativeEvent.layout.y; }}>
           <HorizonHero iv={iv} onChange={setIv} counts={greenN} />
