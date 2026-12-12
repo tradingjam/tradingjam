@@ -543,9 +543,50 @@ function Guide() {
 }
 
 // ---------- Wiersz TOP 10 ----------
-function TopRow({ rank, row, horizonTxt, onPress }) {
+// Status scenariusza z ceną na żywo: czy od skanu cena już doszła do celu albo stopu
+function liveStatus(row) {
+  const { coin, d, a } = row;
+  if (!d || !a || !coin || !coin.live || !(coin.price > 0)) return 'active';
+  const p = coin.price, L = d.dir === 'LONG';
+  if (L ? p >= d.target : p <= d.target) return 'target';
+  if (L ? p <= d.stop : p >= d.stop) return 'stop';
+  return 'active';
+}
+const fmtHM = t => { try { return new Date(t).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+// Na górze pulpitu: najlepsze zielone scenariusze teraz (ze wszystkich horyzontów)
+function GreenHero({ greenRows, onPick, onAll }) {
+  const all = HORIZONS.flatMap(([k, t]) => (greenRows[k] || []).map(r => ({ ...r, k, t }))).sort((a, b) => b.d.p - a.d.p);
+  return (
+    <View style={[s.card, { borderColor: all.length ? C.up + '88' : C.line }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: all.length ? C.up : C.mute }} />
+        <Text style={{ color: C.text, fontSize: 17, fontWeight: '800', flex: 1 }}>Zielone teraz: {all.length}</Text>
+        {all.length > 3 ? <TouchableOpacity onPress={onAll}><Text style={{ color: C.accent, fontWeight: '700' }}>Wszystkie ›</Text></TouchableOpacity> : null}
+      </View>
+      {!all.length ? <Text style={s.small}>Teraz żaden coin nie spełnia wszystkich warunków na żadnym horyzoncie. Nowy skan co godzinę.</Text> : null}
+      {all.slice(0, 3).map(r => {
+        const lg = r.d.dir === 'LONG';
+        return (
+          <TouchableOpacity key={r.k + r.coin.ex + r.coin.sym} onPress={() => onPick(r.coin, r.k)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
+            <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: (lg ? C.up : C.down) + '26' }}>
+              <Text style={{ color: lg ? C.up : C.down, fontWeight: '800', fontSize: 13 }}>{r.coin.base.slice(0, 3)}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{r.coin.base} <Text style={{ color: lg ? C.up : C.down, fontSize: 13 }}>{lg ? '▲ LONG' : '▼ SHORT'}</Text></Text>
+              <Text style={s.meta}>{r.t} · cel {sgn(r.d.movePct)} · stop {sgn(r.d.stopPct)}</Text>
+            </View>
+            <Text style={{ color: C.text, fontSize: 18, fontWeight: '800' }}>{pct0(r.d.p)}</Text>
+            <Ionicons name="chevron-forward" size={16} color={C.mute} />
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+function TopRow({ rank, row, horizonTxt, onPress, scanAt }) {
   const { coin, d } = row;
-  const dim = d.weak || d.tooWide || E.isExtreme(coin) || E.isIlliquid(coin) || !!(row.a && row.a.regime);
+  const st = liveStatus(row);
+  const dim = st !== 'active' || d.weak || d.tooWide || E.isExtreme(coin) || E.isIlliquid(coin) || !!(row.a && row.a.regime);
   const col = dim ? C.mute : dirColor(d.dir);
   const tile = (lbl, val, c) => (
     <View style={s.tile}><Text style={s.tileL}>{lbl}</Text><Text style={[s.tileV, { color: c }]}>{val}</Text></View>
@@ -566,6 +607,12 @@ function TopRow({ rank, row, horizonTxt, onPress }) {
           <Text style={[s.bigPct, { color: col }]}>{pct0(d.p)}</Text>
         </View>
       </View>
+      {st !== 'active' ? (
+        <View style={[s.box, { marginTop: 10, borderColor: st === 'stop' ? C.down : C.up, backgroundColor: (st === 'stop' ? C.down : C.up) + '1f' }]}>
+          <Text style={{ color: st === 'stop' ? C.down : C.up, fontWeight: '800' }}>{st === 'stop' ? '✗ Cena przekroczyła już stop' : '✓ Cena doszła już do celu'}</Text>
+          <Text style={s.small}>Scenariusz z ostatniego skanu jest nieaktualny – nie traktuj go jako aktywnego. Wynik pojawi się w zakładce Wyniki; nowy skan za mniej niż godzinę.</Text>
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', rowGap: 4, marginTop: 10 }}>
         <CatBadge coin={coin} /><ExBadges coin={coin} /><ExtremeBadge coin={coin} /><LiquidityBadge coin={coin} /><RegimeBadge a={row.a} /><BtcBadge dir={d.dir} h={horizonTxt} />
       </View>
@@ -577,7 +624,7 @@ function TopRow({ rank, row, horizonTxt, onPress }) {
       )}
       {d.auto && !d.tooWide ? <Text style={[s.meta, { color: C.accent, fontWeight: '700', marginTop: 6 }]}>Układ {E.MODE_RR[d.mode]}</Text> : null}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
-        <Text style={s.meta}>normalnie {pct0(d.hist)}{d.hiHit !== null && d.hiN >= 20 ? ` · trafność ${pct0(d.hiHit)}` : ''}</Text>
+        <Text style={s.meta}>{scanAt ? `skan ${fmtHM(scanAt)} · ` : ''}normalnie {pct0(d.hist)}{d.hiHit !== null && d.hiN >= 20 ? ` · trafność ${pct0(d.hiHit)}` : ''}</Text>
         {d.weak
           ? <Text style={[s.meta, { color: C.warn }]}>{weakShort(E.weakWhy(d))}</Text>
           : aboveBE(d) ? <Text style={[s.meta, { color: C.up, fontWeight: '700' }]}>✓ powyżej progu {pct0(breakEven(d))}</Text>
@@ -1321,34 +1368,49 @@ function IconCircle({ icon, color, text }) {
   );
 }
 function ResultsWidget({ onOpen }) {
-  const [h, setH] = useState(null);
-  useEffect(() => { if (!SERVER_ON) return; fetch(HISTORY_URL + '?t=' + Date.now()).then(r => (r.ok ? r.json() : [])).then(j => setH(Array.isArray(j) ? j : [])).catch(() => setH([])); }, []);
+  const [rs, setRs] = useState(2);
+  const [hs, setHs] = useState({});
+  useEffect(() => {
+    if (!SERVER_ON || hs[rs]) return;
+    fetch((rs === 2 ? HISTORY2_URL : HISTORY_URL) + '?t=' + Date.now()).then(r => (r.ok ? r.json() : [])).then(j => setHs(o => ({ ...o, [rs]: Array.isArray(j) ? j : [] }))).catch(() => setHs(o => ({ ...o, [rs]: [] })));
+  }, [rs]);
   const open = !useFolds().results;
-  if (!h) return null;
-  const rows = [['1h', '24 godz.', 'flash', '#5b8def'], ['4h', '3 dni', 'trending-up', '#8b5cf6'], ['1d', '14 dni', 'calendar', '#f97316']].map(([iv, t, ic, col]) => ({ iv, t, ic, col, st: E.historyStats(h, iv) }));
-  const tot = rows.reduce((a, r) => ({ w: a.w + r.st.win, l: a.l + r.st.loss, r: a.r + r.st.sumR }), { w: 0, l: 0, r: 0 });
-  if (!(tot.w + tot.l)) return null;
-  const money = tot.r * 10;
+  const h = hs[rs];
+  const rows = h ? [['1h', '24 godz.', 'flash', '#5b8def'], ['4h', '3 dni', 'trending-up', '#8b5cf6'], ['1d', '14 dni', 'calendar', '#f97316']].map(([iv, t, ic, col]) => ({ iv, t, ic, col, st: E.historyStats(h, iv) })) : [];
+  const fmtR = r => `${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}R`;
   return (
     <View style={s.card}>
-      <WidgetHead id="results" title="Wyniki modelu na żywo" onTitle={onOpen} />
-      {!open ? <Text style={[s.meta, { marginTop: 4 }]}><Text style={{ color: money >= 0 ? C.up : C.down, fontWeight: '800', fontSize: 15 }}>{money >= 0 ? '+' : '−'}{Math.abs(money).toFixed(0)} $</Text> · {pct0(tot.w / (tot.w + tot.l))} trafień</Text> : <TouchableOpacity activeOpacity={0.9} onPress={onOpen}>
-      <Text style={{ color: C.text, fontSize: 38, fontWeight: '900', letterSpacing: -1 }}>{money >= 0 ? '+' : '−'}{Math.abs(money).toFixed(0)} $</Text>
-      <Text style={{ color: C.mute, fontSize: 13, marginBottom: 6 }}><Text style={{ color: tot.w / (tot.w + tot.l) > 1 / 3 ? C.up : C.down, fontWeight: '700' }}>{tot.w / (tot.w + tot.l) > 1 / 3 ? '▲' : '▼'} {pct0(tot.w / (tot.w + tot.l))} trafień</Text> · ryzyko 10 $ na scenariusz · od 1.12</Text>
-      {rows.map(r => {
-        const m = r.st.sumR * 10;
-        return (
-          <View key={r.iv} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 }}>
-            <IconCircle icon={r.ic} color={r.col} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{r.t}</Text>
-              <Text style={s.meta}>{r.st.win + r.st.loss} rozliczonych · {r.st.hit === null ? '–' : pct0(r.st.hit) + ' trafień'}</Text>
-            </View>
-            <Text style={{ color: m >= 0 ? C.up : C.down, fontSize: 16, fontWeight: '700' }}>{m >= 0 ? '▲' : '▼'} {Math.abs(m).toFixed(0)} $</Text>
-          </View>
-        );
-      })}
-      </TouchableOpacity>}
+      <WidgetHead id="results" title="Wyniki modelu na żywo" onTitle={onOpen} right={<Seg items={[[2, 'Nowe reguły'], [1, 'Stare']]} value={rs} onChange={setRs} />} />
+      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{rows.map(r => `${r.t}: ${r.st.n ? fmtR(r.st.sumR) : '–'}`).join('   ')}</Text> : (
+        <TouchableOpacity activeOpacity={0.9} onPress={onOpen}>
+          <Text style={[s.meta, { marginBottom: 4 }]}>{rs === 2 ? 'Reguły od 9.12 (obecne)' : 'Reguły sprzed 9.12, scenariusze od 1.12'} · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R, cel = +2R)</Text>
+          {!h ? <ActivityIndicator color={C.accent} style={{ marginVertical: 12 }} /> : rows.map(r => {
+            const small = r.st.n < 30;
+            return (
+              <View key={r.iv} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 }}>
+                <IconCircle icon={r.ic} color={r.col} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{r.t}</Text>
+                  <Text style={s.meta}>{r.st.n} rozliczonych · {r.st.hit === null ? '–' : pct0(r.st.hit) + ' trafień'}{r.st.open ? ` · w toku ${r.st.open}` : ''}</Text>
+                  {small && r.st.n ? <Text style={[s.meta, { color: C.warn }]}>mała próba – wynik może być przypadkowy</Text> : null}
+                </View>
+                <Text style={{ color: !r.st.n ? C.mute : r.st.sumR >= 0 ? C.up : C.down, fontSize: 17, fontWeight: '800' }}>{r.st.n ? fmtR(r.st.sumR) : '–'}</Text>
+              </View>
+            );
+          })}
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+function Seg({ items, value, onChange }) {
+  return (
+    <View style={{ flexDirection: 'row', backgroundColor: C.card2, borderRadius: 999, padding: 3 }}>
+      {items.map(([k, t]) => (
+        <TouchableOpacity key={String(k)} onPress={() => onChange(k)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: value === k ? (C.dark ? C.line : '#fff') : 'transparent' }}>
+          <Text style={{ color: value === k ? C.text : C.mute, fontSize: 12, fontWeight: '700' }}>{t}</Text>
+        </TouchableOpacity>
+      ))}
     </View>
   );
 }
@@ -1705,9 +1767,9 @@ function AppMain() {
     return [['all', 'Wszystkie', coins.length], ...Object.keys(E.CATS).filter(k => n[k]).map(k => [k, E.CATS[k].label, n[k]])];
   }, [coins]);
   const coinsCat = useMemo(() => (catF === 'all' ? coins : coins.filter(c => catKey(c) === catF)), [coins, catF]);
-  const greenRows = useMemo(() => { const o = {}; for (const [k] of HORIZONS) o[k] = E.rankTop(coinsCat, k, dir, 10, 'big', { rules: 2, btcTrend: E.btcTrendOf(coins, k) }).filter(r => r.tier === 0); return o; }, [coinsCat, coins, dir]);
+  const greenRows = useMemo(() => { const o = {}; for (const [k] of HORIZONS) o[k] = E.rankTop(coinsCat, k, dir, 10, 'big', { rules: 2, btcTrend: E.btcTrendOf(coins, k) }).filter(r => r.tier === 0 && liveStatus(r) === 'active'); return o; }, [coinsCat, coins, dir]);
   const greenN = useMemo(() => { const o = {}; for (const k in greenRows) o[k] = greenRows[k].length; return o; }, [greenRows]);
-  const top = useMemo(() => E.rankTop(coinsCat, iv, dir, 10, mode, { rules: 2, btcTrend: E.btcTrendOf(coins, iv) }), [coinsCat, coins, iv, dir, mode]);
+  const top = useMemo(() => { const t = E.rankTop(coinsCat, iv, dir, 10, mode, { rules: 2, btcTrend: E.btcTrendOf(coins, iv) }); const done = t.filter(r => liveStatus(r) !== 'active'); return [...t.filter(r => liveStatus(r) === 'active'), ...done.map(r => ({ ...r, tier: Math.max(1, r.tier) }))]; }, [coinsCat, coins, iv, dir, mode]);
   const horizonTxt = E.CFG[iv].horizonTxt;
 
   const filtered = useMemo(() => {
@@ -1787,6 +1849,7 @@ function AppMain() {
             <Text style={{ color: C.mute, fontSize: 22 }}>›</Text>
           </TouchableOpacity>
         ) : null}
+        {tab === 'top' && data ? <GreenHero greenRows={greenRows} onPick={(c, k) => { setIv(k); setSel(c); }} onAll={() => toList()} /> : null}
         {tab === 'top' ? <DashHead /> : null}
         {tab === 'top' ? <ResultsWidget onOpen={() => setTab('results')} /> : null}
         {tab === 'top' ? <QuickActions onLong={() => { setDir('long'); toList(); }} onShort={() => { setDir('short'); toList(); }} onResults={() => setTab('results')} onGuide={() => setTab('guide')} /> : null}
@@ -1821,11 +1884,18 @@ function AppMain() {
               <View style={[s.box, { borderColor: C.line, marginBottom: 8 }]}>
                 <Text style={{ color: C.text, fontWeight: '800' }}>Teraz brak zielonych scenariuszy na {horizonTxt}</Text>
                 <Text style={s.small}>Żaden coin nie spełnia wszystkich warunków. Poniżej najlepsze z pozostałych – tylko informacyjnie. Sprawdź inne horyzonty albo zajrzyj za godzinę.</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                  {HORIZONS.filter(([k]) => k !== iv && greenN[k]).map(([k, t]) => (
+                    <TouchableOpacity key={k} onPress={() => setIv(k)} style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: C.up + '26', borderWidth: 1, borderColor: C.up }}>
+                      <Text style={{ color: C.up, fontWeight: '800' }}>Pokaż {t} · zielone: {greenN[k]}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
               </View>
             ) : <Text style={[s.small, { marginBottom: 6 }]}>Najpierw zielone (przeszły test na historii i reguły aplikacji), potem pozostałe, na końcu coiny z ostrzeżeniami.</Text>}
             {top.length === 0 && !status ? <Text style={s.small}>{coins.length ? 'Dane dla tego rodzaju celu pojawią się po najbliższym skanie (co godzinę).' : 'Brak wyników.'}</Text> : null}
             {top.map((row, i) => (
-              <TopRow key={row.coin.ex + row.coin.sym} rank={i + 1} row={row} horizonTxt={horizonTxt} onPress={() => setSel(row.coin)} />
+              <TopRow key={row.coin.ex + row.coin.sym} rank={i + 1} row={row} horizonTxt={horizonTxt} scanAt={data && data.generatedAt} onPress={() => setSel(row.coin)} />
             ))}
             <Text style={[s.small, { marginTop: 14 }]}>
               Procent = szansa, że cena w ciągu {horizonTxt} najpierw dojdzie do celu, a nie do stopu. Liczone osobno z historii każdego coina. „✓ powyżej progu” = szansa wyższa niż próg opłacalności dla danego rodzaju celu. Coiny bez potwierdzonej przewagi, z za krótką historią albo po ekstremalnym ruchu (⚡) są wyszarzone i na końcu listy. Treści mają charakter wyłącznie informacyjny i edukacyjny – nie stanowią porady inwestycyjnej ani rekomendacji. Wyniki historyczne nie gwarantują przyszłych wyników.
@@ -1879,7 +1949,7 @@ function AppMain() {
 
 const makeStyles = () => StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg, ...(Platform.OS === 'web' ? { backgroundImage: C.dark ? `radial-gradient(900px 520px at 15% -8%, ${C.accent}26, transparent 60%), radial-gradient(700px 500px at 110% 30%, ${C.violet}1f, transparent 60%)` : 'linear-gradient(180deg, #eef0fa 0%, #dfe2f6 55%, #cfd3f1 100%)', backgroundAttachment: 'fixed' } : {}) },
-  page: { padding: 16, paddingTop: Platform.OS === 'android' ? 40 : 16, paddingBottom: 40 },
+  page: { padding: 16, paddingTop: Platform.OS === 'android' ? 40 : 16, paddingBottom: 130 },
   pageMain: { padding: 16, paddingTop: Platform.OS === 'android' ? 40 : 14, paddingBottom: 130 },
   title: { color: C.text, fontSize: 26, fontWeight: '800' },
   box: { borderWidth: 1, borderRadius: 16, padding: 12, backgroundColor: C.card2 },

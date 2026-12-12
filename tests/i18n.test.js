@@ -7,7 +7,7 @@ test('make-en: brak polskich znaków w kodzie wersji EN', () => {
   execFileSync('node', [path.join(__dirname, '..', 'scripts', 'make-en.js'), d, '--switch']);
   for (const f of ['en', 'es', 'zh', 'hi'].flatMap(l => [`App.${l}.js`, `engine.${l}.js`])) {
     const left = fs.readFileSync(path.join(d, f), 'utf8').split('\n').map(l => l.replace(/\/\/.*$/, ''))
-      .filter(l => (f.includes('.en.') ? /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/ : /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/).test(l) && !/errText = e =>/.test(l));
+      .filter(l => ((f.includes('.en.') ? /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/ : /[ąćęłńśźżĄĆĘŁŃŚŹŻ]/).test(l) || /\braczej\b|W trakcie|>Adres |'Stare'|Nowe regu/.test(l)) && !/errText = e =>/.test(l) && !/^\s*\/\//.test(l));
     assert.deepStrictEqual(left, [], `${f}: nieprzetłumaczone linie`);
   }
   assert.ok(fs.readFileSync(path.join(d, 'App.en.js'), 'utf8').includes("const LANG = 'en';"));
