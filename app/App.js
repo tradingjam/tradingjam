@@ -1834,7 +1834,7 @@ function AppMain() {
             <Chips items={[['p', 'Sortuj: prawdop.'], ['v', 'Wolumen'], ['c', 'Zmiana 24h']]} value={sortBy} onChange={setSortBy} />
             <Text style={[s.small, { marginVertical: 6 }]}>{filtered.length} coinów</Text>
             {filtered.slice(0, shown).map(({ c, d, a }) => (
-              <TouchableOpacity key={c.ex + c.sym} onPress={() => setSel(c)} style={s.row}>
+              <TouchableOpacity key={c.ex + c.sym} onPress={() => setSel(c)} style={s.coinCard}>
                 <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', rowGap: 4 }}>
                     <Text style={{ color: C.text, fontWeight: '700', fontSize: 15 }}>{c.base}</Text><CatBadge coin={c} /><ExBadges coin={c} /><ExtremeBadge coin={c} /><LiquidityBadge coin={c} /><RegimeBadge a={a} />
@@ -1882,6 +1882,8 @@ const makeStyles = () => StyleSheet.create({
   meta: { color: C.mute, fontSize: 12 },
   li: { color: C.text, fontSize: 13, marginBottom: 5, lineHeight: 18 },
   card: { backgroundColor: C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.72)', borderRadius: 28, padding: 18, marginTop: 14, borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : 'rgba(255,255,255,0.9)', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(18px)' } : {}), ...(C.dark ? {} : { shadowColor: '#3b3f8a', shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 6 } }) },
+  // lista „Wszystkie coiny”: każdy coin w osobnej karcie z ramką, żeby nie zlewał się z kolorowym tłem
+  coinCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14, marginTop: 10, borderRadius: 20, borderWidth: 1, backgroundColor: C.dark ? C.card + 'eb' : 'rgba(255,255,255,0.8)', borderColor: C.dark ? C.line : 'rgba(255,255,255,0.95)', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}) },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line },
   rank: { color: C.mute, fontSize: 18, fontWeight: '800', width: 30 },
   sym: { color: C.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.3 },
