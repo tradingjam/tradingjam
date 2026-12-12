@@ -8,6 +8,7 @@ import {
   SafeAreaView, View, Text, ScrollView, TouchableOpacity, TextInput, Image,
   ActivityIndicator, StyleSheet, RefreshControl, StatusBar, Platform, Animated,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 const E = require('./engine');
 const X = require('./exchanges');
@@ -65,7 +66,7 @@ const THEMES = {
   },
   white: {
     name: 'Biały', dark: false,
-    bg: '#f4f5f7', card: '#ffffff', card2: '#f1f3f6', line: '#e1e4ea', text: '#14171c', mute: '#6b7280',
+    bg: '#e8eaf6', card: '#f7f8fd', card2: '#eceef8', line: '#dde0ef', text: '#14171c', mute: '#6b7280',
     up: '#0f9d58', down: '#e0363c', side: '#6b7280', accent: '#2563eb', warn: '#c27803', violet: '#7c3aed',
   },
 };
@@ -1161,6 +1162,117 @@ function BotScreen({ onBack }) {
   );
 }
 
+
+// ---------- Wygląd w stylu Revolut: górny pasek, widżety, pływający dolny pasek ----------
+function RoundBtn({ icon, onPress, label, active }) {
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.75} accessibilityLabel={label}
+      style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? C.accent : (C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.75)'), borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : 'rgba(255,255,255,0.95)', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}) }}>
+      <Ionicons name={icon} size={21} color={active ? C.bg : C.text} />
+    </TouchableOpacity>
+  );
+}
+function TopBar({ onSearch, onResults, onSettings, settingsOpen }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <TouchableOpacity onPress={onSettings} activeOpacity={0.8} accessibilityLabel="Ustawienia: motyw i język">
+        <Image source={require('./assets/icon.png')} style={{ width: 46, height: 46, borderRadius: 23, borderWidth: settingsOpen ? 2 : 1, borderColor: settingsOpen ? C.accent : (C.dark ? C.line : 'rgba(255,255,255,0.95)') }} />
+      </TouchableOpacity>
+      <TouchableOpacity onPress={onSearch} activeOpacity={0.8}
+        style={{ flex: 1, height: 46, borderRadius: 23, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, backgroundColor: C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.75)', borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : 'rgba(255,255,255,0.95)', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}) }}>
+        <Ionicons name="search" size={19} color={C.text} />
+        <Text style={{ color: C.mute, fontSize: 15 }} numberOfLines={1}>Szukaj coina</Text>
+      </TouchableOpacity>
+      <RoundBtn icon="stats-chart" label="Wyniki" onPress={onResults} />
+    </View>
+  );
+}
+function WidgetTitle({ children, onPress }) {
+  return (
+    <TouchableOpacity onPress={onPress} disabled={!onPress} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 6 }}>
+      <Text style={{ color: C.mute, fontSize: 15, fontWeight: '600' }}>{children}</Text>
+      {onPress ? <Ionicons name="chevron-forward" size={16} color={C.mute} /> : null}
+    </TouchableOpacity>
+  );
+}
+function IconCircle({ icon, color, text }) {
+  return (
+    <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+      {icon ? <Ionicons name={icon} size={21} color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{text}</Text>}
+    </View>
+  );
+}
+function ResultsWidget({ onOpen }) {
+  const [h, setH] = useState(null);
+  useEffect(() => { if (!SERVER_ON) return; fetch(HISTORY_URL + '?t=' + Date.now()).then(r => (r.ok ? r.json() : [])).then(j => setH(Array.isArray(j) ? j : [])).catch(() => setH([])); }, []);
+  if (!h) return null;
+  const rows = [['1h', '24 godz.', 'flash', '#5b8def'], ['4h', '3 dni', 'trending-up', '#8b5cf6'], ['1d', '14 dni', 'calendar', '#f97316']].map(([iv, t, ic, col]) => ({ iv, t, ic, col, st: E.historyStats(h, iv) }));
+  const tot = rows.reduce((a, r) => ({ w: a.w + r.st.win, l: a.l + r.st.loss, r: a.r + r.st.sumR }), { w: 0, l: 0, r: 0 });
+  if (!(tot.w + tot.l)) return null;
+  const money = tot.r * 10;
+  return (
+    <TouchableOpacity activeOpacity={0.9} onPress={onOpen} style={s.card}>
+      <WidgetTitle onPress={onOpen}>Wyniki modelu na żywo</WidgetTitle>
+      <Text style={{ color: C.text, fontSize: 38, fontWeight: '900', letterSpacing: -1 }}>{money >= 0 ? '+' : '−'}{Math.abs(money).toFixed(0)} $</Text>
+      <Text style={{ color: C.mute, fontSize: 13, marginBottom: 6 }}><Text style={{ color: tot.w / (tot.w + tot.l) > 1 / 3 ? C.up : C.down, fontWeight: '700' }}>{tot.w / (tot.w + tot.l) > 1 / 3 ? '▲' : '▼'} {pct0(tot.w / (tot.w + tot.l))} trafień</Text> · ryzyko 10 $ na scenariusz · od 1.12</Text>
+      {rows.map(r => {
+        const m = r.st.sumR * 10;
+        return (
+          <View key={r.iv} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 }}>
+            <IconCircle icon={r.ic} color={r.col} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{r.t}</Text>
+              <Text style={s.meta}>{r.st.win + r.st.loss} rozliczonych · {r.st.hit === null ? '–' : pct0(r.st.hit) + ' trafień'}</Text>
+            </View>
+            <Text style={{ color: m >= 0 ? C.up : C.down, fontSize: 16, fontWeight: '700' }}>{m >= 0 ? '▲' : '▼'} {Math.abs(m).toFixed(0)} $</Text>
+          </View>
+        );
+      })}
+    </TouchableOpacity>
+  );
+}
+function MarketWidget({ coins, onPick, onAll }) {
+  const pick = ['BTC', 'ETH', 'SOL'].map(b => coins.find(c => c.base === b && c.ex === 'binance') || coins.find(c => c.base === b)).filter(Boolean);
+  if (!pick.length) return null;
+  const col = { BTC: '#f7931a', ETH: '#627eea', SOL: '#14b8a6' };
+  return (
+    <View style={s.card}>
+      <WidgetTitle onPress={onAll}>Rynek teraz</WidgetTitle>
+      {pick.map(c => (
+        <TouchableOpacity key={c.base} onPress={() => onPick(c)} activeOpacity={0.7} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 }}>
+          <IconCircle text={c.base} color={col[c.base] || C.accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{c.base}</Text>
+            <Text style={s.meta}>{fmtVol(c.qv)} obrotu</Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{fmtPrice(c.price)} $</Text>
+            <Text style={{ color: c.chg >= 0 ? C.up : C.down, fontSize: 14, fontWeight: '600' }}>{c.chg >= 0 ? '▲' : '▼'} {Math.abs(c.chg).toFixed(2)}%</Text>
+          </View>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+const TABS = [['top', 'TOP 10', 'trophy'], ['all', 'Wszystkie', 'list'], ['results', 'Wyniki', 'stats-chart'], ['guide', 'Poradnik', 'book'], ['support', 'Wsparcie', 'cafe']];
+function FloatingTabs({ tab, onChange }) {
+  return (
+    <View pointerEvents="box-none" style={{ position: Platform.OS === 'web' ? 'fixed' : 'absolute', left: 0, right: 0, bottom: Platform.OS === 'ios' ? 28 : 16, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', padding: 6, borderRadius: 999, width: '92%', maxWidth: 520, backgroundColor: C.dark ? C.card + 'eb' : 'rgba(250,251,255,0.82)', borderWidth: 1, borderColor: C.dark ? C.line : 'rgba(255,255,255,0.95)', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(22px)' } : {}), shadowColor: '#000', shadowOpacity: C.dark ? 0.35 : 0.12, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 10 }}>
+        {TABS.map(([k, t, ic]) => {
+          const on = tab === k;
+          return (
+            <TouchableOpacity key={k} onPress={() => onChange(k)} activeOpacity={0.8} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 999, backgroundColor: on ? (C.dark ? C.card2 : 'rgba(225,228,245,0.95)') : 'transparent' }}>
+              <Ionicons name={on ? ic : ic + '-outline'} size={22} color={on ? C.text : C.mute} />
+              <Text style={{ color: on ? C.text : C.mute, fontSize: 10.5, fontWeight: on ? '700' : '500', marginTop: 2 }} numberOfLines={1}>{t}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 function AppMain() {
   const [theme, setThemeState] = useState(readTheme());
   applyTheme(theme);
@@ -1190,6 +1302,8 @@ function AppMain() {
   const mode = 'big'; // od 9.12.2026 tylko układ 2:1
   const [bybitSet, setBybitSet] = useState(null);
   const scanning = useRef(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const searchRef = useRef(null);
 
   const localScan = useCallback(async () => {
     if (scanning.current) return; scanning.current = true;
@@ -1317,14 +1431,18 @@ function AppMain() {
     <SafeAreaView style={s.root}>
       <StatusBar barStyle={C.dark ? 'light-content' : 'dark-content'} />
       <ScrollView
-        contentContainerStyle={s.page} keyboardShouldPersistTaps="handled"
+        contentContainerStyle={s.pageMain} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.accent} />}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Image source={require('./assets/icon.png')} style={{ width: 34, height: 34, borderRadius: 9, borderWidth: 1, borderColor: C.line }} />
-          <Text style={[s.title, { letterSpacing: -0.5, flex: 1 }]}>tradingjam</Text>
-          <ThemePicker value={theme} onChange={setTheme} />
-        </View>
+        <TopBar settingsOpen={settingsOpen} onSettings={() => setSettingsOpen(!settingsOpen)} onResults={() => setTab('results')}
+          onSearch={() => { setTab('all'); setTimeout(() => { try { searchRef.current && searchRef.current.focus(); } catch (e) { } }, 150); }} />
+        {settingsOpen ? (
+          <View style={[s.card, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+            <Text style={{ color: C.text, fontWeight: '700' }}>Język i motyw</Text>
+            <ThemePicker value={theme} onChange={setTheme} />
+          </View>
+        ) : null}
+        <Text style={[s.title, { letterSpacing: -0.8, fontSize: 30, marginTop: 18 }]}>{tab === 'results' ? 'Wyniki' : tab === 'guide' ? 'Poradnik' : tab === 'support' ? 'Wsparcie' : tab === 'all' ? 'Wszystkie coiny' : 'tradingjam'}</Text>
         <Text style={s.small}>
           {data ? `${data.source === 'local' ? 'Skan z telefonu' : 'Statystyka'}: ${fmtTime(data.generatedAt)} · ${data.coins.length} coinów · Binance + BingX + OKX${hasKraken ? ' · oznaczone też na Kraken' : ''}${bybitSet ? ' · oznaczone też na Bybit' : ''}` : 'Binance + BingX'}
         </Text>
@@ -1348,6 +1466,8 @@ function AppMain() {
             <Text style={{ color: C.mute, fontSize: 22 }}>›</Text>
           </TouchableOpacity>
         ) : null}
+        {tab === 'top' ? <ResultsWidget onOpen={() => setTab('results')} /> : null}
+        {tab === 'top' ? <MarketWidget coins={coins} onPick={c => setSel(c)} onAll={() => setTab('all')} /> : null}
         {tab === 'guide' ? <Guide /> : tab === 'support' ? <Support /> : tab === 'results' ? <Results /> : <>
         <View>
           <HorizonHero iv={iv} onChange={setIv} counts={greenN} />
@@ -1387,7 +1507,7 @@ function AppMain() {
           </View>
         ) : (
           <View>
-            <TextInput value={q} onChangeText={setQ} placeholder="Szukaj coina, np. PEPE" placeholderTextColor={C.mute}
+            <TextInput ref={searchRef} value={q} onChangeText={setQ} placeholder="Szukaj coina, np. PEPE" placeholderTextColor={C.mute}
               autoCapitalize="characters" autoCorrect={false} style={s.input} />
             <Chips items={[['all', 'Wszystkie giełdy'], ['binance', 'Binance'], ['bingx', 'BingX (lowcapy)'], ['okx', 'OKX'], ...(hasKraken ? [['kraken', 'Też na Krakenie (UE)']] : []), ...(bybitSet ? [['bybit', 'Też na Bybit']] : [])]} value={exF} onChange={setExF} />
             {exF === 'kraken' ? <Text style={s.small}>Coiny dostępne także na Kraken Futures – giełdzie z licencją w UE. Statystyka jest liczona z danych Binance, BingX lub OKX – ceny na Krakenie są zwykle bardzo zbliżone, ale płynność bywa mniejsza.</Text> : null}
@@ -1426,21 +1546,15 @@ function AppMain() {
         </>}
       </ScrollView>
 
-      <View style={s.tabbar}>
-        {[['top', 'TOP 10'], ['all', 'Wszystkie'], ['results', 'Wyniki'], ['guide', 'Poradnik'], ['support', '☕']].map(([k, t]) => (
-          <TouchableOpacity key={k} onPress={() => setTab(k)} style={s.tabBtn}>
-            <Text style={{ color: tab === k ? C.accent : C.mute, fontWeight: '700', fontSize: 13 }}>{t}</Text>
-            {tab === k ? <View style={{ height: 2, width: 18, backgroundColor: C.accent, borderRadius: 1, marginTop: 4 }} /> : null}
-          </TouchableOpacity>
-        ))}
-      </View>
+      <FloatingTabs tab={tab} onChange={k => { setTab(k); setSettingsOpen(false); }} />
     </SafeAreaView>
   );
 }
 
 const makeStyles = () => StyleSheet.create({
-  root: { flex: 1, backgroundColor: C.bg },
+  root: { flex: 1, backgroundColor: C.bg, ...(Platform.OS === 'web' ? { backgroundImage: C.dark ? `radial-gradient(900px 520px at 15% -8%, ${C.accent}26, transparent 60%), radial-gradient(700px 500px at 110% 30%, ${C.violet}1f, transparent 60%)` : 'linear-gradient(180deg, #eef0fa 0%, #dfe2f6 55%, #cfd3f1 100%)', backgroundAttachment: 'fixed' } : {}) },
   page: { padding: 16, paddingTop: Platform.OS === 'android' ? 40 : 16, paddingBottom: 40 },
+  pageMain: { padding: 16, paddingTop: Platform.OS === 'android' ? 40 : 14, paddingBottom: 130 },
   title: { color: C.text, fontSize: 26, fontWeight: '800' },
   box: { borderWidth: 1, borderRadius: 16, padding: 12, backgroundColor: C.card2 },
   label: { color: C.mute, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 10 },
@@ -1449,7 +1563,7 @@ const makeStyles = () => StyleSheet.create({
   small: { color: C.mute, fontSize: 12, marginTop: 3, lineHeight: 17 },
   meta: { color: C.mute, fontSize: 12 },
   li: { color: C.text, fontSize: 13, marginBottom: 5, lineHeight: 18 },
-  card: { backgroundColor: C.card, borderRadius: 22, padding: 16, marginTop: 12, borderWidth: 1, borderColor: C.dark ? C.line : C.line, ...(C.dark ? {} : { shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }) },
+  card: { backgroundColor: C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.72)', borderRadius: 28, padding: 18, marginTop: 14, borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : 'rgba(255,255,255,0.9)', ...(Platform.OS === 'web' ? { backdropFilter: 'blur(18px)' } : {}), ...(C.dark ? {} : { shadowColor: '#3b3f8a', shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 6 } }) },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line },
   rank: { color: C.mute, fontSize: 18, fontWeight: '800', width: 30 },
   sym: { color: C.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.3 },

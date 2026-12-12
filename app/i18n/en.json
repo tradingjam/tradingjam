@@ -647,5 +647,17 @@
  "stop 0,7× węższy": "stop 0.7× tighter",
  "szybkie cięcie po 1/3 czasu bez ruchu": "quick cut after 1/3 of the time without a move",
  "tylko z formacją zgodną": "only with a matching pattern",
- "tylko z engulfingiem zgodnym": "only with a matching engulfing"
+ "tylko z engulfingiem zgodnym": "only with a matching engulfing",
+ "Ustawienia: motyw i język": "Settings: theme and language",
+ "Wyniki modelu na żywo": "Live model results",
+ "trafień": "hit rate",
+ " trafień": " hit rate",
+ "· ryzyko 10 $ na scenariusz · od 1.12": "· $10 risk per scenario · since 1 Dec",
+ "rozliczonych ·": "settled ·",
+ "Język i motyw": "Language and theme",
+ "Szukaj coina": "Search coin",
+ "Rynek teraz": "Market now",
+ "obrotu": "volume",
+ "Wsparcie": "Support",
+ "Wszystkie coiny": "All coins"
 }
