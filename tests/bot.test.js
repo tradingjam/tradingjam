@@ -484,8 +484,8 @@ test('konto K bierze tylko scenariusze 3 dni i 14 dni, konta testowe po jednym h
   const mk = iv => ({ method: 2, status: 'open', t: now - 6e4, end: now + 864e5, iv, price: 1, target: 1.1, stop: 0.95, dir: 'LONG', lift: 0.1 });
   const ivs = B.copyCandidates({}, [mk('1h'), mk('4h'), mk('7dd'), mk('1d')], now, B.ACCOUNTS.K.ivs).map(p => p.iv).sort();
   assert.deepStrictEqual(ivs, ['1d', '4h']);
-  for (const [k, iv] of [['P', '1h'], ['S', '7dd'], ['T', '1d']]) {
-    assert.deepStrictEqual(B.copyCandidates({}, [mk('1h'), mk('4h'), mk('7dd'), mk('1d')], now, B.ACCOUNTS[k].ivs).map(p => p.iv), [iv]);
+  for (const k of ['P', 'S', 'T']) {
+    assert.deepStrictEqual(B.copyCandidates({}, [mk('1h'), mk('4h'), mk('7dd'), mk('1d')], now, B.ACCOUNTS[k].ivs).map(p => p.iv).sort(), ['1d', '1h', '7dd']);
     assert.strictEqual(B.ACCOUNTS[k].hist, 'history2');
   }
   const def = B.copyCandidates({}, [mk('1h'), mk('4h'), mk('1d')], now).map(p => p.iv).sort();
