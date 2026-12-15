@@ -949,8 +949,6 @@ function Detail({ coin, iv0, mode0, onBack }) {
       <Text style={s.label}>Horyzont</Text>
       <Chips items={HORIZONS} value={iv} onChange={setIv} />
       <Text style={s.small}>{HORIZON_INFO[iv]}</Text>
-      <Text style={s.label}>Ile możesz zarobić, a ile stracić</Text>
-      <Text style={s.small}>{MODE_INFO.big}</Text>
     </>
   );
   return (
