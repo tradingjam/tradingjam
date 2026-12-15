@@ -1244,7 +1244,7 @@ function TabTint({ tab }) {
 function Results() {
   const [hists, setHists] = useState(null);
   const rs = 'v2'; // 15.12.2026: jedne zasady – history2.json
-  const [iv, setIv] = useState('7dd');
+  const [iv, setIv] = useState('1h');
   const [err, setErr] = useState(null);
   const [whyOpen, setWhyOpen] = useState(null);
   const showAdv = false; // szczegóły ciągnięcia przy pojedynczych scenariuszach – tylko w ramce „Dla zaawansowanych”
