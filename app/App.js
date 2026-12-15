@@ -92,12 +92,12 @@ function fmtTime(iso) {
 const THEMES = {
   black: {
     name: 'Czarny', dark: true,
-    bg: '#0a0b0d', card: '#15171b', card2: '#1d2025', line: '#2a2e35', text: '#eaecef', mute: '#848e9c',
+    bg: '#0a0b0d', card: '#15171b', card2: '#1d2025', line: '#2a2e35', text: '#f2f4f7', mute: '#9aa4b2',
     up: '#20b26c', down: '#ef454a', side: '#9aa3ae', accent: '#f7a600', warn: '#f0b90b', violet: '#a78bfa',
   },
   navy: {
     name: 'Granatowy', dark: true,
-    bg: '#0b0f17', card: '#131a26', card2: '#1a2333', line: '#243045', text: '#e6edf7', mute: '#8a97ab',
+    bg: '#0b0f17', card: '#131a26', card2: '#1a2333', line: '#243045', text: '#eef3fa', mute: '#a3b0c4',
     up: '#22c55e', down: '#ef4444', side: '#94a3b8', accent: '#60a5fa', warn: '#f59e0b', violet: '#a78bfa',
   },
   graphite: {
@@ -107,7 +107,7 @@ const THEMES = {
   },
   white: {
     name: 'Biały', dark: false,
-    bg: '#e8eaf6', card: '#f7f8fd', card2: '#eceef8', line: '#dde0ef', text: '#14171c', mute: '#6b7280',
+    bg: '#e8eaf6', card: '#f7f8fd', card2: '#eceef8', line: '#dde0ef', text: '#0b0d12', mute: '#55607a',
     up: '#0f9d58', down: '#e0363c', side: '#6b7280', accent: '#2563eb', warn: '#c27803', violet: '#7c3aed',
   },
 };
@@ -2061,14 +2061,14 @@ const makeStyles = () => StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg, ...(Platform.OS === 'web' ? { backgroundImage: C.dark ? `radial-gradient(900px 520px at 15% -8%, ${C.accent}26, transparent 60%), radial-gradient(700px 500px at 110% 30%, ${C.violet}1f, transparent 60%)` : 'linear-gradient(180deg, #eef0fa 0%, #dfe2f6 55%, #cfd3f1 100%)', backgroundAttachment: 'fixed' } : {}) },
   page: { padding: 16, paddingTop: Platform.OS === 'android' ? 40 : 16, paddingBottom: 130 },
   pageMain: { padding: 16, paddingTop: Platform.OS === 'android' ? 40 : 14, paddingBottom: 130 },
-  title: { color: C.text, fontSize: 26, fontWeight: '800' },
+  title: { color: C.text, fontSize: 28, fontWeight: '900', letterSpacing: -0.6 },
   box: { borderWidth: 1, borderRadius: 16, padding: 12, backgroundColor: C.card2 },
-  label: { color: C.mute, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 10 },
-  h2: { color: C.text, fontSize: 18, fontWeight: '800', marginTop: 12, marginBottom: 2 },
-  h3: { color: C.text, fontWeight: '700', fontSize: 14, marginTop: 16, marginBottom: 8 },
-  small: { color: C.mute, fontSize: 12, marginTop: 3, lineHeight: 17 },
-  meta: { color: C.mute, fontSize: 12 },
-  li: { color: C.text, fontSize: 13, marginBottom: 5, lineHeight: 18 },
+  label: { color: C.mute, fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 10 },
+  h2: { color: C.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.4, marginTop: 12, marginBottom: 2 },
+  h3: { color: C.text, fontWeight: '800', fontSize: 16, letterSpacing: -0.2, marginTop: 16, marginBottom: 8 },
+  small: { color: C.mute, fontSize: 13, fontWeight: '500', marginTop: 3, lineHeight: 18 },
+  meta: { color: C.mute, fontSize: 12, fontWeight: '500' },
+  li: { color: C.text, fontSize: 14, fontWeight: '500', marginBottom: 5, lineHeight: 20 },
   card: { backgroundColor: C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.72)', borderRadius: 28, padding: 18, marginTop: 14, borderWidth: 1, borderColor: C.dark ? C.line + 'aa' : C.line, ...(Platform.OS === 'web' ? { backdropFilter: 'blur(18px)' } : {}), ...(C.dark ? {} : { shadowColor: '#3b3f8a', shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 6 } }) },
   // lista „Wszystkie coiny”: każdy coin w osobnej karcie z ramką, żeby nie zlewał się z kolorowym tłem
   coinCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14, marginTop: 10, borderRadius: 20, borderWidth: 1, backgroundColor: C.dark ? C.card + 'eb' : 'rgba(255,255,255,0.8)', borderColor: C.dark ? C.line : C.line, ...(Platform.OS === 'web' ? { backdropFilter: 'blur(14px)' } : {}) },
