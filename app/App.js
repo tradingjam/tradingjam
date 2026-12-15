@@ -29,7 +29,25 @@ const HORIZONS = [['1h', '24 godz.'], ['7dd', '7 dni'], ['1d', '14 dni']];
 // 15.12.2026 (prośba Pawła): 24 godz. wraca – stop 1,5× szerszy niż w modelu, cel bez zmian, zawsze ciągnięcie zysku
 // (backtest roczny: najlepszy wariant 24 godz., ok. 51% na plus). Skaner zapisuje do historii te same poziomy.
 const STOP_X = { '1h': 1.5 };
+// 16.12.2026: scenariusze z dziennych świec (7 i 14 dni) liczone są od zamknięcia ostatniej pełnej świecy, które może być
+// sprzed wielu godzin (np. ALGO: 0.0910 przy cenie 0.1012). Jak skaner w historii (metoda 2): cel i stop przesuwamy
+// o te same procenty od ceny z chwili skanu, więc wykres, status i wyniki pokazują to samo.
+function rebaseLevels(j) {
+  for (const c of (j && j.coins) || []) {
+    if (!(c.price > 0) || !c.res) continue;
+    for (const a of Object.values(c.res)) {
+      if (!a || a.error || !(a.price > 0) || a.rebased) continue;
+      const f = c.price / a.price;
+      if (Math.abs(f - 1) < 1e-9) { a.rebased = 1; continue; }
+      const sc = o => { if (o) for (const k of Object.keys(o)) if (typeof o[k] === 'number') o[k] *= f; };
+      sc(a.levels); if (a.big) sc(a.big.levels); if (a.safe) sc(a.safe.levels);
+      a.sigPrice = a.price; a.price = c.price; a.rebased = f;
+    }
+  }
+  return j;
+}
 function widenStops(j) {
+  rebaseLevels(j);
   for (const c of (j && j.coins) || []) for (const [iv, x] of Object.entries(STOP_X)) {
     const a = c.res && c.res[iv], lv = a && a.big && a.big.levels, px = a && a.price;
     if (!lv || !(px > 0) || lv.widened) continue;
