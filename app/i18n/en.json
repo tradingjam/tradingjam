@@ -823,5 +823,6 @@
  " · cel osiągnięty, stop idzie za ceną": " · target reached, stop follows the price",
  "Kwoty przy ryzyku 10 $ na scenariusz: 1R = 10 $, stop = −10 $. „Ciągnięty zysk” = cena doszła do celu, a potem stop szedł za ceną aż do zamknięcia. „Czas minął” = wynik według ceny na koniec czasu scenariusza.": "Amounts at $10 risk per scenario: 1R = $10, stop = −$10. “Trailed profit” = the price reached the target, then the stop followed the price until it closed. “Time expired” = result at the price when the scenario time ran out.",
  "Od 1.12 · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · wynik z ciągnięciem zysku przy 10 $ ryzyka na scenariusz (stop = −10 $)": "Since 1 Dec · each horizon separately · live simulation, no fees or slippage · result with trailing profit at $10 risk per scenario (stop = −$10)",
- "czas minął": "time expired"
+ "czas minął": "time expired",
+ " na plus": " in profit"
 }

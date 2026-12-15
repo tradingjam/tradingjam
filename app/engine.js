@@ -736,7 +736,7 @@ function historyStats(list0, iv) {
 // Podsumowanie wersji z ciągnięciem zysku: tylko scenariusze, dla których rt jest już policzone
 function trailStats(list0, iv) {
   const cl = dedupeHistory(list0).filter(p => p.iv === iv && typeof p.rt === 'number');
-  return { n: cl.length, sumR: cl.reduce((a, p) => a + p.rt, 0), pending: dedupeHistory(list0).filter(p => p.iv === iv && p.rt === undefined && !p.noData).length };
+  return { n: cl.length, win: cl.filter(p => p.rt > 0).length, sumR: cl.reduce((a, p) => a + p.rt, 0), pending: dedupeHistory(list0).filter(p => p.iv === iv && p.rt === undefined && !p.noData).length };
 }
 // Rozbicie wyników na grupy (przewaga, kierunek, zgodność z BTC, giełda)
 function historyBreakdown(list0, iv) {

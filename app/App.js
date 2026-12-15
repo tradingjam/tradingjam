@@ -1454,14 +1454,14 @@ function ResultsWidget({ onOpen }) {
         <TouchableOpacity activeOpacity={0.9} onPress={onOpen}>
           <Text style={[s.meta, { marginBottom: 4 }]}>Od 1.12 · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · wynik z ciągnięciem zysku przy 10 $ ryzyka na scenariusz (stop = −10 $)</Text>
           {!h ? <ActivityIndicator color={C.accent} style={{ marginVertical: 12 }} /> : rows.map(r => {
-            const small = r.st.n < 30;
+            const small = r.tr.n < 30;
             return (
               <View key={r.iv} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 }}>
                 <IconCircle icon={r.ic} color={r.col} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: C.text, fontSize: 16, fontWeight: '600' }}>{r.t}</Text>
-                  <Text style={s.meta}>{r.st.n} rozliczonych · {r.st.hit === null ? '–' : pct0(r.st.hit) + ' trafień'}{r.st.open ? ` · w toku ${r.st.open}` : ''}</Text>
-                  {small && r.st.n ? <Text style={[s.meta, { color: C.warn }]}>mała próba – wynik może być przypadkowy</Text> : null}
+                  <Text style={s.meta}>{r.tr.n} rozliczonych · {r.tr.n ? pct0(r.tr.win / r.tr.n) + ' na plus' : '–'}{r.tr.pending ? ` · w toku ${r.tr.pending}` : ''}</Text>
+                  {small && r.tr.n ? <Text style={[s.meta, { color: C.warn }]}>mała próba – wynik może być przypadkowy</Text> : null}
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={{ color: !r.tr.n ? C.mute : r.tr.sumR >= 0 ? C.up : C.down, fontSize: 17, fontWeight: '800' }}>{r.tr.n ? fmtUsd(r.tr.sumR * 10) : '–'}</Text>
