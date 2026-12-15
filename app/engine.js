@@ -10,6 +10,8 @@ const CFG = {
   '1d': { label: '1D', H: 14, m: 2, horizonTxt: '14 dni' },
   // 30 dni ze świec dziennych: cel/stop skalowane √(30/14) ≈ 1,46 – ruch realny na miesiąc
   '30d': { label: '1D', H: 30, m: 2 * 1.46, horizonTxt: '30 dni', scale: 1.46, bars: '1d' },
+  // 7 dni (15.12.2026, tylko do backtestu – pomysł Pawła): świece 4h, 42 świece; cel/stop skalowane jak pierwiastek z czasu (√(42/18) ≈ 1,53)
+  '7d': { label: '4h', H: 42, m: 2 * 1.53, horizonTxt: '7 dni', scale: 1.53, bars: '4h' },
 };
 // 14 dni ze świec 4h – dla coinów z krótką historią dzienną. 84 świece = 14 dni,
 // zmienność 4h × √6 ≈ zmienność dzienna, więc ruch skalujemy o 2,45.
@@ -646,7 +648,7 @@ function catOf(base, cg) {
 }
 
 // ---------- Historia wyników: rozliczanie zapisanych scenariuszy ----------
-const HORIZON_MS = { '1h': 24 * 36e5, '4h': 72 * 36e5, '1d': 14 * 864e5, '30d': 30 * 864e5 };
+const HORIZON_MS = { '1h': 24 * 36e5, '4h': 72 * 36e5, '7d': 7 * 864e5, '1d': 14 * 864e5, '30d': 30 * 864e5 };
 // path: świece 1h { t, h, l, c } (t = czas otwarcia), tylko zamknięte. Zasady (metoda 2, od 16.11.2026):
 // • świeca, w której zapisano scenariusz: liczymy w niej tylko stop (nie wiemy, czy ruch był przed, czy po zapisie –
 //   wariant ostrożny); cel dopiero od pierwszej pełnej świecy po zapisie,
