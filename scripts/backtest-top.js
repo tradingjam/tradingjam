@@ -820,6 +820,7 @@ async function main() {
         if (fl.includes('BL') && x.side === 'L' && !(x.btc != null && x.btc > 0)) continue;   // LONG tylko gdy BTC nad EMA50
         if (fl.includes('BL5') && x.side === 'L' && !(x.btc != null && x.btc > 0.5)) continue; // LONG tylko gdy BTC wyraźnie nad EMA50
         if (fl.includes('NL') && x.side === 'L') continue;
+        if (fl.includes('NS') && x.side === 'S') continue; // bez SHORT-ów (tylko LONG)
         if (fl.includes('BTA') && x.btc != null && (x.side === 'L' ? x.btc < -0.5 : x.btc > 0.5)) continue;   // odrzuć wyraźnie pod prąd BTC
         if (fl.includes('BTW') && !(x.btc != null && (x.side === 'L' ? x.btc > 0.5 : x.btc < -0.5))) continue; // tylko wyraźnie z trendem BTC
         if (fl.includes('NE') && (x.side === 'L' ? x.eDn : x.eUp)) continue;   // nie wchodzić, gdy cena jest po złej stronie EMA20, która idzie przeciw (kanał przeciw scenariuszowi)
@@ -931,6 +932,16 @@ async function main() {
         const w = (LBx + '|LT' + f + sl).replace('|+', '|'); const m = fhSim(picks, w, from, to, 2, 0);
         const v = []; for (let sd = 1; sd <= 20; sd++) { const r = fhSim(randP(sd), w, from, to, 2, 0); v.push(r.avR * r.n); } v.sort((p, q) => p - q);
         console.log(`D24R ${nm.padEnd(12)} ${sl ? 'z poślizgiem ' : 'bez poślizgu'}: model ${(m.avR * m.n).toFixed(1)}R (${m.n} tr.) · losowe z tymi samymi filtrami śr. ${(v.reduce((p, q) => p + q, 0) / v.length).toFixed(1)}R (od ${v[1].toFixed(1)} do ${v[18].toFixed(1)})`);
+      }
+    }
+    // ---- 15.12.2026: szerszy stop i podział LONG/SHORT (pytanie Pawła o 3 dni) ----
+    {
+      const LBy = IV === '1h' ? 'Lsupr' : 'Lm50';
+      const EXS = [['F|', 'stały cel 2:1, stop 1×'], ['F15|', 'cel bez zmian, stop 1,5×'], ['H|', 'ciągnięcie, stop 1×'], ['H15|', 'ciągnięcie, stop 1,5×'], [LBy + '|LT', 'boty: limit + ciągnięcie']];
+      const DIRS = [['', 'oba kierunki'], ['+NL', 'tylko SHORT'], ['+NS', 'tylko LONG']];
+      for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [ex, exn] of EXS) for (const [f, dn] of DIRS) {
+        const w = (ex + f + '+SL').replace('|+', '|'); const r = fhSim(picks, w, a, b, 0, 0); if (!r) continue;
+        console.log(`STOP ${lbl.padEnd(10)} ${exn.padEnd(28)} ${dn.padEnd(13)} z poślizgiem: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · suma ${(r.avR * r.n) >= 0 ? '+' : ''}${(r.avR * r.n).toFixed(1)}R · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · maks. spadek ${r.dd.toFixed(1)}%`);
       }
     }
     if (process.env.SECTION === 'D24') return;
