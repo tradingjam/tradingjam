@@ -810,5 +810,18 @@
  "Stop 1,5× szerszy niż w modelu, cel bez zmian – więcej scenariuszy kończy się na plus. Szanse powyżej są liczone dla stopu modelu (przy szerszym są wyższe), a próg opłacalności przy stałym celu rośnie do ok. 43%. Dlatego na 24 godz. liczy się ciągnięcie zysku.": "स्टॉप मॉडल से 1.5× चौड़ा, लक्ष्य वही – ज़्यादा परिदृश्य मुनाफ़े में खत्म होते हैं। ऊपर की संभावनाएँ मॉडल के स्टॉप के लिए हैं (चौड़े स्टॉप पर ज़्यादा), और तय लक्ष्य पर ब्रेक-ईवन लगभग 43% तक बढ़ जाता है। इसलिए 24 घंटे पर प्रॉफिट ट्रेलिंग अहम है।",
  "Jedne zasady dla aplikacji i botów testowych: 24 godz. (stop 1,5× szerszy), 7 dni i 14 dni, zawsze z ciągnięciem zysku. Wyniki od 1.12.": "ऐप और टेस्ट बॉट्स के लिए एक ही नियम: 24 घंटे (स्टॉप 1.5× चौड़ा), 7 दिन और 14 दिन, हमेशा प्रॉफिट ट्रेलिंग के साथ। नतीजे 1.12 से।",
  "Od 1.12": "1.12 से",
- "15.12.2026 – jedne zasady w całej aplikacji (te, które najlepiej wypadły na żywo od 1.12). Horyzonty: 24 godz. (stop 1,5× szerszy), 7 dni (nowy, świece dzienne) i 14 dni. 3 dni wycofane. Zawsze ciągnięcie zysku zamiast stałego celu 2:1.": "15.12.2026 – पूरे ऐप में एक ही नियम (वे जो 1.12 से लाइव सबसे अच्छे रहे)। अवधियाँ: 24 घंटे (स्टॉप 1.5× चौड़ा), 7 दिन (नई, दैनिक कैंडल्स) और 14 दिन। 3 दिन बंद। हमेशा तय 2:1 लक्ष्य की जगह प्रॉफिट ट्रेलिंग।"
+ "15.12.2026 – jedne zasady w całej aplikacji (te, które najlepiej wypadły na żywo od 1.12). Horyzonty: 24 godz. (stop 1,5× szerszy), 7 dni (nowy, świece dzienne) i 14 dni. 3 dni wycofane. Zawsze ciągnięcie zysku zamiast stałego celu 2:1.": "15.12.2026 – पूरे ऐप में एक ही नियम (वे जो 1.12 से लाइव सबसे अच्छे रहे)। अवधियाँ: 24 घंटे (स्टॉप 1.5× चौड़ा), 7 दिन (नई, दैनिक कैंडल्स) और 14 दिन। 3 दिन बंद। हमेशा तय 2:1 लक्ष्य की जगह प्रॉफिट ट्रेलिंग।",
+ "Wynik przy 10 $ na scenariusz": "हर परिदृश्य पर 10 $ के साथ नतीजा",
+ " rozliczonych · ": " निपटाए गए · ",
+ " na plus · ": " मुनाफ़े में · ",
+ " na minus (": " घाटे में (",
+ " na plus) · w trakcie: ": " मुनाफ़े में) · जारी: ",
+ "Każdy scenariusz z ryzykiem 10 $: stop = −10 $, a po dojściu do celu stop idzie za ceną (ciągnięcie zysku), więc wygrana może być większa niż +20 $. Średnio ": "हर परिदृश्य 10 $ जोखिम के साथ: स्टॉप = −10 $, और लक्ष्य के बाद स्टॉप कीमत के साथ चलता है (प्रॉफिट ट्रेलिंग), इसलिए जीत +20 $ से ज़्यादा हो सकती है। औसतन ",
+ " na scenariusz. Bez opłat giełdy i poślizgu. Wyniki historyczne nie gwarantują przyszłych.": " प्रति परिदृश्य। एक्सचेंज फीस और स्लिपेज के बिना। पिछले नतीजे भविष्य की गारंटी नहीं।",
+ "✓ ciągnięty zysk": "✓ ट्रेल किया मुनाफ़ा",
+ "✗ stop": "✗ स्टॉप",
+ " · cel osiągnięty, stop idzie za ceną": " · लक्ष्य पूरा, स्टॉप कीमत के साथ चल रहा",
+ "Kwoty przy ryzyku 10 $ na scenariusz: 1R = 10 $, stop = −10 $. „Ciągnięty zysk” = cena doszła do celu, a potem stop szedł za ceną aż do zamknięcia. „Czas minął” = wynik według ceny na koniec czasu scenariusza.": "हर परिदृश्य 10 $ जोखिम पर राशि: 1R = 10 $, स्टॉप = −10 $। “ट्रेल किया मुनाफ़ा” = कीमत लक्ष्य तक पहुँची, फिर स्टॉप बंद होने तक कीमत के साथ चला। “समय खत्म” = परिदृश्य के अंत की कीमत पर नतीजा।",
+ "Od 1.12 · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · wynik z ciągnięciem zysku przy 10 $ ryzyka na scenariusz (stop = −10 $)": "1.12 से · हर अवधि अलग से · लाइव सिमुलेशन, बिना फीस और स्लिपेज · प्रॉफिट ट्रेलिंग के साथ नतीजा, हर परिदृश्य पर 10 $ जोखिम (स्टॉप = −10 $)",
+ "czas minął": "समय खत्म"
 }

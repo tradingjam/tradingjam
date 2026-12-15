@@ -1193,7 +1193,11 @@ function Results() {
   const open = dh.filter(p => p.iv === iv && p.status === 'open').sort((a, b) => b.t - a.t);
   const be = E.MODE_BE.big;
   const money = st.sumR * 10;
-  const ts = E.trailStats(hist, iv), tMoney = ts.sumR * 10;
+  // 16.12.2026 (prośba Pawła): wyniki tylko w wersji z ciągnięciem zysku, kwoty przy 10 $ ryzyka na scenariusz
+  const closedT = dh.filter(p => p.iv === iv && typeof p.rt === 'number').sort((a, b) => (b.rtAt || b.closedAt) - (a.rtAt || a.closedAt));
+  const openT = dh.filter(p => p.iv === iv && p.rt === undefined && !p.noData).sort((a, b) => b.t - a.t);
+  const tsx = { n: closedT.length, win: closedT.filter(p => p.rt > 0).length, loss: closedT.filter(p => p.rt <= 0).length };
+  const tMoney = closedT.reduce((q, p) => q + p.rt, 0) * 10;
   return (
     <View style={{ marginTop: 12 }}>
       <Text style={s.h2}>Historia wyników</Text>
@@ -1203,62 +1207,31 @@ function Results() {
       <Text style={s.label}>Horyzont</Text>
       <Chips items={RES_HORIZONS} value={iv} onChange={setIv} />
       <View style={[s.card, { marginTop: 8 }]}>
-        {st.n === 0 ? (
-          <Text style={s.li}>Historia dopiero się zbiera. Pierwsze rozliczone scenariusze pojawią się po upływie horyzontu{iv === '1h' ? ' – ok. doba' : iv === '4h' ? ' – ok. 3 dni' : iv === '7dd' ? ' – ok. tydzień' : iv === '1d' ? ' – ok. 2 tygodnie' : ' – ok. miesiąc'} od pierwszego zapisu.{open.length ? ` W trakcie: ${open.length}.` : ''}</Text>
+        {tsx.n === 0 ? (
+          <Text style={s.li}>Historia dopiero się zbiera. Pierwsze rozliczone scenariusze pojawią się po upływie horyzontu{iv === '1h' ? ' – ok. doba' : iv === '4h' ? ' – ok. 3 dni' : iv === '7dd' ? ' – ok. tydzień' : iv === '1d' ? ' – ok. 2 tygodnie' : ' – ok. miesiąc'} od pierwszego zapisu.{openT.length ? ` W trakcie: ${openT.length}.` : ''}</Text>
         ) : (
           <>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <Text style={{ color: C.text, fontWeight: '800', fontSize: 15 }}>Trafione cele</Text>
-              <Text style={{ color: st.hit !== null && st.hit > be ? C.up : C.down, fontWeight: '900', fontSize: 26 }}>{st.hit === null ? '–' : pct0(st.hit)}</Text>
+              <Text style={{ color: C.text, fontWeight: '800', fontSize: 15 }}>Wynik przy 10 $ na scenariusz</Text>
+              <Text style={{ color: tMoney >= 0 ? C.up : C.down, fontWeight: '900', fontSize: 26 }}>{tMoney >= 0 ? '+' : '−'}{Math.abs(tMoney).toFixed(0)} $</Text>
             </View>
-            <Text style={s.small}>{st.win} × cel ✓ · {st.loss} × stop ✗ · {st.exp} × czas minął · w trakcie: {st.open}</Text>
-            <Text style={s.small}>{st.hit === null ? 'Żaden scenariusz nie doszedł jeszcze ani do celu, ani do stopu.' : `Próg opłacalności przy 2:1 to ${pct0(be)} – wynik jest ${st.hit > be ? 'powyżej' : 'pod'} progiem.`}</Text>
-            <View style={[s.box, { borderColor: C.line, marginTop: 8 }]}>
-              <Text style={s.li}>Gdyby każdy z tych {st.n} scenariuszy rozegrać z ryzykiem 10 $ (stop = −10 $, cel = +20 $), łączny wynik wyniósłby <Text style={{ color: money >= 0 ? C.up : C.down, fontWeight: '800' }}>{money >= 0 ? '+' : '−'}{Math.abs(money).toFixed(0)} $</Text>.</Text>
-              <Text style={s.small}>Bez opłat giełdy i poślizgu cen. Wyniki historyczne nie gwarantują przyszłych.</Text>
-            </View>
-            <Advanced>
-            <View style={[s.box, { borderColor: C.line, marginTop: 8 }]}>
-              <Text style={{ color: C.text, fontWeight: '800' }}>Z ciągnięciem zysku (jak boty)</Text>
-              {ts.n ? <Text style={s.li}>Te same scenariusze, ale po dojściu do celu stop idzie 1R za ceną, a pozycja może trwać do 2× dłużej. Wynik {ts.n} rozliczonych: <Text style={{ color: tMoney >= 0 ? C.up : C.down, fontWeight: '800' }}>{tMoney >= 0 ? '+' : '−'}{Math.abs(tMoney).toFixed(0)} $</Text> ({ts.sumR >= 0 ? '+' : ''}{ts.sumR.toFixed(1)}R).</Text>
-                : <Text style={s.li}>Te same scenariusze, ale po dojściu do celu stop idzie 1R za ceną, a pozycja może trwać do 2× dłużej. Pierwsze wyniki pojawią się po kolejnych skanach.</Text>}
-              <Text style={s.small}>{ts.pending ? `W trakcie: ${ts.pending}. ` : ''}Pozycja z ciągnięciem trwa dłużej, więc rozlicza się później niż wynik powyżej. Bez opłat i poślizgu.</Text>
-            </View>
-            </Advanced>
+            <Text style={s.small}>{tsx.n} rozliczonych · {tsx.win} na plus · {tsx.loss} na minus ({tsx.n ? pct0(tsx.win / tsx.n) : '–'} na plus) · w trakcie: {openT.length}</Text>
+            <Text style={s.small}>Każdy scenariusz z ryzykiem 10 $: stop = −10 $, a po dojściu do celu stop idzie za ceną (ciągnięcie zysku), więc wygrana może być większa niż +20 $. Średnio {tsx.n ? `${tMoney / tsx.n >= 0 ? '+' : '−'}${Math.abs(tMoney / tsx.n).toFixed(2)} $` : '–'} na scenariusz. Bez opłat giełdy i poślizgu. Wyniki historyczne nie gwarantują przyszłych.</Text>
           </>
         )}
       </View>
-      {st.n >= 10 ? (
-        <View style={[s.card, { marginTop: 10 }]}>
-          <Text style={{ color: C.text, fontWeight: '800' }}>Co działa najlepiej?</Text>
-          <Text style={s.small}>Trafione cele w grupach scenariuszy. Przy małych liczbach (np. poniżej 30) różnice mogą być przypadkowe.</Text>
-          {E.historyBreakdown(hist, iv).map(g => (
-            <View key={g.title} style={{ marginTop: 8 }}>
-              <Text style={[s.meta, { fontWeight: '700' }]}>{g.title}</Text>
-              {g.rows.map(r => (
-                <View key={r.label} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
-                  <Text style={s.li}>{r.label} <Text style={s.meta}>({r.n})</Text></Text>
-                  <Text style={{ color: r.hit === null ? C.mute : r.hit > be ? C.up : C.down, fontWeight: '700' }}>{r.hit === null ? '–' : pct0(r.hit)} · {r.sumR >= 0 ? '+' : ''}{r.sumR.toFixed(1)}R</Text>
-                </View>
-              ))}
-            </View>
-          ))}
-        </View>
-      ) : null}
       <WhyStats items={closed} />
-      {closed.length ? <Text style={s.h3}>Ostatnio rozliczone</Text> : null}
-      {closed.slice(0, 40).map(p => { const hasWhy = Array.isArray(p.why) && p.why.length && p.status !== 'win', isOpen = whyOpen === p.id; return (
+      {closedT.length ? <Text style={s.h3}>Ostatnio rozliczone</Text> : null}
+      {closedT.slice(0, 40).map(p => { const hasWhy = Array.isArray(p.why) && p.why.length && p.rt <= 0, isOpen = whyOpen === p.id; return (
         <TouchableOpacity key={p.id} activeOpacity={hasWhy ? 0.7 : 1} disabled={!hasWhy} onPress={() => setWhyOpen(isOpen ? null : p.id)} style={[s.row, { flexWrap: 'wrap' }]}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
             <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {pct0(p.p)}</Text></Text>
-            <Text style={s.small}>{fmtDate(p.t)} → {fmtDate(p.closedAt)}</Text>
+            <Text style={s.small}>{fmtDate(p.t)} → {fmtDate(p.rtAt || p.closedAt)}</Text>
             {hasWhy ? <Text style={{ color: C.accent, fontSize: 12, fontWeight: '700', marginTop: 3 }}>{isOpen ? '▾' : '▸'} Co nie wyszło?</Text> : null}
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Text style={{ color: p.status === 'win' ? C.up : p.status === 'loss' ? C.down : C.mute, fontWeight: '800' }}>
-              {p.status === 'win' ? `✓ cel +${p.r}R` : p.status === 'loss' ? '✗ stop −1R' : `– czas minął ${p.r >= 0 ? '+' : ''}${p.r}R`}
-            </Text>
-            {showAdv && typeof p.rt === 'number' && p.status !== 'loss' ? <Text style={s.meta}>z ciągnięciem {p.rt >= 0 ? '+' : ''}{p.rt}R</Text> : null}
+            <Text style={{ color: p.rt > 0 ? C.up : p.rt < 0 ? C.down : C.mute, fontWeight: '800', fontSize: 16 }}>{p.rt >= 0 ? '+' : '−'}{Math.abs(p.rt * 10).toFixed(2)} $</Text>
+            <Text style={s.meta}>{p.rtHow === 'trail' ? '✓ ciągnięty zysk' : p.rtHow === 'time' ? 'czas minął' : '✗ stop'} · {p.rt >= 0 ? '+' : ''}{p.rt}R</Text>
           </View>
           {hasWhy && isOpen ? (
             <View style={{ width: '100%', backgroundColor: C.card2, borderRadius: 14, padding: 12, marginTop: 8 }}>
@@ -1268,17 +1241,17 @@ function Results() {
           ) : null}
         </TouchableOpacity>
       ); })}
-      {open.length ? <Text style={s.h3}>W trakcie ({open.length})</Text> : null}
-      {open.slice(0, 20).map(p => (
+      {openT.length ? <Text style={s.h3}>W trakcie ({openT.length})</Text> : null}
+      {openT.slice(0, 20).map(p => (
         <View key={p.id} style={s.row}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
             <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {pct0(p.p)}</Text></Text>
-            <Text style={s.small}>od {fmtDate(p.t)} · koniec {fmtDate(p.end)}</Text>
+            <Text style={s.small}>od {fmtDate(p.t)}{p.status === 'win' ? ' · cel osiągnięty, stop idzie za ceną' : ` · koniec ${fmtDate(p.end)}`}</Text>
           </View>
-          <Text style={s.meta}>⏳</Text>
+          <Text style={s.meta}>{p.status === 'win' ? '📈' : '⏳'}</Text>
         </View>
       ))}
-      <Text style={[s.small, { marginTop: 12 }]}>R = jednostka ryzyka: stop to −1R, cel w układzie 2:1 to +2R. „Czas minął” = w podanym czasie cena nie doszła ani do celu, ani do stopu – liczymy wynik według ceny na koniec horyzontu.</Text>
+      <Text style={[s.small, { marginTop: 12 }]}>Kwoty przy ryzyku 10 $ na scenariusz: 1R = 10 $, stop = −10 $. „Ciągnięty zysk” = cena doszła do celu, a potem stop szedł za ceną aż do zamknięcia. „Czas minął” = wynik według ceny na koniec czasu scenariusza.</Text>
     </View>
   );
 }
@@ -1473,12 +1446,13 @@ function ResultsWidget({ onOpen }) {
   const h = hs[rs];
   const rows = h ? [['1h', '24 godz.', 'flash', '#5b8def'], ['7dd', '7 dni', 'trending-up', '#8b5cf6'], ['1d', '14 dni', 'calendar', '#f97316']].map(([iv, t, ic, col]) => ({ iv, t, ic, col, st: E.historyStats(h, iv), tr: E.trailStats(h, iv) })) : [];
   const fmtR = r => `${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}R`;
+  const fmtUsd = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(0)} $`;
   return (
     <View style={s.card}>
       <WidgetHead id="results" title="Wyniki modelu na żywo" onTitle={onOpen} />
-      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{rows.map(r => `${r.t}: ${r.tr.n ? fmtR(r.tr.sumR) : '–'}`).join('   ')}</Text> : (
+      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{rows.map(r => `${r.t}: ${r.tr.n ? fmtUsd(r.tr.sumR * 10) : '–'}`).join('   ')}</Text> : (
         <TouchableOpacity activeOpacity={0.9} onPress={onOpen}>
-          <Text style={[s.meta, { marginBottom: 4 }]}>Od 1.12 · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R) · duża liczba: z ciągnięciem zysku (po celu stop idzie za ceną), mała: stały cel 2:1</Text>
+          <Text style={[s.meta, { marginBottom: 4 }]}>Od 1.12 · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · wynik z ciągnięciem zysku przy 10 $ ryzyka na scenariusz (stop = −10 $)</Text>
           {!h ? <ActivityIndicator color={C.accent} style={{ marginVertical: 12 }} /> : rows.map(r => {
             const small = r.st.n < 30;
             return (
@@ -1490,8 +1464,8 @@ function ResultsWidget({ onOpen }) {
                   {small && r.st.n ? <Text style={[s.meta, { color: C.warn }]}>mała próba – wynik może być przypadkowy</Text> : null}
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ color: !r.tr.n ? C.mute : r.tr.sumR >= 0 ? C.up : C.down, fontSize: 17, fontWeight: '800' }}>{r.tr.n ? fmtR(r.tr.sumR) : '–'}</Text>
-                  <Text style={s.meta}>2:1 {r.st.n ? fmtR(r.st.sumR) : '–'}</Text>
+                  <Text style={{ color: !r.tr.n ? C.mute : r.tr.sumR >= 0 ? C.up : C.down, fontSize: 17, fontWeight: '800' }}>{r.tr.n ? fmtUsd(r.tr.sumR * 10) : '–'}</Text>
+                  <Text style={s.meta}>{r.tr.n ? fmtR(r.tr.sumR) : ''}</Text>
                 </View>
               </View>
             );

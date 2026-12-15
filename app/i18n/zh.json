@@ -810,5 +810,18 @@
  "Stop 1,5× szerszy niż w modelu, cel bez zmian – więcej scenariuszy kończy się na plus. Szanse powyżej są liczone dla stopu modelu (przy szerszym są wyższe), a próg opłacalności przy stałym celu rośnie do ok. 43%. Dlatego na 24 godz. liczy się ciągnięcie zysku.": "止损比模型宽 1.5 倍，目标不变——更多情景以盈利结束。上面的概率按模型止损计算（止损更宽时更高），固定目标的盈亏平衡点升至约 43%。因此 24 小时周期以追踪利润为主。",
  "Jedne zasady dla aplikacji i botów testowych: 24 godz. (stop 1,5× szerszy), 7 dni i 14 dni, zawsze z ciągnięciem zysku. Wyniki od 1.12.": "应用和测试机器人使用同一套规则：24 小时（止损放宽 1.5 倍）、7 天和 14 天，始终追踪利润。结果自 12月1日起。",
  "Od 1.12": "自12月1日起",
- "15.12.2026 – jedne zasady w całej aplikacji (te, które najlepiej wypadły na żywo od 1.12). Horyzonty: 24 godz. (stop 1,5× szerszy), 7 dni (nowy, świece dzienne) i 14 dni. 3 dni wycofane. Zawsze ciągnięcie zysku zamiast stałego celu 2:1.": "2026年12月15日 – 整个应用使用同一套规则（自12月1日起实盘表现最好的规则）。周期：24 小时（止损放宽 1.5 倍）、7 天（新增，日线）和 14 天。3 天已停用。始终追踪利润，而不是固定 2:1 目标。"
+ "15.12.2026 – jedne zasady w całej aplikacji (te, które najlepiej wypadły na żywo od 1.12). Horyzonty: 24 godz. (stop 1,5× szerszy), 7 dni (nowy, świece dzienne) i 14 dni. 3 dni wycofane. Zawsze ciągnięcie zysku zamiast stałego celu 2:1.": "2026年12月15日 – 整个应用使用同一套规则（自12月1日起实盘表现最好的规则）。周期：24 小时（止损放宽 1.5 倍）、7 天（新增，日线）和 14 天。3 天已停用。始终追踪利润，而不是固定 2:1 目标。",
+ "Wynik przy 10 $ na scenariusz": "每个情景 10 美元时的结果",
+ " rozliczonych · ": " 已结算 · ",
+ " na plus · ": " 盈利 · ",
+ " na minus (": " 亏损（",
+ " na plus) · w trakcie: ": " 盈利）· 进行中：",
+ "Każdy scenariusz z ryzykiem 10 $: stop = −10 $, a po dojściu do celu stop idzie za ceną (ciągnięcie zysku), więc wygrana może być większa niż +20 $. Średnio ": "每个情景风险 10 美元：止损 = −10 美元，到达目标后止损跟随价格（追踪利润），所以盈利可能超过 +20 美元。平均 ",
+ " na scenariusz. Bez opłat giełdy i poślizgu. Wyniki historyczne nie gwarantują przyszłych.": " 每个情景。不含交易所手续费和滑点。过去的结果不代表未来。",
+ "✓ ciągnięty zysk": "✓ 追踪利润",
+ "✗ stop": "✗ 止损",
+ " · cel osiągnięty, stop idzie za ceną": " · 已达目标，止损跟随价格",
+ "Kwoty przy ryzyku 10 $ na scenariusz: 1R = 10 $, stop = −10 $. „Ciągnięty zysk” = cena doszła do celu, a potem stop szedł za ceną aż do zamknięcia. „Czas minął” = wynik według ceny na koniec czasu scenariusza.": "每个情景风险 10 美元时的金额：1R = 10 美元，止损 = −10 美元。“追踪利润”= 价格到达目标后，止损跟随价格直到平仓。“时间到”= 按情景结束时的价格计算。",
+ "Od 1.12 · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · wynik z ciągnięciem zysku przy 10 $ ryzyka na scenariusz (stop = −10 $)": "自12月1日起 · 每个周期单独计算 · 实时模拟，不含手续费和滑点 · 追踪利润结果，每个情景风险 10 美元（止损 = −10 美元）",
+ "czas minął": "时间到"
 }

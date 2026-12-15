@@ -810,5 +810,18 @@
  "Stop 1,5× szerszy niż w modelu, cel bez zmian – więcej scenariuszy kończy się na plus. Szanse powyżej są liczone dla stopu modelu (przy szerszym są wyższe), a próg opłacalności przy stałym celu rośnie do ok. 43%. Dlatego na 24 godz. liczy się ciągnięcie zysku.": "Stop 1.5× wider than in the model, target unchanged – more scenarios end in profit. The odds above are for the model stop (with the wider stop they are higher), and the break-even with a fixed target rises to about 43%. That is why trailing profit matters on 24h.",
  "Jedne zasady dla aplikacji i botów testowych: 24 godz. (stop 1,5× szerszy), 7 dni i 14 dni, zawsze z ciągnięciem zysku. Wyniki od 1.12.": "One set of rules for the app and the test bots: 24h (1.5× wider stop), 7 days and 14 days, always with trailing profit. Results since 1 Dec.",
  "Od 1.12": "Since 1 Dec",
- "15.12.2026 – jedne zasady w całej aplikacji (te, które najlepiej wypadły na żywo od 1.12). Horyzonty: 24 godz. (stop 1,5× szerszy), 7 dni (nowy, świece dzienne) i 14 dni. 3 dni wycofane. Zawsze ciągnięcie zysku zamiast stałego celu 2:1.": "15 Dec 2026 – one set of rules across the app (the ones that did best live since 1 Dec). Horizons: 24h (1.5× wider stop), 7 days (new, daily candles) and 14 days. 3 days retired. Always trailing profit instead of a fixed 2:1 target."
+ "15.12.2026 – jedne zasady w całej aplikacji (te, które najlepiej wypadły na żywo od 1.12). Horyzonty: 24 godz. (stop 1,5× szerszy), 7 dni (nowy, świece dzienne) i 14 dni. 3 dni wycofane. Zawsze ciągnięcie zysku zamiast stałego celu 2:1.": "15 Dec 2026 – one set of rules across the app (the ones that did best live since 1 Dec). Horizons: 24h (1.5× wider stop), 7 days (new, daily candles) and 14 days. 3 days retired. Always trailing profit instead of a fixed 2:1 target.",
+ "Wynik przy 10 $ na scenariusz": "Result at $10 per scenario",
+ " rozliczonych · ": " settled · ",
+ " na plus · ": " in profit · ",
+ " na minus (": " in loss (",
+ " na plus) · w trakcie: ": " in profit) · in progress: ",
+ "Każdy scenariusz z ryzykiem 10 $: stop = −10 $, a po dojściu do celu stop idzie za ceną (ciągnięcie zysku), więc wygrana może być większa niż +20 $. Średnio ": "Each scenario with $10 risk: stop = −$10, and after the target the stop follows the price (trailing profit), so a win can be bigger than +$20. On average ",
+ " na scenariusz. Bez opłat giełdy i poślizgu. Wyniki historyczne nie gwarantują przyszłych.": " per scenario. Without exchange fees and slippage. Past results do not guarantee future ones.",
+ "✓ ciągnięty zysk": "✓ trailed profit",
+ "✗ stop": "✗ stop",
+ " · cel osiągnięty, stop idzie za ceną": " · target reached, stop follows the price",
+ "Kwoty przy ryzyku 10 $ na scenariusz: 1R = 10 $, stop = −10 $. „Ciągnięty zysk” = cena doszła do celu, a potem stop szedł za ceną aż do zamknięcia. „Czas minął” = wynik według ceny na koniec czasu scenariusza.": "Amounts at $10 risk per scenario: 1R = $10, stop = −$10. “Trailed profit” = the price reached the target, then the stop followed the price until it closed. “Time expired” = result at the price when the scenario time ran out.",
+ "Od 1.12 · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · wynik z ciągnięciem zysku przy 10 $ ryzyka na scenariusz (stop = −10 $)": "Since 1 Dec · each horizon separately · live simulation, no fees or slippage · result with trailing profit at $10 risk per scenario (stop = −$10)",
+ "czas minął": "time expired"
 }
