@@ -1172,6 +1172,8 @@ function Advanced({ children }) {
   );
 }
 const VAR_LABELS = ['jak teraz', 'połowa zysku na +1R, stop na wejście', 'stop za dołkiem/szczytem z 12 godz.', 'tylko zgodnie z trendem BTC', 'bez wybicia szyi formacji przeciw', 'maks. 5 pozycji w jedną stronę', 'trend BTC + połowa na +1R', '30% zysku na +1R, stop na wejście', 'stop na wejście po +1,5R (bez częściowego zysku)', 'stop 1,5× szerszy', 'stop 0,7× węższy', 'szybkie cięcie po 1/3 czasu bez ruchu', 'tylko z formacją zgodną', 'tylko z engulfingiem zgodnym'];
+// 16.12.2026: wyraźniejsze wyniki – każdy scenariusz w kolorowej ramce (zielona: zysk, czerwona: strata, akcent: w grze)
+const resCard = col => ({ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 8, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: col + '55', borderLeftWidth: 5, borderLeftColor: col, backgroundColor: col + '12' });
 function Results() {
   const [hists, setHists] = useState(null);
   const rs = 'v2'; // 15.12.2026: jedne zasady – history2.json
@@ -1201,12 +1203,14 @@ function Results() {
   return (
     <View style={{ marginTop: 12 }}>
       <Text style={s.h2}>Historia wyników</Text>
+      <View style={{ borderLeftWidth: 4, borderLeftColor: C.accent, backgroundColor: C.accent + '14', borderWidth: 1, borderColor: C.accent + '44', borderRadius: 18, padding: 14, marginTop: 8 }}>
       <Text style={s.small}>Każdy scenariusz, który trafił do TOP 10 jako wiarygodny i powyżej progu (układ 2:1 · duży zysk), zapisujemy w chwili skanu. Potem sprawdzamy na prawdziwych cenach, czy cena doszła najpierw do celu, czy do stopu. Tak widać, czy statystyka działa w praktyce, a nie tylko w teorii.</Text>
-      <Text style={s.label}>Reguły</Text>
+      <Text style={[s.label, { color: C.accent }]}>Reguły</Text>
       <Text style={s.small}>Jedne zasady dla aplikacji i botów testowych: 24 godz. (stop 1,5× szerszy), 7 dni i 14 dni, zawsze z ciągnięciem zysku. Wyniki od 1.12.</Text>
+      </View>
       <Text style={s.label}>Horyzont</Text>
       <Chips items={RES_HORIZONS} value={iv} onChange={setIv} />
-      <View style={[s.card, { marginTop: 8 }]}>
+      <View style={[s.card, { marginTop: 8 }, tsx.n ? { borderWidth: 2, borderColor: (tMoney >= 0 ? C.up : C.down) + '99', backgroundColor: (tMoney >= 0 ? C.up : C.down) + '14' } : null]}>
         {tsx.n === 0 ? (
           <Text style={s.li}>Historia dopiero się zbiera. Pierwsze rozliczone scenariusze pojawią się po upływie horyzontu{iv === '1h' ? ' – ok. doba' : iv === '4h' ? ' – ok. 3 dni' : iv === '7dd' ? ' – ok. tydzień' : iv === '1d' ? ' – ok. 2 tygodnie' : ' – ok. miesiąc'} od pierwszego zapisu.{openT.length ? ` W trakcie: ${openT.length}.` : ''}</Text>
         ) : (
@@ -1220,17 +1224,31 @@ function Results() {
           </>
         )}
       </View>
+      {openT.length ? <Text style={s.h3}>● W grze teraz ({openT.length})</Text> : null}
+      {openT.slice(0, 20).map(p => (
+        <View key={p.id} style={resCard(p.status === 'win' ? C.up : C.accent)}>
+          <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
+            <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {pct0(p.p)}</Text></Text>
+            <Text style={s.small}>od {fmtDate(p.t)}{p.status === 'win' ? ' · cel osiągnięty, stop idzie za ceną' : ` · koniec ${fmtDate(p.end)}`}</Text>
+          </View>
+          <View style={{ backgroundColor: (p.status === 'win' ? C.up : C.accent) + '26', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+            <Text style={{ color: p.status === 'win' ? C.up : C.accent, fontWeight: '900', fontSize: 12 }}>{p.status === 'win' ? '📈 CIĄGNIE ZYSK' : '● W GRZE'}</Text>
+          </View>
+        </View>
+      ))}
       <WhyStats items={closed} />
       {closedT.length ? <Text style={s.h3}>Ostatnio rozliczone</Text> : null}
       {closedT.slice(0, 40).map(p => { const hasWhy = Array.isArray(p.why) && p.why.length && p.rt <= 0, isOpen = whyOpen === p.id; return (
-        <TouchableOpacity key={p.id} activeOpacity={hasWhy ? 0.7 : 1} disabled={!hasWhy} onPress={() => setWhyOpen(isOpen ? null : p.id)} style={[s.row, { flexWrap: 'wrap' }]}>
+        <TouchableOpacity key={p.id} activeOpacity={hasWhy ? 0.7 : 1} disabled={!hasWhy} onPress={() => setWhyOpen(isOpen ? null : p.id)} style={resCard(p.rt > 0 ? C.up : p.rt < 0 ? C.down : C.side)}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
             <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {pct0(p.p)}</Text></Text>
             <Text style={s.small}>{fmtDate(p.t)} → {fmtDate(p.rtAt || p.closedAt)}</Text>
             {hasWhy ? <Text style={{ color: C.accent, fontSize: 12, fontWeight: '700', marginTop: 3 }}>{isOpen ? '▾' : '▸'} Co nie wyszło?</Text> : null}
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Text style={{ color: p.rt > 0 ? C.up : p.rt < 0 ? C.down : C.mute, fontWeight: '800', fontSize: 16 }}>{p.rt >= 0 ? '+' : '−'}{Math.abs(p.rt * 10).toFixed(2)} $</Text>
+            <View style={{ backgroundColor: (p.rt > 0 ? C.up : p.rt < 0 ? C.down : C.side) + '26', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+              <Text style={{ color: p.rt > 0 ? C.up : p.rt < 0 ? C.down : C.mute, fontWeight: '900', fontSize: 16 }}>{p.rt >= 0 ? '+' : '−'}{Math.abs(p.rt * 10).toFixed(2)} $</Text>
+            </View>
             <Text style={s.meta}>{p.rtHow === 'trail' ? '✓ ciągnięty zysk' : p.rtHow === 'time' ? 'czas minął' : '✗ stop'} · {p.rt >= 0 ? '+' : ''}{p.rt}R</Text>
           </View>
           {hasWhy && isOpen ? (
@@ -1241,16 +1259,6 @@ function Results() {
           ) : null}
         </TouchableOpacity>
       ); })}
-      {openT.length ? <Text style={s.h3}>W trakcie ({openT.length})</Text> : null}
-      {openT.slice(0, 20).map(p => (
-        <View key={p.id} style={s.row}>
-          <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
-            <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {pct0(p.p)}</Text></Text>
-            <Text style={s.small}>od {fmtDate(p.t)}{p.status === 'win' ? ' · cel osiągnięty, stop idzie za ceną' : ` · koniec ${fmtDate(p.end)}`}</Text>
-          </View>
-          <Text style={s.meta}>{p.status === 'win' ? '📈' : '⏳'}</Text>
-        </View>
-      ))}
       <Text style={[s.small, { marginTop: 12 }]}>Kwoty przy ryzyku 10 $ na scenariusz: 1R = 10 $, stop = −10 $. „Ciągnięty zysk” = cena doszła do celu, a potem stop szedł za ceną aż do zamknięcia. „Czas minął” = wynik według ceny na koniec czasu scenariusza.</Text>
     </View>
   );

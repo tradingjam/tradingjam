@@ -824,5 +824,8 @@
  "Kwoty przy ryzyku 10 $ na scenariusz: 1R = 10 $, stop = −10 $. „Ciągnięty zysk” = cena doszła do celu, a potem stop szedł za ceną aż do zamknięcia. „Czas minął” = wynik według ceny na koniec czasu scenariusza.": "हर परिदृश्य 10 $ जोखिम पर राशि: 1R = 10 $, स्टॉप = −10 $। “ट्रेल किया मुनाफ़ा” = कीमत लक्ष्य तक पहुँची, फिर स्टॉप बंद होने तक कीमत के साथ चला। “समय खत्म” = परिदृश्य के अंत की कीमत पर नतीजा।",
  "Od 1.12 · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · wynik z ciągnięciem zysku przy 10 $ ryzyka na scenariusz (stop = −10 $)": "1.12 से · हर अवधि अलग से · लाइव सिमुलेशन, बिना फीस और स्लिपेज · प्रॉफिट ट्रेलिंग के साथ नतीजा, हर परिदृश्य पर 10 $ जोखिम (स्टॉप = −10 $)",
  "czas minął": "समय खत्म",
- " na plus": " मुनाफ़े में"
+ " na plus": " मुनाफ़े में",
+ "● W grze teraz (": "● अभी चल रहे (",
+ "📈 CIĄGNIE ZYSK": "📈 मुनाफ़ा ट्रेल हो रहा",
+ "● W GRZE": "● चल रहा"
 }

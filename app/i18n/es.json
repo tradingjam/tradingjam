@@ -824,5 +824,8 @@
  "Kwoty przy ryzyku 10 $ na scenariusz: 1R = 10 $, stop = −10 $. „Ciągnięty zysk” = cena doszła do celu, a potem stop szedł za ceną aż do zamknięcia. „Czas minął” = wynik według ceny na koniec czasu scenariusza.": "Importes con 10 $ de riesgo por escenario: 1R = 10 $, stop = −10 $. «Beneficio seguido» = el precio llegó al objetivo y luego el stop siguió al precio hasta el cierre. «Tiempo agotado» = resultado según el precio al final del escenario.",
  "Od 1.12 · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · wynik z ciągnięciem zysku przy 10 $ ryzyka na scenariusz (stop = −10 $)": "Desde el 1.12 · cada horizonte por separado · simulación en vivo, sin comisiones ni deslizamiento · resultado con seguimiento del beneficio con 10 $ de riesgo por escenario (stop = −10 $)",
  "czas minął": "tiempo agotado",
- " na plus": " en positivo"
+ " na plus": " en positivo",
+ "● W grze teraz (": "● En juego ahora (",
+ "📈 CIĄGNIE ZYSK": "📈 SIGUE EL BENEFICIO",
+ "● W GRZE": "● EN JUEGO"
 }

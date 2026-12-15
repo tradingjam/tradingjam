@@ -824,5 +824,8 @@
  "Kwoty przy ryzyku 10 $ na scenariusz: 1R = 10 $, stop = −10 $. „Ciągnięty zysk” = cena doszła do celu, a potem stop szedł za ceną aż do zamknięcia. „Czas minął” = wynik według ceny na koniec czasu scenariusza.": "每个情景风险 10 美元时的金额：1R = 10 美元，止损 = −10 美元。“追踪利润”= 价格到达目标后，止损跟随价格直到平仓。“时间到”= 按情景结束时的价格计算。",
  "Od 1.12 · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · wynik z ciągnięciem zysku przy 10 $ ryzyka na scenariusz (stop = −10 $)": "自12月1日起 · 每个周期单独计算 · 实时模拟，不含手续费和滑点 · 追踪利润结果，每个情景风险 10 美元（止损 = −10 美元）",
  "czas minął": "时间到",
- " na plus": " 盈利"
+ " na plus": " 盈利",
+ "● W grze teraz (": "● 正在进行（",
+ "📈 CIĄGNIE ZYSK": "📈 追踪利润中",
+ "● W GRZE": "● 进行中"
 }
