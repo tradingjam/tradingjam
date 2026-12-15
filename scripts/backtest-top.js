@@ -8,7 +8,7 @@ const X = require('../app/exchanges.js');
 const I = E._internal;
 
 const IV = process.env.IV || '1h';
-const STEP = { '1h': 36e5, '4h': 4 * 36e5, '7d': 4 * 36e5, '7dd': 864e5, '1d': 864e5, '30d': 864e5 }[IV];
+const STEP = { '1h': 36e5, '4h': 4 * 36e5, '7d': 4 * 36e5, '7dd': 864e5, '3dd': 864e5, '1d': 864e5, '30d': 864e5 }[IV];
 const BARS = E.CFG[IV].bars || IV;           // 30 dni liczone ze świec dziennych
 const SCALE = E.CFG[IV].scale || 1;
 const MIN_BARS = BARS === '1d' ? 500 : 900;
@@ -25,7 +25,7 @@ const FH = MODE === 'fh';               // fh: konta F (kopia aplikacji, cel 2:1
 const EACCT = MODE === 'eacct';           // eacct: symulacja całego konta E (24 godz. najlepszy układ + trend dzienny), tylko IV=1h          // pullback: short na odbiciu do EMA20 w trendzie spadkowym przy słabnącym wolumenie (long lustrzanie)          // pumpfade: short na coinach po dużym wystrzale, które już spadają od szczytu            // trend: wybicie z kanału + ciągnięty stop (bez stałego celu)          // reversal: reguła „odwrócenie trendu” (bez modelu), jak planowane konto F          // exits: porównanie sposobów zamykania pozycji (cel / stop na wejście / ciągnięcie zysku)            // auto: model sam wybiera układ (2:1, 1:1, 1:2) dla każdego scenariusza
 const LEV = LEVS[AUTO || EXITS || REV || TREND || PUMP || PULL || EACCT || FH ? 'big' : MODE]; // [cel, stop] w ATR
 // model jak w aplikacji dla danego horyzontu
-const PROD = { '1h': 'mtfbtc', '4h': 'btc', '7d': 'btc', '7dd': 'btc', '1d': 'btc', '30d': 'base' }[IV];
+const PROD = { '1h': 'mtfbtc', '4h': 'btc', '7d': 'btc', '7dd': 'btc', '3dd': 'btc', '1d': 'btc', '30d': 'base' }[IV];
 const RW = LEV[0] / LEV[1];                 // ile R daje trafiony cel
 const VALID_N = +(process.env.VALID_N || 1000), REFIT = 200, BE = LEV[1] / (LEV[0] + LEV[1]);
 
@@ -1328,7 +1328,7 @@ async function main() {
     if (cr.length) variants[name] = cr;
   }
   // wersje skalibrowane dla modeli z aplikacji
-  for (const name of ['mtfbtc', 'btc', 'btcext', 'base']) if (variants[name] && (name === { '1h': 'mtfbtc', '4h': 'btc', '7d': 'btc', '7dd': 'btcext', '1d': 'btcext', '30d': 'btcext' }[IV])) variants[name + '+kalibracja'] = calibrate(variants[name], H);
+  for (const name of ['mtfbtc', 'btc', 'btcext', 'base']) if (variants[name] && (name === { '1h': 'mtfbtc', '4h': 'btc', '7d': 'btc', '7dd': 'btcext', '3dd': 'btcext', '1d': 'btcext', '30d': 'btcext' }[IV])) variants[name + '+kalibracja'] = calibrate(variants[name], H);
 
   const byLift = (a, b) => b.lift - a.lift || b.p - a.p;
   const byP = (a, b) => b.p - a.p;
