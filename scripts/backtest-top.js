@@ -937,8 +937,8 @@ async function main() {
     // ---- 15.12.2026: szerszy stop i podział LONG/SHORT (pytanie Pawła o 3 dni) ----
     {
       const LBy = IV === '1h' ? 'Lsupr' : 'Lm50';
-      const EXS = [['F|', 'stały cel 2:1, stop 1×'], ['F15|', 'cel bez zmian, stop 1,5×'], ['H|', 'ciągnięcie, stop 1×'], ['H15|', 'ciągnięcie, stop 1,5×'], [LBy + '|LT', 'boty: limit + ciągnięcie']];
-      const DIRS = [['', 'oba kierunki'], ['+NL', 'tylko SHORT'], ['+NS', 'tylko LONG']];
+      const EXS = [['F|', 'stały cel 2:1, stop 1×'], ['F15|', 'cel bez zmian, stop 1,5×'], ['H|', 'ciągnięcie, stop 1×'], ['H15|', 'ciągnięcie, stop 1,5×'], ['H2|', 'ciągnięcie, stop 2×'], ['F2|', 'cel bez zmian, stop 2×'], [LBy + '|LT', 'boty: limit + ciągnięcie']];
+      const DIRS = [['', 'oba kierunki'], ['+NL', 'tylko SHORT'], ['+NS', 'tylko LONG'], ['+BTA', 'z prądem BTC'], ['+NL+BTA', 'SHORT z BTC']];
       for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [ex, exn] of EXS) for (const [f, dn] of DIRS) {
         const w = (ex + f + '+SL').replace('|+', '|'); const r = fhSim(picks, w, a, b, 0, 0); if (!r) continue;
         console.log(`STOP ${lbl.padEnd(10)} ${exn.padEnd(28)} ${dn.padEnd(13)} z poślizgiem: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · suma ${(r.avR * r.n) >= 0 ? '+' : ''}${(r.avR * r.n).toFixed(1)}R · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · maks. spadek ${r.dd.toFixed(1)}%`);
