@@ -143,10 +143,20 @@ async function main() {
     }
     if (!Array.isArray(history2s)) history2s = [];
   } catch (e) { errors.push('Historia w cieniu: ' + e.message); history2s = []; }
+  let history3d = [];
+  try {
+    const H3 = CONF.HISTORY_IN ? CONF.HISTORY_IN.replace(/history(\.json)?$/, 'history3d.json') : null;
+    if (H3) history3d = fs.existsSync(H3) ? JSON.parse(fs.readFileSync(H3, 'utf8')) : [];
+    else if (process.env.GITHUB_REPOSITORY) {
+      const r = await fetch(`https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/data/history3d.json?t=${Date.now()}`);
+      if (r.ok) history3d = await r.json();
+    }
+    if (!Array.isArray(history3d)) history3d = [];
+  } catch (e) { errors.push('Historia 3 dni (test): ' + e.message); history3d = []; }
   // świece potrzebne też do wersji „z ciągnięciem zysku” (rt), dopóki nie jest policzona
   const needWhy = p => (p.status === 'loss' || (p.status === 'expired' && !(p.r > 0))) && p.why === undefined && !p.noData;
   const needPath = p => p.status === 'open' || (p.rt === undefined && !p.noData) || needWhy(p);
-  const pathKeys = new Set([...history, ...history2, ...history2s].filter(needPath).map(p => p.ex + p.sym));
+  const pathKeys = new Set([...history, ...history2, ...history2s, ...history3d].filter(needPath).map(p => p.ex + p.sym));
   const paths = new Map();
   console.log(`Historia: ${history.length} wpisów, otwartych ${pathKeys.size} coinów`);
 
@@ -171,30 +181,32 @@ async function main() {
   const now = Date.now();
   for (const key of pathKeys) {
     if (paths.has(key)) continue; // coin wypadł z listy – pobieramy świece osobno
-    const pk = [...history, ...history2, ...history2s].find(p => needPath(p) && p.ex + p.sym === key);
+    const pk = [...history, ...history2, ...history2s, ...history3d].find(p => needPath(p) && p.ex + p.sym === key);
     try { const k = await X.getKlines(pk.ex, pk.sym, '1h', 800); paths.set(key, { t: k.t, h: k.h, l: k.l, c: k.c, ...(k.v ? { v: k.v } : {}) }); } catch (e) { }
   }
   const settle = h => h.map(p => (p.status === 'open' ? E.resolvePick(p, paths.get(p.ex + p.sym), now) : p))
     .map(p => (p.rt === undefined ? E.resolveTrail(p, paths.get(p.ex + p.sym), now) : p))
     // Zbyt stare otwarte (brak danych > 3 dni po końcu) – zamykamy bez wyniku
     .map(p => (p.status === 'open' && now > p.end + 3 * 864e5 ? { ...p, status: 'expired', closedAt: p.end, r: 0, noData: true } : p));
-  history = settle(history); history2 = settle(history2); history2s = settle(history2s);
+  history = settle(history); history2 = settle(history2); history2s = settle(history2s); history3d = settle(history3d);
   // analiza przegranych: co prawdopodobnie nie wyszło (raz, po rozliczeniu)
   const addWhy = h => h.map(p => { if (!needWhy(p)) return p; const k = paths.get(p.ex + p.sym); if (!k) return p; try { const w = E.lossWhy(p, k, btcK['1h']); return w ? { ...p, why: w } : p; } catch (e) { return p; } });
-  history = addWhy(history); history2 = addWhy(history2); history2s = addWhy(history2s);
+  history = addWhy(history); history2 = addWhy(history2); history2s = addWhy(history2s); history3d = addWhy(history3d);
   const btcCoin = coins.find(c => c.ex === 'binance' && c.base === 'BTC');
   const addPicks = (history, opts) => { let added = 0;
-  for (const iv of ['1h', '4h', '7dd', '1d']) {
+  for (const iv of opts.ivs || ['1h', '4h', '7dd', '1d']) {
     const btcA = btcCoin && btcCoin.res[iv] && !btcCoin.res[iv].error ? btcCoin.res[iv] : null;
     for (const r of E.rankTop(coins, iv, 'all', 10, 'big', opts)) {
       if (r.tier !== 0) continue; // tylko wiarygodne i powyżej progu
+      // test 3 dni (15.12.2026): odrzuć scenariusze wyraźnie pod prąd BTC (jak filtr BTA w backteście)
+      if (opts.btcOnly) { const bt = btcA && btcA.raw ? btcA.raw.trend : null; if (bt !== null && (r.d.dir === 'LONG' ? bt < -0.5 : bt > 0.5)) continue; }
       // ten sam coin + kierunek + horyzont tylko raz w oknie horyzontu (także po wybiciu stopu)
       if (history.some(p => p.ex === r.coin.ex && p.sym === r.coin.sym && p.iv === iv && p.dir === r.d.dir && (p.status === 'open' || p.t > now - E.HORIZON_MS[iv]))) continue;
       history.push({
         id: `${now}-${iv}-${r.coin.ex}-${r.coin.sym}-${r.d.dir}`, t: now, end: now + E.HORIZON_MS[iv], iv, mode: 'big',
         ex: r.coin.ex, sym: r.coin.sym, base: r.coin.base, dir: r.d.dir, p: +r.d.p.toFixed(3), hist: r.d.hist !== null ? +r.d.hist.toFixed(3) : null,
         // metoda 2: cena wejścia = cena z tickera w chwili zapisu, cel i stop w tej samej odległości procentowej co w scenariuszu
-        ...(() => { const sp = r.coin.res[iv].price, lp = r.coin.price > 0 ? r.coin.price : sp, f = lp / sp; return { price: lp, target: r.d.target * f, stop: r.d.stop * f, signalPrice: sp }; })(),
+        ...(() => { const sp = r.coin.res[iv].price, lp = r.coin.price > 0 ? r.coin.price : sp, f = lp / sp; const stop = opts.stopX ? lp + (r.d.stop * f - lp) * opts.stopX : r.d.stop * f; return { price: lp, target: r.d.target * f, stop, signalPrice: sp, ...(opts.stopX ? { stopX: opts.stopX } : {}) }; })(),
         status: 'open', method: 2,
         // zbieranie danych do przyszłego testu: funding w chwili zapisu (BingX, jeśli dostępny)
         ...(r.coin.funding !== undefined ? { funding: r.coin.funding } : {}), qv: r.coin.qv,
@@ -208,10 +220,13 @@ async function main() {
   return added; };
   const prune = h => { const o = h.filter(p => p.status === 'open'), c = h.filter(p => p.status !== 'open').sort((a, b) => b.closedAt - a.closedAt).slice(0, CONF.HISTORY_MAX_CLOSED); return [...o, ...c]; };
   const added = addPicks(history, {}), added2 = addPicks(history2, { rules: 2 }), added2s = addPicks(history2s, { rules: 2, dirBy: 'lift' });
-  history = prune(history); history2 = prune(history2); history2s = prune(history2s);
+  // test 3 dni: tylko z prądem BTC, stop 1,5× (cel bez zmian), rozliczane też z ciągnięciem zysku – nikt tego nie gra
+  const added3d = addPicks(history3d, { ivs: ['4h'], btcOnly: true, stopX: 1.5 });
+  history = prune(history); history2 = prune(history2); history2s = prune(history2s); history3d = prune(history3d);
   console.log(`Historia: +${added} nowych, otwartych ${history.filter(p => p.status === 'open').length}, zamkniętych ${history.filter(p => p.status !== 'open').length}`);
   console.log(`Historia v2 (reguły aplikacji): +${added2} nowych, razem ${history2.length}`);
   console.log(`Historia w cieniu (kierunek wg przewagi): +${added2s} nowych, razem ${history2s.length}`);
+  console.log(`Test 3 dni (z BTC, stop 1,5×): +${added3d} nowych, razem ${history3d.length}`);
 
   const out = {
     version: 1,
@@ -226,6 +241,7 @@ async function main() {
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history.json'), JSON.stringify(history));
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history2.json'), JSON.stringify(history2));
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history2s.json'), JSON.stringify(history2s));
+  fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history3d.json'), JSON.stringify(history3d));
   // Historia fundingu BingX (od 10.12.2026, do przyszłego badania): migawka co 8 godz. (0, 8, 16 UTC), stawki ×1e6 jako liczby całkowite, maks. 2 lata
   try {
     let fh = [];
