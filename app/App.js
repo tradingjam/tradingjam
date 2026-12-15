@@ -25,8 +25,21 @@ const LOCAL_BINANCE = 12, LOCAL_BINGX = 6; // skan na telefonie, gdy brak serwer
 // 30 dni usunięte z aplikacji (16.11.2026) – najsłabsza przewaga i bardzo długa weryfikacja; kod zostaje w silniku
 // 15.12.2026: w aplikacji tylko 7 i 14 dni (świece dzienne). 24 godz. i 3 dni bez przewagi w uczciwym backteście –
 // skaner liczy je dalej dla botów X i O, a ich wyniki są widoczne w zakładce Wyniki jako wycofane.
-const HORIZONS = [['7dd', '7 dni'], ['1d', '14 dni']];
-const RES_HORIZONS = [['7dd', '7 dni'], ['1d', '14 dni'], ['1h', '24 godz. (wycofane)'], ['4h', '3 dni (wycofane)']];
+const HORIZONS = [['1h', '24 godz.'], ['7dd', '7 dni'], ['1d', '14 dni']];
+// 15.12.2026 (prośba Pawła): 24 godz. wraca – stop 1,5× szerszy niż w modelu, cel bez zmian, zawsze ciągnięcie zysku
+// (backtest roczny: najlepszy wariant 24 godz., ok. 51% na plus). Skaner zapisuje do historii te same poziomy.
+const STOP_X = { '1h': 1.5 };
+function widenStops(j) {
+  for (const c of (j && j.coins) || []) for (const [iv, x] of Object.entries(STOP_X)) {
+    const a = c.res && c.res[iv], lv = a && a.big && a.big.levels, px = a && a.price;
+    if (!lv || !(px > 0) || lv.widened) continue;
+    if (lv.longS > 0) lv.longS = px - (px - lv.longS) * x;
+    if (lv.shortS > 0) lv.shortS = px + (lv.shortS - px) * x;
+    lv.widened = x;
+  }
+  return j;
+}
+const RES_HORIZONS = [['1h', '24 godz.'], ['7dd', '7 dni'], ['1d', '14 dni'], ['4h', '3 dni (wycofane)']];
 const HSHORT = { '1h': '24h', '4h': '3d', '7dd': '7d', '1d': '14d' };
 const HORIZON_INFO = {
   '1h': 'Prognoza na najbliższe 24 godziny · liczona ze świec 1-godzinnych · krótki trading',
@@ -502,7 +515,7 @@ function Support() {
         <P>1.12.2026 – start zapisu wyników na żywo.</P>
         <P>9.12.2026 – nowe reguły: tylko układ 2:1, filtr trendu BTC i wolumenu.</P>
         <P>12.12.2026 – status scenariusza, linki do coina, nowy wygląd.</P>
-        <P>15.12.2026 – nowe horyzonty: 7 dni i 14 dni (świece dzienne). 24 godz. i 3 dni wycofane, bo w uczciwym teście na roku danych nie dawały przewagi. Główny sposób wyjścia: ciągnięcie zysku zamiast stałego celu 2:1.</P>
+        <P>15.12.2026 – horyzonty: 24 godz., 7 dni i 14 dni. Nowy horyzont 7 dni (świece dzienne). 24 godz. ze stopem 1,5× szerszym i bez wymogu trendu BTC. 3 dni wycofane. Główny sposób wyjścia: ciągnięcie zysku zamiast stałego celu 2:1.</P>
       </Sec>
       <Sec icon="lock-closed" title="Prywatność">
         <P>Bez kont, bez reklam, bez analityki i ciasteczek śledzących. Aplikacja zapisuje tylko Twoje ustawienia (kolor, język, zwinięte widżety) w pamięci przeglądarki na Twoim urządzeniu. Ceny pobiera Twoje urządzenie bezpośrednio z publicznych API giełd.</P>
@@ -803,7 +816,7 @@ function ScenarioChart({ coin, iv, a, mode }) {
 }
 
 // Karta jednego scenariusza w szczegółach
-function ScenarioCard({ coin, d, horizonTxt }) {
+function ScenarioCard({ coin, d, iv, horizonTxt }) {
   const col = d.weak ? C.mute : dirColor(d.dir);
   return (
     <View style={[s.card, { borderColor: col }]}>
@@ -814,7 +827,8 @@ function ScenarioCard({ coin, d, horizonTxt }) {
       </View>
       {btcAgainst(d.dir, horizonTxt) ? <Text style={[s.small, { color: C.warn, fontWeight: '700' }]}>⚠️ Pod prąd BTC: {d.dir === 'SHORT' ? 'BTC jest w trendzie wzrostowym, a to SHORT' : 'BTC jest w trendzie spadkowym, a to LONG'}. Takie scenariusze trafiają u nas rzadziej – sprawdź „Względem trendu BTC” w zakładce Wyniki.</Text> : null}
       <Text style={s.li}>Cel: {fmtPrice(d.target)} ({sgn(d.movePct)}) · Stop: {fmtPrice(d.stop)} ({sgn(d.stopPct)}) · w {horizonTxt}</Text>
-      {/^(7|14)\s/.test(String(horizonTxt)) ? <Text style={[s.small, { color: C.up }]}>Ciągnięcie zysku: po dojściu do celu nie zamykaj całości – przesuń stop 1R za ceną i pozwól zyskowi rosnąć. W teście na roku danych dawało to więcej niż stały cel 2:1.</Text> : null}
+      {iv === '1h' ? <Text style={s.small}>Stop 1,5× szerszy niż w modelu (więcej scenariuszy kończy się na plus, cel bez zmian).</Text> : null}
+      {['1h', '7dd', '1d'].includes(iv) ? <Text style={[s.small, { color: C.up }]}>Ciągnięcie zysku: po dojściu do celu nie zamykaj całości – przesuń stop 1R za ceną i pozwól zyskowi rosnąć. W teście na roku danych dawało to więcej niż stały cel 2:1.</Text> : null}
       <Text style={s.small}>Przykład na każde 100 $ pozycji: cel <Text style={{ color: C.up }}>+{Math.abs(d.movePct).toFixed(2)} $</Text> · stop <Text style={{ color: C.down }}>−{Math.abs(d.stopPct).toFixed(2)} $</Text> (układ {E.MODE_RR[d.mode]})</Text>
       <Text style={s.small}>Normalnie {coin.base} robi taki ruch w {pct0(d.hist)} przypadków – teraz {d.p >= d.hist ? 'częściej' : 'rzadziej'} o {Math.abs((d.p - d.hist) * 100).toFixed(1)} pkt proc. Próg opłacalności: {pct0(breakEven(d))}.</Text>
       {!d.weak && d.hiHit !== null && d.hiN >= 20
@@ -886,7 +900,7 @@ const errText = e => (/^Za młody/.test(e) ? e : /[\u4e00-\u9fff]|limit|frequen|
   : e);
 // Linki: …/#coin=ENS&h=3d otwiera kartę coina na danym horyzoncie (np. link z rolki)
 const H_TO_LINK = { '1h': '24h', '4h': '3d', '7dd': '7d', '1d': '14d', '30d': '30d' };
-const LINK_TO_H = { '24h': '7dd', '3d': '7dd', '7d': '7dd', '14d': '1d', '30d': '30d', '1h': '7dd', '4h': '7dd', '1d': '1d' };
+const LINK_TO_H = { '24h': '1h', '3d': '7dd', '7d': '7dd', '14d': '1d', '30d': '30d', '1h': '1h', '4h': '7dd', '1d': '1d' };
 const setHash = h => { try { if (Platform.OS === 'web' && typeof history !== 'undefined') history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) { } };
 const readCoinLink = () => { try { const m = location.hash.match(/coin=([A-Za-z0-9]+)/); if (!m) return null; const h = (location.hash.match(/[&#]h=([0-9a-z]+)/) || [])[1]; return { base: m[1].toUpperCase(), iv: LINK_TO_H[h] || null }; } catch (e) { return null; } };
 function ShareBtn({ coin, iv }) {
@@ -945,7 +959,7 @@ function Detail({ coin, iv0, mode0, onBack }) {
             const L = E.dirOf(a, mode, 'long'), S = E.dirOf(a, mode, 'short');
             if (L.tooWide || S.tooWide) return null;
             const first = L.weak === S.weak ? (L.p >= S.p ? 'L' : 'S') : (L.weak ? 'S' : 'L');
-            const cards = [<ScenarioCard key="L" coin={coin} d={L} horizonTxt={hzTxt(a.horizonTxt)} />, <ScenarioCard key="S" coin={coin} d={S} horizonTxt={hzTxt(a.horizonTxt)} />];
+            const cards = [<ScenarioCard key="L" coin={coin} d={L} iv={iv} horizonTxt={hzTxt(a.horizonTxt)} />, <ScenarioCard key="S" coin={coin} d={S} iv={iv} horizonTxt={hzTxt(a.horizonTxt)} />];
             return first === 'L' ? cards : cards.reverse();
           })()}
           {coin.funding !== undefined && coin.funding !== null ? (
@@ -1272,6 +1286,7 @@ function Results() {
 
 // ---------- Mój bot (na sucho) – ukryty ekran pod adresem …/#bot ----------
 const BOT_URL = RESULTS_URL.replace('results.json', 'bot.json');
+const botIv = p => (p.iv === '1h' ? '24 godz.' : p.iv === '7dd' ? '7 dni' : p.iv === '1d' ? '14 dni' : p.iv === '4h' ? '3 dni' : 'horyzont ?');
 function BotScreen({ onBack }) {
   const [data, setB] = useState(null); const [err, setErr] = useState(null); const [sel, setSel] = useState('A');
   useEffect(() => {
@@ -1353,12 +1368,12 @@ function BotScreen({ onBack }) {
           </View>
         </View>
       )) : <Text style={s.small}>Brak – bot czeka na odpowiednie scenariusze.</Text>}
-      {b.pending && b.pending.length ? <Text style={s.small}>Czekające zlecenia z limitem: {b.pending.map(o => `${o.base} ${o.side} po ${fmtPrice(o.limit)}`).join(' · ')} (ważne 1 godz.)</Text> : null}
+      {b.pending && b.pending.length ? <Text style={s.small}>Czekające zlecenia z limitem: {b.pending.map(o => `${o.base} ${o.side} (${botIv(o)}) po ${fmtPrice(o.limit)}`).join(' · ')} (ważne 1 godz.)</Text> : null}
       <Text style={s.h3}>Ostatnie zamknięte</Text>
       {b.closed.length ? b.closed.slice(0, 30).map(c => (
         <View key={c.id + c.closedAt} style={s.row}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
-            <Text style={{ color: C.text, fontWeight: '700' }}>{c.base} <Text style={{ color: dirColor(c.side) }}>{c.side}</Text> <Text style={s.meta}>· {c.reason} · {c.mode === 'trader' ? 'trader 2:1 (z potwierdzeniem)' : c.mode === 'copytrail' ? 'kopia + ciągnięcie zysku' : c.mode === 'ind' ? 'wskaźniki 2:1' : c.mode === 'copy' ? 'kopia aplikacji 2:1' : c.mode === 'trend' ? 'z trendem' : c.mode === 'equal' ? '1:1' : c.mode === 'safe' ? '1:2' : '2:1'}</Text></Text>
+            <Text style={{ color: C.text, fontWeight: '700' }}>{c.base} <Text style={{ color: dirColor(c.side) }}>{c.side}</Text> <Text style={s.meta}>· {botIv(c)} · {c.reason} · {c.mode === 'trader' ? 'trader 2:1 (z potwierdzeniem)' : c.mode === 'copytrail' ? 'kopia + ciągnięcie zysku' : c.mode === 'ind' ? 'wskaźniki 2:1' : c.mode === 'copy' ? 'kopia aplikacji 2:1' : c.mode === 'trend' ? 'z trendem' : c.mode === 'equal' ? '1:1' : c.mode === 'safe' ? '1:2' : '2:1'}</Text></Text>
             <Text style={s.small}>{fmtDate(c.openedAt)} → {fmtDate(c.closedAt)}</Text>
           </View>
           <Text style={{ color: c.net >= 0 ? C.up : C.down, fontWeight: '800' }}>{c.net >= 0 ? '+' : ''}{c.net.toFixed(2)} $</Text>
@@ -1457,7 +1472,7 @@ function ResultsWidget({ onOpen }) {
   }, [rs]);
   const open = !useFolds().results;
   const h = hs[rs];
-  const rows = h ? [['7dd', '7 dni', 'trending-up', '#8b5cf6'], ['1d', '14 dni', 'calendar', '#f97316']].map(([iv, t, ic, col]) => ({ iv, t, ic, col, st: E.historyStats(h, iv), tr: E.trailStats(h, iv) })) : [];
+  const rows = h ? [['1h', '24 godz.', 'flash', '#5b8def'], ['7dd', '7 dni', 'trending-up', '#8b5cf6'], ['1d', '14 dni', 'calendar', '#f97316']].map(([iv, t, ic, col]) => ({ iv, t, ic, col, st: E.historyStats(h, iv), tr: E.trailStats(h, iv) })) : [];
   const fmtR = r => `${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}R`;
   return (
     <View style={s.card}>
@@ -1787,7 +1802,7 @@ function AppMain() {
         setStatus(`Analiza ${list[i].base} (${i + 1}/${list.length})…`);
         const c = await X.analyzeCoin(E, list[i]);
         coins.push(c);
-        setData({ generatedAt: new Date().toISOString(), coins: [...coins], source: 'local' });
+        setData(widenStops({ generatedAt: new Date().toISOString(), coins: [...coins], source: 'local' }));
       }
       setStatus('');
     } catch (e) { setErr(e.message); setStatus(''); }
@@ -1801,7 +1816,7 @@ function AppMain() {
       const r = await fetch(RESULTS_URL + '?t=' + Date.now());
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
-      setData({ ...j, source: 'server' }); setStatus('');
+      setData({ ...widenStops(j), source: 'server' }); setStatus('');
     } catch (e) { setStatus(''); setErr('Nie udało się pobrać wyników z serwera (' + e.message + ').'); }
   }, [localScan]);
 

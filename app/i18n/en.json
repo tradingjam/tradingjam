@@ -805,5 +805,8 @@
  "do 21 dni": "up to 21 days",
  "· każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R) · duża liczba: z ciągnięciem zysku (po celu stop idzie za ceną), mała: stały cel 2:1": "· each horizon separately · live simulation, no fees or slippage · R = multiples of risk (stop = −1R) · big number: with trailing profit (after the target the stop follows the price), small: fixed 2:1 target",
  "Ciągnięcie zysku: po dojściu do celu nie zamykaj całości – przesuń stop 1R za ceną i pozwól zyskowi rosnąć. W teście na roku danych dawało to więcej niż stały cel 2:1.": "Trailing profit: when the target is reached, do not close everything – move the stop 1R behind the price and let the profit run. In a one-year test this gave more than a fixed 2:1 target.",
- "15.12.2026 – nowe horyzonty: 7 dni i 14 dni (świece dzienne). 24 godz. i 3 dni wycofane, bo w uczciwym teście na roku danych nie dawały przewagi. Główny sposób wyjścia: ciągnięcie zysku zamiast stałego celu 2:1.": "15 Dec 2026 – new horizons: 7 days and 14 days (daily candles). 24h and 3 days retired, because in a fair one-year test they showed no edge. Main exit: trailing profit instead of a fixed 2:1 target."
+ "15.12.2026 – horyzonty: 24 godz., 7 dni i 14 dni. Nowy horyzont 7 dni (świece dzienne). 24 godz. ze stopem 1,5× szerszym i bez wymogu trendu BTC. 3 dni wycofane. Główny sposób wyjścia: ciągnięcie zysku zamiast stałego celu 2:1.": "15 Dec 2026 – horizons: 24h, 7 days and 14 days. New 7-day horizon (daily candles). 24h with a 1.5× wider stop and no BTC-trend requirement. 3 days retired. Main exit: trailing profit instead of a fixed 2:1 target.",
+ "Stop 1,5× szerszy niż w modelu (więcej scenariuszy kończy się na plus, cel bez zmian).": "Stop 1.5× wider than in the model (more scenarios end in profit, target unchanged).",
+ "horyzont ?": "horizon ?",
+ "Test 24 godz. – stop 1,5× + ciągnięcie zysku": "Test 24h – stop 1.5× + trailing profit"
 }

@@ -544,7 +544,7 @@ const btcTrendOf = (coins, iv) => { const b = coins && (coins.find(c => c.ex ===
 function rules2Fail(r, bt) {
   const L = r.d.dir === 'LONG';
   if (r.iv === '1h') {
-    if (bt === null || bt === undefined || !(L ? bt > 0.5 : bt < -0.5)) return 'na 24 godz. tylko zgodnie z wyraźnym trendem BTC';
+    // 15.12.2026: bez wymogu trendu BTC na 24 godz. – w backteście rocznym (stop 1,5× + ciągnięcie) filtr pogarszał wynik w obu połowach
     const a = r.a, atrp = a && a.raw && a.raw.atr > 0 && a.price > 0 ? a.raw.atr / a.price * 100 : null;
     if (atrp !== null && atrp < R2_ATRP_1H) return 'na 24 godz. za mała zmienność coina';
     if (!(r.coin.qv >= R2_QV_1H)) return 'na 24 godz. obrót poniżej 5 mln $';

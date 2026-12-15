@@ -805,5 +805,8 @@
  "do 21 dni": "21 दिन तक",
  "· każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R) · duża liczba: z ciągnięciem zysku (po celu stop idzie za ceną), mała: stały cel 2:1": "· हर अवधि अलग से · लाइव सिमुलेशन, बिना फीस और स्लिपेज · R = जोखिम का गुणज (स्टॉप = −1R) · बड़ी संख्या: प्रॉफिट ट्रेलिंग के साथ (लक्ष्य के बाद स्टॉप कीमत के साथ चलता है), छोटी: तय 2:1 लक्ष्य",
  "Ciągnięcie zysku: po dojściu do celu nie zamykaj całości – przesuń stop 1R za ceną i pozwól zyskowi rosnąć. W teście na roku danych dawało to więcej niż stały cel 2:1.": "प्रॉफिट ट्रेलिंग: लक्ष्य पर पहुँचने के बाद सब बंद न करें – स्टॉप को कीमत से 1R पीछे ले जाएँ और मुनाफ़े को बढ़ने दें। एक साल के डेटा पर टेस्ट में यह तय 2:1 लक्ष्य से बेहतर रहा।",
- "15.12.2026 – nowe horyzonty: 7 dni i 14 dni (świece dzienne). 24 godz. i 3 dni wycofane, bo w uczciwym teście na roku danych nie dawały przewagi. Główny sposób wyjścia: ciągnięcie zysku zamiast stałego celu 2:1.": "15.12.2026 – नई अवधियाँ: 7 दिन और 14 दिन (दैनिक कैंडल्स)। 24 घंटे और 3 दिन बंद, क्योंकि एक साल के निष्पक्ष टेस्ट में इनमें कोई बढ़त नहीं थी। मुख्य निकास: तय 2:1 लक्ष्य की जगह प्रॉफिट ट्रेलिंग।"
+ "15.12.2026 – horyzonty: 24 godz., 7 dni i 14 dni. Nowy horyzont 7 dni (świece dzienne). 24 godz. ze stopem 1,5× szerszym i bez wymogu trendu BTC. 3 dni wycofane. Główny sposób wyjścia: ciągnięcie zysku zamiast stałego celu 2:1.": "15.12.2026 – अवधियाँ: 24 घंटे, 7 दिन और 14 दिन। नई 7 दिन की अवधि (दैनिक कैंडल्स)। 24 घंटे में स्टॉप 1.5× चौड़ा और BTC ट्रेंड की शर्त नहीं। 3 दिन बंद। मुख्य निकास: तय 2:1 लक्ष्य की जगह प्रॉफिट ट्रेलिंग।",
+ "Stop 1,5× szerszy niż w modelu (więcej scenariuszy kończy się na plus, cel bez zmian).": "स्टॉप मॉडल से 1.5× चौड़ा (ज़्यादा परिदृश्य मुनाफ़े में खत्म होते हैं, लक्ष्य वही)।",
+ "horyzont ?": "अवधि ?",
+ "Test 24 godz. – stop 1,5× + ciągnięcie zysku": "टेस्ट 24 घंटे – स्टॉप 1.5× + प्रॉफिट ट्रेलिंग"
 }

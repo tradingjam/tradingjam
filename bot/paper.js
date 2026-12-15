@@ -58,7 +58,12 @@ const ACCOUNTS = {
   I: { off: true, name: 'Trader – wchodzi od razu, potwierdza w 3 godz.', desc: 'Model podsuwa scenariusz (szersza pula niż zielone: przewaga ≥ 5 pkt, 20 najlepszych na skan, 24 godz., układ 2:1). Bot wchodzi od razu po cenie BingX (poziomy celu i stopu w tych samych % co w aplikacji), a potem przez 3 godziny ocenia wykres jak trader: czeka na wybicie szczytu (dołka) 2 ostatnich świec przy co najmniej 2 z 5 punktów (nie łapie spadającego noża, RSI w dobrym zakresie i w kierunku ruchu, cena po właściwej stronie EMA20, wolumen co najmniej średni, trend 4h nie przeciw). Potwierdzenie = pozycja zostaje. Brak potwierdzenia w 3 godz. = stop przesuwa się na cenę wejścia. Po dojściu do celu nie zamyka – połowa drogi do celu zostaje zabezpieczona, a stop idzie za ceną (1R za najlepszym poziomem), pozycja do 48 godz. Ryzyko 1% na pozycję, maks. 10 pozycji. Konto zresetowane 27.11.2026 (nowa zasada wejścia).', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, trader: true, early: true, resetTag: '2026-11-27-wczesne' },
   O: { name: 'OKX Europe – kopia aplikacji + ciągnięcie zysku', desc: 'Ta sama strategia co konto BingX, ale tylko coiny dostępne na OKX Europe i po cenach OKX Europe. Wejście bliżej stopu jak na koncie BingX (3 dni: połowa drogi do stopu; 24 godz.: dołek/szczyt z 12 godz.). Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'okx', trail: true, lvlFilter: true, pull: true },
   // 12.12.2026 (prośba Pawła po uczciwym backteście): K gra tylko 3 dni i 14 dni – 24 godz. bez przewagi w teście.
-  K: { name: 'Kraken – kopia aplikacji (7 dni i 14 dni) + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji tylko na 7 dni i 14 dni (świece dzienne; od 15.12.2026, wcześniej 24 godz. i 3 dni), coiny dostępne na Kraken i po cenach Kraken, najpierw te z największą przewagą. Wejście od razu. Po dojściu do celu stop idzie 1R za ceną. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'kraken', trail: true, lvlFilter: true, pull: true, ivs: ['7dd', '1d'] },
+  K: { name: 'Kraken – kopia aplikacji (3 dni i 14 dni) + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji tylko na 3 dni i 14 dni (od 12.12.2026 bez 24 godz.), coiny dostępne na Kraken i po cenach Kraken, najpierw te z największą przewagą. Wejście od razu. Po dojściu do celu stop idzie 1R za ceną. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, venue: 'kraken', trail: true, lvlFilter: true, pull: true, ivs: ['4h', '1d'] },
+  // 15.12.2026 (prośba Pawła): 3 nowe konta testowe po 1000 USDT, każde gra jeden horyzont – dokładnie zielone scenariusze
+  // z aplikacji (history2.json: nowe reguły; 24 godz. ze stopem 1,5× szerszym), po cenach BingX, wejście od razu, ciągnięcie zysku.
+  P: { name: 'Test 24 godz. – stop 1,5× + ciągnięcie zysku', desc: 'Tylko zielone scenariusze 24 godz. z aplikacji (nowe reguły), stop 1,5× szerszy niż w modelu, cel bez zmian, po dojściu do celu stop idzie 1R za ceną. Ceny BingX, wejście od razu. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 15.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, hist: 'history2', ivs: ['1h'], resetTag: '2026-12-15-test-24h' },
+  S: { name: 'Test 7 dni – ciągnięcie zysku', desc: 'Tylko zielone scenariusze 7 dni z aplikacji (świece dzienne), po dojściu do celu stop idzie 1R za ceną, pozycja do 21 dni. Ceny BingX, wejście od razu. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 15.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, hist: 'history2', ivs: ['7dd'], resetTag: '2026-12-15-test-7d' },
+  T: { name: 'Test 14 dni – ciągnięcie zysku', desc: 'Tylko zielone scenariusze 14 dni z aplikacji, po dojściu do celu stop idzie 1R za ceną, pozycja do 42 dni. Ceny BingX, wejście od razu. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 15.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, hist: 'history2', ivs: ['1d'], resetTag: '2026-12-15-test-14d' },
   G: { off: true, name: 'Wskaźniki + filtr modelu', desc: 'Gra z trendem na wykresie godzinowym: trend (EMA20 i EMA50), RSI, wolumen i zmienność (ATR). W trendzie spadkowym czeka na odbicie do EMA20 na słabym wolumenie i wchodzi w shorta, gdy odbicie gaśnie (świeca zamyka się z powrotem pod EMA20, RSI zawraca w dół). W trendzie wzrostowym odwrotnie – long po korekcie. Wchodzi tylko wtedy, gdy model w układzie 2:1 daje w tym kierunku co najmniej 38% (próg opłacalności to ok. 33%). Stop za szczytem (dołkiem) odbicia, cel 2× dalej, po dojściu do celu ciągnie zysk. Eksperyment: tej reguły nie testowaliśmy na historii – wynik na żywo jest testem.', maxOpen: 6, ind: true },
 };
 // konto F: maks. pogorszenie ceny względem aplikacji i czas ważności zlecenia z limitem
@@ -68,7 +73,7 @@ const RESET_TAG = '2026-12-01-trzy-boty';
 const RESET_NOTE = 'Od 1.12.2026 zostają 3 boty (BingX, OKX Europe, Kraken) z tą samą strategią: kopia zielonych scenariuszy (nowy model, pamięć 1200 świec), ryzyko 1%, ciągnięcie zysku po celu, filtr podwójnego dołka. Konta A–I w archiwum.';
 const OUT_DIR = process.env.OUT_DIR || path.join(__dirname, '..', 'out');
 const H_MS = { '1h': 24 * 36e5, '4h': 72 * 36e5, '7dd': 21 * 864e5, '1d': 42 * 864e5 }; // 7 dni: do 3× horyzontu, jak 14 dni
-const IV_LABEL = { '1h': '24 godz.', '4h': '3 dni', '1d': '14 dni' };
+const IV_LABEL = { '1h': '24 godz.', '4h': '3 dni', '7dd': '7 dni', '1d': '14 dni' };
 const M5 = 5 * 6e4, H1 = 36e5;
 
 // ---------- stan: odczyt i zapis ----------
@@ -848,7 +853,7 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
   // 0b. konto F: wykonanie / wygaśnięcie zleceń z limitem (przed rozliczeniem – nowa pozycja rozlicza się od świecy wejścia)
   if (ACCOUNTS[key].copy) { CHART_RES = res; await copyFills(key, st, barsFor, byBase, now); }
   if (ACCOUNTS[key].pull) { try { await shadowResolve(st, barsFor, now); } catch (e) { console.log('pomiar limitów: błąd', e.message); } }
-  if (ACCOUNTS[key].copy) { try { await varCollect(key, st, res.history, byBase, barsFor, now); await varResolve(st, barsFor, now); st.varStats = varStats(st); } catch (e) { console.log('warianty w cieniu: błąd', e.message); } }
+  if (ACCOUNTS[key].copy) { try { await varCollect(key, st, histFor(key, res), byBase, barsFor, now); await varResolve(st, barsFor, now); st.varStats = varStats(st); } catch (e) { console.log('warianty w cieniu: błąd', e.message); } }
   if (ACCOUNTS[key].trader && ACCOUNTS[key].early) await traderConfirm(key, st, res, barsFor, now);
   else if (ACCOUNTS[key].trader) await traderWatch(key, st, res, barsFor, byBase, now);
   // 1. rozliczanie
@@ -883,10 +888,10 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
   if (st.day.halted) {
     skip('dzienny limit straty');
     // konta-kopie: scenariusze z czasu blokady oznaczamy jako pominięte, żeby następnego dnia nie wchodzić w stare
-    if (ACCOUNTS[key].copy) for (const p of copyCandidates(st, res.history, now, ACCOUNTS[key].ivs)) { st.lastPickT = Math.max(st.lastPickT || 0, p.t); st.log.unshift(`${stamp(now)} pominięto ${p.base} ${p.dir} (${IV_LABEL[p.iv] || p.iv}): dzienny limit straty`); }
+    if (ACCOUNTS[key].copy) for (const p of copyCandidates(st, histFor(key, res), now, ACCOUNTS[key].ivs)) { st.lastPickT = Math.max(st.lastPickT || 0, p.t); st.log.unshift(`${stamp(now)} pominięto ${p.base} ${p.dir} (${IV_LABEL[p.iv] || p.iv}): dzienny limit straty`); }
   }
   else if (st.observe) skip('tryb obserwacji');
-  else if (ACCOUNTS[key].copy) { CHART_RES = res; opened = await copyEntries(key, st, res.history, byBase, now, skip); }
+  else if (ACCOUNTS[key].copy) { CHART_RES = res; opened = await copyEntries(key, st, histFor(key, res), byBase, now, skip); }
   else if (ACCOUNTS[key].trader && ACCOUNTS[key].early) await traderEntries(key, st, res, byBase, now, skip);
   else if (ACCOUNTS[key].trader) { await traderEntries(key, st, res, byBase, now, skip); await traderWatch(key, st, res, async () => [], byBase, now); }
   else {
@@ -943,12 +948,15 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
   return `${key} ${ACCOUNTS[key].name}: saldo ${st.balance.toFixed(2)}, equity ${eqEnd.toFixed(2)}, otwarte ${st.positions.length} (ryzyko ${st.openRiskPct}%), nowe ${opened}${st.day.halted ? ', limit dzienny' : ''}`;
 }
 
+const histFor = (key, res) => (ACCOUNTS[key].hist === 'history2' ? res.history2 : res.history) || [];
 const ACTIVE = () => Object.keys(ACCOUNTS).filter(k => !ACCOUNTS[k].off);
 async function main() {
   const now = Date.now();
   const res = JSON.parse(fs.readFileSync(path.join(OUT_DIR, 'results.json'), 'utf8'));
   // historia zielonych scenariuszy aplikacji (zapisana przez skaner w tym samym przebiegu) – dla konta F
   try { res.history = JSON.parse(fs.readFileSync(path.join(OUT_DIR, 'history.json'), 'utf8')); } catch (e) { res.history = []; console.log('Bot: brak historii aplikacji – konto F bez nowych wejść'); }
+  // konta testowe P/S/T (15.12.2026) kopiują scenariusze z nowymi regułami aplikacji
+  try { res.history2 = JSON.parse(fs.readFileSync(path.join(OUT_DIR, 'history2.json'), 'utf8')); } catch (e) { res.history2 = []; console.log('Bot: brak history2.json – konta testowe bez nowych wejść'); }
   let prev = loadState();
   if (prev && !prev.accounts && prev.balance !== undefined) prev = { accounts: { A: prev } }; // stary format
   if (!prev) console.log('Bot: pierwszy start – nowe konta po 1000 USDT');

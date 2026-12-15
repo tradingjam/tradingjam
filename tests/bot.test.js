@@ -479,11 +479,15 @@ test('warianty w cieniu: szybkie cięcie po czasie bez ruchu', () => {
   assert.strictEqual(B.simPath(v, bars, T0 + 30 * H).r, -0.2);   // wyjście po zamknięciu 3. świecy (99,6), zanim padł stop
 });
 
-test('konto K bierze tylko scenariusze 7 dni i 14 dni', () => {
+test('konto K bierze tylko scenariusze 3 dni i 14 dni, konta testowe po jednym horyzoncie', () => {
   const B = require('../bot/paper.js'); const now = Date.now();
   const mk = iv => ({ method: 2, status: 'open', t: now - 6e4, end: now + 864e5, iv, price: 1, target: 1.1, stop: 0.95, dir: 'LONG', lift: 0.1 });
   const ivs = B.copyCandidates({}, [mk('1h'), mk('4h'), mk('7dd'), mk('1d')], now, B.ACCOUNTS.K.ivs).map(p => p.iv).sort();
-  assert.deepStrictEqual(ivs, ['1d', '7dd']);
+  assert.deepStrictEqual(ivs, ['1d', '4h']);
+  for (const [k, iv] of [['P', '1h'], ['S', '7dd'], ['T', '1d']]) {
+    assert.deepStrictEqual(B.copyCandidates({}, [mk('1h'), mk('4h'), mk('7dd'), mk('1d')], now, B.ACCOUNTS[k].ivs).map(p => p.iv), [iv]);
+    assert.strictEqual(B.ACCOUNTS[k].hist, 'history2');
+  }
   const def = B.copyCandidates({}, [mk('1h'), mk('4h'), mk('1d')], now).map(p => p.iv).sort();
   assert.deepStrictEqual(def, ['1h', '4h']);
 });
