@@ -557,7 +557,7 @@ function rankTop(coins, iv, dir = 'all', n = 10, mode = 'equal', opts = {}) {
   const bt = opts.rules === 2 ? (opts.btcTrend !== undefined ? opts.btcTrend : btcTrendOf(coins, iv)) : null;
   for (const c of coins) {
     const a = c.res && c.res[iv];
-    if (opts.dirBy === 'lift' && dir === 'all') {
+    if ((opts.dirBy === 'lift' || iv === '7dd') && dir === 'all') { // 7 dni: kierunek wg przewagi, jak w backteście
       // 12.12.2026 (audyt, pomiar w cieniu): oba kierunki oceniane osobno, wybór wg grupy, potem przewagi nad normą
       const cand = ['long', 'short'].map(sd => dirOf(a, mode, sd)).filter(d => d && d.p !== null).map(d => {
         const r = { coin: c, a, d, iv }; r.tier = rankTier(r); r.lift = liftOf(d);
@@ -581,7 +581,7 @@ function rankTop(coins, iv, dir = 'all', n = 10, mode = 'equal', opts = {}) {
 const TOP_SKILL = 0.01, TOP_LIFT = 0.05;
 // 24 godz. i 3 dni: ostrzejszy próg przewagi (+8 pkt). Backtest 16.11.2026 (110 coinów, TOP 10, po kosztach):
 // 24 godz. 44% → 49% trafień, +0,18R → +0,34R; 3 dni 43% → 51%, +0,21R → +0,46R; ok. 3× mniej scenariuszy.
-const TOP_LIFT_IV = { '1h': 0.08, '4h': 0.08 };
+const TOP_LIFT_IV = { '1h': 0.08, '4h': 0.08, '7dd': 0.08 }; // 7 dni: próg jak w backteście (15.12.2026)
 const liftMin = iv => TOP_LIFT_IV[iv] || TOP_LIFT;
 // Stop bliżej niż 1,3% ceny: prowizje i poślizg (ok. 0,2% w obie strony) zjadają zysk.
 // W backteście 24 godz. takie scenariusze wychodziły mocno na minus po kosztach.

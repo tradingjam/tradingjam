@@ -184,7 +184,7 @@ async function main() {
   history = addWhy(history); history2 = addWhy(history2); history2s = addWhy(history2s);
   const btcCoin = coins.find(c => c.ex === 'binance' && c.base === 'BTC');
   const addPicks = (history, opts) => { let added = 0;
-  for (const iv of ['1h', '4h', '1d']) {
+  for (const iv of ['1h', '4h', '7dd', '1d']) {
     const btcA = btcCoin && btcCoin.res[iv] && !btcCoin.res[iv].error ? btcCoin.res[iv] : null;
     for (const r of E.rankTop(coins, iv, 'all', 10, 'big', opts)) {
       if (r.tier !== 0) continue; // tylko wiarygodne i powyżej progu

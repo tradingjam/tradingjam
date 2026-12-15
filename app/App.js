@@ -23,10 +23,15 @@ const DONATE_TOKEN = 'USDT';
 const LOCAL_BINANCE = 12, LOCAL_BINGX = 6; // skan na telefonie, gdy brak serwera
 
 // 30 dni usunięte z aplikacji (16.11.2026) – najsłabsza przewaga i bardzo długa weryfikacja; kod zostaje w silniku
-const HORIZONS = [['1h', '24 godz.'], ['4h', '3 dni'], ['1d', '14 dni']];
+// 15.12.2026: w aplikacji tylko 7 i 14 dni (świece dzienne). 24 godz. i 3 dni bez przewagi w uczciwym backteście –
+// skaner liczy je dalej dla botów X i O, a ich wyniki są widoczne w zakładce Wyniki jako wycofane.
+const HORIZONS = [['7dd', '7 dni'], ['1d', '14 dni']];
+const RES_HORIZONS = [['7dd', '7 dni'], ['1d', '14 dni'], ['1h', '24 godz. (wycofane)'], ['4h', '3 dni (wycofane)']];
+const HSHORT = { '1h': '24h', '4h': '3d', '7dd': '7d', '1d': '14d' };
 const HORIZON_INFO = {
   '1h': 'Prognoza na najbliższe 24 godziny · liczona ze świec 1-godzinnych · krótki trading',
   '4h': 'Prognoza na najbliższe 3 dni · liczona ze świec 4-godzinnych · swing kilkudniowy',
+  '7dd': 'Prognoza na najbliższe 7 dni · liczona ze świec dziennych · pozycja na ok. tydzień, po celu stop idzie za ceną',
   '1d': 'Prognoza na najbliższe 14 dni · liczona ze świec dziennych · pozycja na ok. 2 tygodnie',
   '30d': 'Prognoza na najbliższe 30 dni · liczona ze świec dziennych · pozycja na ok. miesiąc, cel i stop dalej niż przy 14 dniach',
 };
@@ -90,7 +95,7 @@ function applyTheme(t, wall) {
   try { if (typeof document !== 'undefined') { document.body.style.backgroundColor = C.bg; document.documentElement.style.backgroundColor = C.bg; } } catch (e) { }
 }
 // horyzont z danych skanu jest po polsku („24 godz.”) – w aplikacji pokazujemy etykietę z CFG (tłumaczoną w wersji EN)
-const HZ_IV = { ['24 go' + 'dz.']: '1h', ['3 d' + 'ni']: '4h', ['14 d' + 'ni']: '1d' };
+const HZ_IV = { ['24 go' + 'dz.']: '1h', ['3 d' + 'ni']: '4h', ['7 d' + 'ni']: '7dd', ['14 d' + 'ni']: '1d' };
 const hzTxt = t => (E.CFG[HZ_IV[t]] && E.CFG[HZ_IV[t]].horizonTxt) || t;
 const dirColor = d => (d === 'LONG' ? C.up : C.down);
 
@@ -497,6 +502,7 @@ function Support() {
         <P>1.12.2026 – start zapisu wyników na żywo.</P>
         <P>9.12.2026 – nowe reguły: tylko układ 2:1, filtr trendu BTC i wolumenu.</P>
         <P>12.12.2026 – status scenariusza, linki do coina, nowy wygląd.</P>
+        <P>15.12.2026 – nowe horyzonty: 7 dni i 14 dni (świece dzienne). 24 godz. i 3 dni wycofane, bo w uczciwym teście na roku danych nie dawały przewagi. Główny sposób wyjścia: ciągnięcie zysku zamiast stałego celu 2:1.</P>
       </Sec>
       <Sec icon="lock-closed" title="Prywatność">
         <P>Bez kont, bez reklam, bez analityki i ciasteczek śledzących. Aplikacja zapisuje tylko Twoje ustawienia (kolor, język, zwinięte widżety) w pamięci przeglądarki na Twoim urządzeniu. Ceny pobiera Twoje urządzenie bezpośrednio z publicznych API giełd.</P>
@@ -591,7 +597,7 @@ function liveStatus(row) {
   if (L ? p <= d.stop : p >= d.stop) return 'stop';
   return 'active';
 }
-const H_HOURS = { '1h': 24, '4h': 72, '1d': 336, '30d': 720 };
+const H_HOURS = { '1h': 24, '4h': 72, '7dd': 168, '1d': 336, '30d': 720 };
 const fmtDT = t => { try { const d = new Date(t); return d.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
 const fmtHM = t => { try { return new Date(t).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
 // Na górze pulpitu: najlepsze zielone scenariusze teraz (ze wszystkich horyzontów)
@@ -690,7 +696,7 @@ function TopRow({ rank, row, horizonTxt, onPress, scanAt }) {
 }
 
 // ---------- Wykres scenariusza w szczegółach coina (świece z giełdy + cel/stop na czas scenariusza) ----------
-const HZ_H = { '1h': 24, '4h': 72, '1d': 336 }, BAR_H = { '1h': 1, '4h': 4, '1d': 24 };
+const HZ_H = { '1h': 24, '4h': 72, '7dd': 168, '1d': 336 }, BAR_H = { '1h': 1, '4h': 4, '7dd': 24, '1d': 24 };
 function ScenarioChart({ coin, iv, a, mode }) {
   const L = E.dirOf(a, mode, 'long'), S = E.dirOf(a, mode, 'short');
   const first = L.weak === S.weak ? (L.p >= S.p ? 'LONG' : 'SHORT') : (L.weak ? 'SHORT' : 'LONG');
@@ -808,6 +814,7 @@ function ScenarioCard({ coin, d, horizonTxt }) {
       </View>
       {btcAgainst(d.dir, horizonTxt) ? <Text style={[s.small, { color: C.warn, fontWeight: '700' }]}>⚠️ Pod prąd BTC: {d.dir === 'SHORT' ? 'BTC jest w trendzie wzrostowym, a to SHORT' : 'BTC jest w trendzie spadkowym, a to LONG'}. Takie scenariusze trafiają u nas rzadziej – sprawdź „Względem trendu BTC” w zakładce Wyniki.</Text> : null}
       <Text style={s.li}>Cel: {fmtPrice(d.target)} ({sgn(d.movePct)}) · Stop: {fmtPrice(d.stop)} ({sgn(d.stopPct)}) · w {horizonTxt}</Text>
+      {/^(7|14)\s/.test(String(horizonTxt)) ? <Text style={[s.small, { color: C.up }]}>Ciągnięcie zysku: po dojściu do celu nie zamykaj całości – przesuń stop 1R za ceną i pozwól zyskowi rosnąć. W teście na roku danych dawało to więcej niż stały cel 2:1.</Text> : null}
       <Text style={s.small}>Przykład na każde 100 $ pozycji: cel <Text style={{ color: C.up }}>+{Math.abs(d.movePct).toFixed(2)} $</Text> · stop <Text style={{ color: C.down }}>−{Math.abs(d.stopPct).toFixed(2)} $</Text> (układ {E.MODE_RR[d.mode]})</Text>
       <Text style={s.small}>Normalnie {coin.base} robi taki ruch w {pct0(d.hist)} przypadków – teraz {d.p >= d.hist ? 'częściej' : 'rzadziej'} o {Math.abs((d.p - d.hist) * 100).toFixed(1)} pkt proc. Próg opłacalności: {pct0(breakEven(d))}.</Text>
       {!d.weak && d.hiHit !== null && d.hiN >= 20
@@ -878,8 +885,8 @@ const errText = e => (/^Za młody/.test(e) ? e : /[\u4e00-\u9fff]|limit|frequen|
   ? 'Giełda chwilowo nie oddała danych dla tego horyzontu (limit zapytań). Dane pojawią się po kolejnym skanie – zwykle w ciągu godziny. Sprawdź też inne horyzonty.'
   : e);
 // Linki: …/#coin=ENS&h=3d otwiera kartę coina na danym horyzoncie (np. link z rolki)
-const H_TO_LINK = { '1h': '24h', '4h': '3d', '1d': '14d', '30d': '30d' };
-const LINK_TO_H = { '24h': '1h', '3d': '4h', '14d': '1d', '30d': '30d', '1h': '1h', '4h': '4h', '1d': '1d' };
+const H_TO_LINK = { '1h': '24h', '4h': '3d', '7dd': '7d', '1d': '14d', '30d': '30d' };
+const LINK_TO_H = { '24h': '7dd', '3d': '7dd', '7d': '7dd', '14d': '1d', '30d': '30d', '1h': '7dd', '4h': '7dd', '1d': '1d' };
 const setHash = h => { try { if (Platform.OS === 'web' && typeof history !== 'undefined') history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) { } };
 const readCoinLink = () => { try { const m = location.hash.match(/coin=([A-Za-z0-9]+)/); if (!m) return null; const h = (location.hash.match(/[&#]h=([0-9a-z]+)/) || [])[1]; return { base: m[1].toUpperCase(), iv: LINK_TO_H[h] || null }; } catch (e) { return null; } };
 function ShareBtn({ coin, iv }) {
@@ -1154,7 +1161,7 @@ const VAR_LABELS = ['jak teraz', 'połowa zysku na +1R, stop na wejście', 'stop
 function Results() {
   const [hists, setHists] = useState(null);
   const [rs, setRs] = useState('v2');
-  const [iv, setIv] = useState('1h');
+  const [iv, setIv] = useState('7dd');
   const [err, setErr] = useState(null);
   const [whyOpen, setWhyOpen] = useState(null);
   const showAdv = false; // szczegóły ciągnięcia przy pojedynczych scenariuszach – tylko w ramce „Dla zaawansowanych”
@@ -1181,10 +1188,10 @@ function Results() {
       <Chips items={RULE_SETS} value={rs} onChange={setRs} />
       <Text style={s.small}>{rs === 'v2' ? 'Od 9.12 zielone są tylko scenariusze, które przeszły test na rocznej historii: na 24 godz. tylko zgodnie z wyraźnym trendem BTC, przy normalnej zmienności i obrocie od 5 mln $; na 3 dni bez gry pod prąd BTC; 14 dni bez zmian.' : 'Wszystkie zielone scenariusze według reguł sprzed 9.12 (tak dalej działają boty).'}</Text>
       <Text style={s.label}>Horyzont</Text>
-      <Chips items={HORIZONS} value={iv} onChange={setIv} />
+      <Chips items={RES_HORIZONS} value={iv} onChange={setIv} />
       <View style={[s.card, { marginTop: 8 }]}>
         {st.n === 0 ? (
-          <Text style={s.li}>Historia dopiero się zbiera. Pierwsze rozliczone scenariusze pojawią się po upływie horyzontu{iv === '1h' ? ' – ok. doba' : iv === '4h' ? ' – ok. 3 dni' : iv === '1d' ? ' – ok. 2 tygodnie' : ' – ok. miesiąc'} od pierwszego zapisu.{open.length ? ` W trakcie: ${open.length}.` : ''}</Text>
+          <Text style={s.li}>Historia dopiero się zbiera. Pierwsze rozliczone scenariusze pojawią się po upływie horyzontu{iv === '1h' ? ' – ok. doba' : iv === '4h' ? ' – ok. 3 dni' : iv === '7dd' ? ' – ok. tydzień' : iv === '1d' ? ' – ok. 2 tygodnie' : ' – ok. miesiąc'} od pierwszego zapisu.{open.length ? ` W trakcie: ${open.length}.` : ''}</Text>
         ) : (
           <>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -1340,7 +1347,7 @@ function BotScreen({ onBack }) {
       {b.positions.length ? b.positions.map(p => (
         <View key={p.id} style={s.row}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
-            <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.side) }}>{p.side}</Text> <Text style={s.meta}>· {p.iv === '1h' ? '24 godz.' : p.iv === '1d' ? (p.mode === 'copy' ? '14 dni' : 'do 42 dni') : '3 dni'} · {p.mode === 'trader' ? 'trader 2:1 (z potwierdzeniem)' : p.mode === 'copytrail' ? 'kopia + ciągnięcie zysku' : p.mode === 'ind' ? 'wskaźniki 2:1' : p.mode === 'copy' ? 'kopia aplikacji 2:1' : p.mode === 'trend' ? 'z trendem' : p.mode === 'equal' ? '1:1' : p.mode === 'safe' ? '1:2' : '2:1'}</Text></Text>
+            <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.side) }}>{p.side}</Text> <Text style={s.meta}>· {p.iv === '1h' ? '24 godz.' : p.iv === '7dd' ? '7 dni' : p.iv === '1d' ? (p.mode === 'copy' ? '14 dni' : 'do 42 dni') : '3 dni'} · {p.mode === 'trader' ? 'trader 2:1 (z potwierdzeniem)' : p.mode === 'copytrail' ? 'kopia + ciągnięcie zysku' : p.mode === 'ind' ? 'wskaźniki 2:1' : p.mode === 'copy' ? 'kopia aplikacji 2:1' : p.mode === 'trend' ? 'z trendem' : p.mode === 'equal' ? '1:1' : p.mode === 'safe' ? '1:2' : '2:1'}</Text></Text>
             <Text style={s.small}>wejście {fmtPrice(p.entry)} · {p.chandelier ? 'bez stałego celu (stop idzie za ceną)' : `cel ${fmtPrice(p.target)}`} · stop {fmtPrice(p.stop)}{p.chandelier && p.setup ? ` · ${p.setup}` : ''}</Text>
             <Text style={s.small}>od {fmtDate(p.openedAt)} · koniec {fmtDate(p.end)} · ryzyko {p.risk.toFixed(2)} USDT</Text>
           </View>
@@ -1450,14 +1457,14 @@ function ResultsWidget({ onOpen }) {
   }, [rs]);
   const open = !useFolds().results;
   const h = hs[rs];
-  const rows = h ? [['1h', '24 godz.', 'flash', '#5b8def'], ['4h', '3 dni', 'trending-up', '#8b5cf6'], ['1d', '14 dni', 'calendar', '#f97316']].map(([iv, t, ic, col]) => ({ iv, t, ic, col, st: E.historyStats(h, iv) })) : [];
+  const rows = h ? [['7dd', '7 dni', 'trending-up', '#8b5cf6'], ['1d', '14 dni', 'calendar', '#f97316']].map(([iv, t, ic, col]) => ({ iv, t, ic, col, st: E.historyStats(h, iv), tr: E.trailStats(h, iv) })) : [];
   const fmtR = r => `${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}R`;
   return (
     <View style={s.card}>
       <WidgetHead id="results" title="Wyniki modelu na żywo" onTitle={onOpen} right={<Seg items={[[2, 'Nowe reguły'], [1, 'Stare']]} value={rs} onChange={setRs} />} />
-      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{rows.map(r => `${r.t}: ${r.st.n ? fmtR(r.st.sumR) : '–'}`).join('   ')}</Text> : (
+      {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{rows.map(r => `${r.t}: ${r.tr.n ? fmtR(r.tr.sumR) : '–'}`).join('   ')}</Text> : (
         <TouchableOpacity activeOpacity={0.9} onPress={onOpen}>
-          <Text style={[s.meta, { marginBottom: 4 }]}>{rs === 2 ? 'Reguły od 9.12 (obecne)' : 'Reguły sprzed 9.12, scenariusze od 1.12'} · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R, cel = +2R)</Text>
+          <Text style={[s.meta, { marginBottom: 4 }]}>{rs === 2 ? 'Reguły od 9.12 (obecne)' : 'Reguły sprzed 9.12, scenariusze od 1.12'} · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R) · duża liczba: z ciągnięciem zysku (po celu stop idzie za ceną), mała: stały cel 2:1</Text>
           {!h ? <ActivityIndicator color={C.accent} style={{ marginVertical: 12 }} /> : rows.map(r => {
             const small = r.st.n < 30;
             return (
@@ -1468,7 +1475,10 @@ function ResultsWidget({ onOpen }) {
                   <Text style={s.meta}>{r.st.n} rozliczonych · {r.st.hit === null ? '–' : pct0(r.st.hit) + ' trafień'}{r.st.open ? ` · w toku ${r.st.open}` : ''}</Text>
                   {small && r.st.n ? <Text style={[s.meta, { color: C.warn }]}>mała próba – wynik może być przypadkowy</Text> : null}
                 </View>
-                <Text style={{ color: !r.st.n ? C.mute : r.st.sumR >= 0 ? C.up : C.down, fontSize: 17, fontWeight: '800' }}>{r.st.n ? fmtR(r.st.sumR) : '–'}</Text>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={{ color: !r.tr.n ? C.mute : r.tr.sumR >= 0 ? C.up : C.down, fontSize: 17, fontWeight: '800' }}>{r.tr.n ? fmtR(r.tr.sumR) : '–'}</Text>
+                  <Text style={s.meta}>2:1 {r.st.n ? fmtR(r.st.sumR) : '–'}</Text>
+                </View>
               </View>
             );
           })}
@@ -1594,7 +1604,7 @@ function TileGrid({ coins, greenN, greenRows, generatedAt, onHorizon, onPickGree
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
             {HORIZONS.map(([k, t]) => (
               <TouchableOpacity key={k} onPress={() => setShowG(showG === k ? false : k)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: greenN[k] ? C.up + '26' : C.card2, borderWidth: 1, borderColor: showG === k ? C.up : 'transparent' }}>
-                <Text style={{ color: greenN[k] ? C.up : C.mute, fontSize: 11.5, fontWeight: '700' }}>{({ '1h': '24h', '4h': '3d', '1d': '14d' })[k] || k} · {greenN[k] || 0}</Text>
+                <Text style={{ color: greenN[k] ? C.up : C.mute, fontSize: 11.5, fontWeight: '700' }}>{HSHORT[k] || k} · {greenN[k] || 0}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -1611,7 +1621,7 @@ function TileGrid({ coins, greenN, greenRows, generatedAt, onHorizon, onPickGree
             <Text style={{ color: C.mute, fontSize: 15, fontWeight: '600' }}>Zielone scenariusze teraz</Text>
             <TouchableOpacity onPress={() => setShowG(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}><Ionicons name="close" size={20} color={C.mute} /></TouchableOpacity>
           </View>
-          <Chips items={[['all', 'Wszystkie'], ...HORIZONS.map(([k]) => [k, `${({ '1h': '24h', '4h': '3d', '1d': '14d' })[k]} · ${greenN[k] || 0}`])]} value={showG} onChange={setShowG} />
+          <Chips items={[['all', 'Wszystkie'], ...HORIZONS.map(([k]) => [k, `${HSHORT[k] || k} · ${greenN[k] || 0}`])]} value={showG} onChange={setShowG} />
           {!(showG === 'all' ? totG : greenN[showG]) ? <Text style={[s.meta, { marginTop: 8 }]}>Teraz żaden coin nie spełnia wszystkich warunków. Zajrzyj po następnym skanie.</Text> : null}
           {HORIZONS.filter(([k]) => showG === 'all' || showG === k).map(([k, t]) => (greenRows[k] || []).map(r => {
             const lg = r.d.dir === 'long', cat = E.CATS[catKey(r.coin)] || E.CATS.other;
@@ -1737,7 +1747,7 @@ function AppMain() {
   const [refreshing, setRefreshing] = useState(false);
   // link prosto do zakładki: …/tradingjam/#support (też #results, #guide, #all)
   const [tab, setTab] = useState(() => { try { const h = typeof location !== 'undefined' ? location.hash.slice(1) : ''; return ['top', 'all', 'results', 'guide', 'support'].includes(h) ? h : 'top'; } catch (e) { return 'top'; } });
-  const [iv, setIv] = useState('1h');
+  const [iv, setIv] = useState('7dd');
   const [dir, setDir] = useState('all');
   const [sel, setSel] = useState(null);
   // filtry listy

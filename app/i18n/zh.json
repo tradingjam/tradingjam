@@ -763,7 +763,6 @@
  "Stare": "旧规则",
  "Reguły od 9.12 (obecne)": "12 月 9 日起的规则（当前）",
  "Reguły sprzed 9.12, scenariusze od 1.12": "12 月 9 日前的规则，自 12 月 1 日的情景",
- "· każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R, cel = +2R)": "· 每个周期分开 · 实时模拟，不含手续费和滑点 · R = 风险倍数（止损 = −1R，目标 = +2R）",
  "mała próba – wynik może być przypadkowy": "样本太小 – 结果可能是偶然",
  "Pokaż": "查看",
  "· w toku": "· 进行中",
@@ -797,5 +796,14 @@
  "Prywatność": "隐私",
  "Zasady korzystania": "使用条款",
  "Kontakt": "联系",
- "Pytania, błędy, pomysły – napisz e-mail.": "问题、错误、想法 – 请发送电子邮件。"
+ "Pytania, błędy, pomysły – napisz e-mail.": "问题、错误、想法 – 请发送电子邮件。",
+ "Prognoza na najbliższe 7 dni · liczona ze świec dziennych · pozycja na ok. tydzień, po celu stop idzie za ceną": "未来 7 天预测 · 基于日线 · 持仓约一周，到达目标后止损跟随价格",
+ " – ok. tydzień": " – 约一周",
+ "7 dni": "7 天",
+ "24 godz. (wycofane)": "24小时（已停用）",
+ "3 dni (wycofane)": "3 天（已停用）",
+ "do 21 dni": "最多 21 天",
+ "· każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R) · duża liczba: z ciągnięciem zysku (po celu stop idzie za ceną), mała: stały cel 2:1": "· 每个周期单独计算 · 实时模拟，不含手续费和滑点 · R = 风险倍数（止损 = −1R）· 大数字：追踪利润（到达目标后止损跟随价格），小数字：固定 2:1 目标",
+ "Ciągnięcie zysku: po dojściu do celu nie zamykaj całości – przesuń stop 1R za ceną i pozwól zyskowi rosnąć. W teście na roku danych dawało to więcej niż stały cel 2:1.": "追踪利润：到达目标后不要全部平仓——将止损移到价格后方 1R，让利润继续增长。在一年数据测试中，这比固定 2:1 目标收益更高。",
+ "15.12.2026 – nowe horyzonty: 7 dni i 14 dni (świece dzienne). 24 godz. i 3 dni wycofane, bo w uczciwym teście na roku danych nie dawały przewagi. Główny sposób wyjścia: ciągnięcie zysku zamiast stałego celu 2:1.": "2026年12月15日 – 新周期：7 天和 14 天（日线）。24 小时和 3 天已停用，因为在一年数据的公平测试中没有优势。主要退出方式：追踪利润，而不是固定 2:1 目标。"
 }

@@ -763,7 +763,6 @@
  "Stare": "Antiguas",
  "Reguły od 9.12 (obecne)": "Reglas desde el 9 dic (actuales)",
  "Reguły sprzed 9.12, scenariusze od 1.12": "Reglas anteriores al 9 dic, escenarios desde el 1 dic",
- "· każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R, cel = +2R)": "· cada horizonte por separado · simulación en vivo, sin comisiones ni deslizamiento · R = múltiplos del riesgo (stop = −1R, objetivo = +2R)",
  "mała próba – wynik może być przypadkowy": "muestra pequeña – el resultado puede ser casual",
  "Pokaż": "Ver",
  "· w toku": "· en curso",
@@ -797,5 +796,14 @@
  "Prywatność": "Privacidad",
  "Zasady korzystania": "Condiciones de uso",
  "Kontakt": "Contacto",
- "Pytania, błędy, pomysły – napisz e-mail.": "Preguntas, errores, ideas – escribe un e-mail."
+ "Pytania, błędy, pomysły – napisz e-mail.": "Preguntas, errores, ideas – escribe un e-mail.",
+ "Prognoza na najbliższe 7 dni · liczona ze świec dziennych · pozycja na ok. tydzień, po celu stop idzie za ceną": "Previsión para los próximos 7 días · calculada con velas diarias · posición de aproximadamente una semana; tras el objetivo, el stop sigue al precio",
+ " – ok. tydzień": " – aprox. una semana",
+ "7 dni": "7 días",
+ "24 godz. (wycofane)": "24 h (retirado)",
+ "3 dni (wycofane)": "3 días (retirado)",
+ "do 21 dni": "hasta 21 días",
+ "· każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R) · duża liczba: z ciągnięciem zysku (po celu stop idzie za ceną), mała: stały cel 2:1": "· cada horizonte por separado · simulación en vivo, sin comisiones ni deslizamiento · R = múltiplos del riesgo (stop = −1R) · número grande: con seguimiento del beneficio (tras el objetivo el stop sigue al precio), pequeño: objetivo fijo 2:1",
+ "Ciągnięcie zysku: po dojściu do celu nie zamykaj całości – przesuń stop 1R za ceną i pozwól zyskowi rosnąć. W teście na roku danych dawało to więcej niż stały cel 2:1.": "Seguimiento del beneficio: al llegar al objetivo no cierres todo – mueve el stop 1R detrás del precio y deja correr la ganancia. En una prueba de un año dio más que un objetivo fijo 2:1.",
+ "15.12.2026 – nowe horyzonty: 7 dni i 14 dni (świece dzienne). 24 godz. i 3 dni wycofane, bo w uczciwym teście na roku danych nie dawały przewagi. Główny sposób wyjścia: ciągnięcie zysku zamiast stałego celu 2:1.": "15.12.2026 – nuevos horizontes: 7 y 14 días (velas diarias). 24 h y 3 días retirados, porque en una prueba justa de un año no mostraban ventaja. Salida principal: seguimiento del beneficio en lugar de un objetivo fijo 2:1."
 }

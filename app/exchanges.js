@@ -250,15 +250,27 @@ const getKlines = (ex, sym, iv, total) => (ex === 'bingx' ? bingxKlines(sym, iv,
 // Pełna analiza jednego coina na wszystkich interwałach (używa silnika E)
 async function analyzeCoin(E, ticker, onProgress, opts = {}) {
   const res = {}; let spark = []; let ohlc = null; let k1h = null; let k4h = null; let err4h = null; let ageDays = null; let k1d = null; let err1d = null; let ext1d = null;
-  const NEED_DAYS = { '1h': 9, '4h': 16, '1d': 50, '30d': 80 }; // ile dni historii potrzeba na dany horyzont
-  const HZ = { '1h': '24 godz.', '4h': '3 dni', '1d': '14 dni', '30d': '30 dni' };
+  const NEED_DAYS = { '1h': 9, '4h': 16, '7dd': 50, '1d': 50, '30d': 80 }; // ile dni historii potrzeba na dany horyzont
+  const HZ = { '1h': '24 godz.', '4h': '3 dni', '7dd': '7 dni', '1d': '14 dni', '30d': '30 dni' };
   // Kontekst rynku i wyższy interwał (tylko w skanerze): BTC dla 24 godz. i 3 dni, świece 4h w modelu 24 godz.
   const ctx = opts.ctx || null; let pre4 = null;
   if (ctx) { try { pre4 = await getKlines(ticker.ex, ticker.sym, '4h', E.HISTORY); } catch (e) { } }
   const tooYoung = iv => ({ error: `Za młody coin: ${ticker.base} jest na giełdzie od ok. ${ageDays} dni. Na prognozę na ${HZ[iv]} potrzeba min. ok. ${NEED_DAYS[iv]} dni historii – statystyka pojawi się, gdy coin będzie starszy.`, young: true });
   for (const iv of Object.keys(E.CFG)) {
     if (iv === '30d' && !opts.with30d) continue; // 30 dni wyłączone w aplikacji
-    if (iv === '7d' || iv === '7dd' || iv === '3dd') continue; // 7 dni: na razie tylko w backteście (15.12.2026)
+    if (iv === '7d' || iv === '3dd') continue; // warianty tylko do backtestu
+    if (iv === '7dd') {
+      // 7 dni (od 15.12.2026): te same świece dzienne co 14 dni, kontekst BTC jak w backteście
+      try {
+        if (k1d && k1d.c.length >= E.MIN_DAILY) {
+          res[iv] = E.compact(E.analyze(k1d, '7dd', ctx && ctx['1d'] ? ctx['1d'] : undefined));
+          if (res[iv].error) res[iv] = E.compact(E.analyze(k1d, '7dd'));
+        } else if (err1d) res[iv] = { error: err1d };
+        else res[iv] = tooYoung('7dd');
+      } catch (e) { res[iv] = { error: e.message || 'Błąd analizy' }; }
+      if (onProgress) onProgress(iv);
+      continue;
+    }
     if (iv === '30d') {
       // 30 dni: te same świece dzienne co 14 dni; młody coin → świece 4h
       try {

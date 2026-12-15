@@ -763,7 +763,6 @@
  "Stare": "Old",
  "Reguły od 9.12 (obecne)": "Rules since 9 Dec (current)",
  "Reguły sprzed 9.12, scenariusze od 1.12": "Rules before 9 Dec, scenarios since 1 Dec",
- "· każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R, cel = +2R)": "· each horizon separately · live simulation, no fees or slippage · R = multiples of risk (stop = −1R, target = +2R)",
  "mała próba – wynik może być przypadkowy": "small sample – the result may be chance",
  "Pokaż": "Show",
  "· w toku": "· in progress",
@@ -797,5 +796,14 @@
  "Prywatność": "Privacy",
  "Zasady korzystania": "Terms of use",
  "Kontakt": "Contact",
- "Pytania, błędy, pomysły – napisz e-mail.": "Questions, bugs, ideas – send an e-mail."
+ "Pytania, błędy, pomysły – napisz e-mail.": "Questions, bugs, ideas – send an e-mail.",
+ "Prognoza na najbliższe 7 dni · liczona ze świec dziennych · pozycja na ok. tydzień, po celu stop idzie za ceną": "Forecast for the next 7 days · based on daily candles · a position of about a week, after the target the stop follows the price",
+ " – ok. tydzień": " – about a week",
+ "7 dni": "7 days",
+ "24 godz. (wycofane)": "24h (retired)",
+ "3 dni (wycofane)": "3 days (retired)",
+ "do 21 dni": "up to 21 days",
+ "· każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R) · duża liczba: z ciągnięciem zysku (po celu stop idzie za ceną), mała: stały cel 2:1": "· each horizon separately · live simulation, no fees or slippage · R = multiples of risk (stop = −1R) · big number: with trailing profit (after the target the stop follows the price), small: fixed 2:1 target",
+ "Ciągnięcie zysku: po dojściu do celu nie zamykaj całości – przesuń stop 1R za ceną i pozwól zyskowi rosnąć. W teście na roku danych dawało to więcej niż stały cel 2:1.": "Trailing profit: when the target is reached, do not close everything – move the stop 1R behind the price and let the profit run. In a one-year test this gave more than a fixed 2:1 target.",
+ "15.12.2026 – nowe horyzonty: 7 dni i 14 dni (świece dzienne). 24 godz. i 3 dni wycofane, bo w uczciwym teście na roku danych nie dawały przewagi. Główny sposób wyjścia: ciągnięcie zysku zamiast stałego celu 2:1.": "15 Dec 2026 – new horizons: 7 days and 14 days (daily candles). 24h and 3 days retired, because in a fair one-year test they showed no edge. Main exit: trailing profit instead of a fixed 2:1 target."
 }

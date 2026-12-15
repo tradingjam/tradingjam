@@ -763,7 +763,6 @@
  "Stare": "पुराने",
  "Reguły od 9.12 (obecne)": "9 दिसंबर से नियम (मौजूदा)",
  "Reguły sprzed 9.12, scenariusze od 1.12": "9 दिसंबर से पहले के नियम, 1 दिसंबर से सिनेरियो",
- "· każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R, cel = +2R)": "· हर समय-सीमा अलग · लाइव सिमुलेशन, फ़ीस और स्लिपेज के बिना · R = जोखिम का गुणज (स्टॉप = −1R, टारगेट = +2R)",
  "mała próba – wynik może być przypadkowy": "छोटा सैंपल – नतीजा संयोग हो सकता है",
  "Pokaż": "देखें",
  "· w toku": "· जारी",
@@ -797,5 +796,14 @@
  "Prywatność": "गोपनीयता",
  "Zasady korzystania": "उपयोग की शर्तें",
  "Kontakt": "संपर्क",
- "Pytania, błędy, pomysły – napisz e-mail.": "सवाल, बग, आइडिया – ई-मेल भेजें।"
+ "Pytania, błędy, pomysły – napisz e-mail.": "सवाल, बग, आइडिया – ई-मेल भेजें।",
+ "Prognoza na najbliższe 7 dni · liczona ze świec dziennych · pozycja na ok. tydzień, po celu stop idzie za ceną": "अगले 7 दिनों का पूर्वानुमान · दैनिक कैंडल्स से · लगभग एक हफ्ते की पोज़िशन, लक्ष्य के बाद स्टॉप कीमत के साथ चलता है",
+ " – ok. tydzień": " – लगभग एक हफ्ता",
+ "7 dni": "7 दिन",
+ "24 godz. (wycofane)": "24 घंटे (बंद)",
+ "3 dni (wycofane)": "3 दिन (बंद)",
+ "do 21 dni": "21 दिन तक",
+ "· każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R) · duża liczba: z ciągnięciem zysku (po celu stop idzie za ceną), mała: stały cel 2:1": "· हर अवधि अलग से · लाइव सिमुलेशन, बिना फीस और स्लिपेज · R = जोखिम का गुणज (स्टॉप = −1R) · बड़ी संख्या: प्रॉफिट ट्रेलिंग के साथ (लक्ष्य के बाद स्टॉप कीमत के साथ चलता है), छोटी: तय 2:1 लक्ष्य",
+ "Ciągnięcie zysku: po dojściu do celu nie zamykaj całości – przesuń stop 1R za ceną i pozwól zyskowi rosnąć. W teście na roku danych dawało to więcej niż stały cel 2:1.": "प्रॉफिट ट्रेलिंग: लक्ष्य पर पहुँचने के बाद सब बंद न करें – स्टॉप को कीमत से 1R पीछे ले जाएँ और मुनाफ़े को बढ़ने दें। एक साल के डेटा पर टेस्ट में यह तय 2:1 लक्ष्य से बेहतर रहा।",
+ "15.12.2026 – nowe horyzonty: 7 dni i 14 dni (świece dzienne). 24 godz. i 3 dni wycofane, bo w uczciwym teście na roku danych nie dawały przewagi. Główny sposób wyjścia: ciągnięcie zysku zamiast stałego celu 2:1.": "15.12.2026 – नई अवधियाँ: 7 दिन और 14 दिन (दैनिक कैंडल्स)। 24 घंटे और 3 दिन बंद, क्योंकि एक साल के निष्पक्ष टेस्ट में इनमें कोई बढ़त नहीं थी। मुख्य निकास: तय 2:1 लक्ष्य की जगह प्रॉफिट ट्रेलिंग।"
 }
