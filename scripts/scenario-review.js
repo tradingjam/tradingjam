@@ -42,8 +42,10 @@ function excursions(bars, p) {
 (async () => {
   const h1 = await get(`https://raw.githubusercontent.com/${REPO}/data/history.json?t=${Date.now()}`);
   let h2 = []; try { h2 = await get(`https://raw.githubusercontent.com/${REPO}/data/history2.json?t=${Date.now()}`); } catch (e) { }
+  let ha = []; try { ha = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'archive', 'history-do-2026-12-01.json'), 'utf8')); } catch (e) { }
+  const ONLY = process.env.ONLY_IV || '';
   const seen = new Set(), all = [];
-  for (const p of [...h1, ...h2]) { if (p.status === 'open' || !(p.price > 0) || !(p.stop > 0)) continue; const k = p.ex + p.sym + p.iv + p.dir + p.t; if (seen.has(k)) continue; seen.add(k); all.push(p); }
+  for (const p of [...ha, ...h1, ...h2]) { if (ONLY && p.iv !== ONLY) continue; if (p.status === 'open' || !(p.price > 0) || !(p.stop > 0)) continue; const k = p.ex + p.sym + p.iv + p.dir + p.t; if (seen.has(k)) continue; seen.add(k); all.push(p); }
   all.sort((a, b) => a.t - b.t);
   console.log(`Rozliczonych scenariuszy: ${all.length}`);
   const cache = new Map(); const rows = [];
@@ -62,13 +64,15 @@ function excursions(bars, p) {
       'stop na wejście po +1R, cel 3R': sim(bars, p, { beAt: 1, tgt: 3 }),
       'ciągnięcie zysku (jak boty)': sim(bars, p, { trail: true, tgt: 2, len: 2 }),
       'cięcie po 1/3 czasu bez +0,5R': sim(bars, p, { cutH: HMS[p.iv] / 36e5 / 3, cutMin: 0.5 }),
+      'stop 2× (cel bez zmian = 1R)': sim(bars, p, { stop: 2, tgt: 2 }),
+      'stop 1,5× + ciągnięcie': sim(bars, p, { stop: 1.5, tgt: 2, trail: true, len: 2 }),
     } });
   }
   console.log(`Z danymi świec: ${rows.length}`);
-  const ivs = ['1h', '4h', '1d', 'all'];
+  const ivs = ['1h', '4h', '4h-LONG', '4h-SHORT', '1d', 'all'];
   const names = Object.keys(rows[0].v);
   for (const iv of ivs) {
-    const rs = rows.filter(x => iv === 'all' || x.p.iv === iv); if (!rs.length) continue;
+    const [ivx, dx] = iv.split('-'); const rs = rows.filter(x => iv === 'all' || (x.p.iv === ivx && (!dx || x.p.dir === dx))); if (!rs.length) continue;
     console.log(`\n===== ${iv === 'all' ? 'WSZYSTKIE' : iv} (n=${rs.length})`);
     const m = rs.map(x => x.ex.mfeBeforeStop).sort((a, b) => a - b);
     const lossM = rs.filter(x => x.v[names[0]] && x.v[names[0]].r < 0).map(x => x.ex.mfeBeforeStop);
