@@ -1192,6 +1192,55 @@ function Advanced({ children }) {
 const VAR_LABELS = ['jak teraz', 'połowa zysku na +1R, stop na wejście', 'stop za dołkiem/szczytem z 12 godz.', 'tylko zgodnie z trendem BTC', 'bez wybicia szyi formacji przeciw', 'maks. 5 pozycji w jedną stronę', 'trend BTC + połowa na +1R', '30% zysku na +1R, stop na wejście', 'stop na wejście po +1,5R (bez częściowego zysku)', 'stop 1,5× szerszy', 'stop 0,7× węższy', 'szybkie cięcie po 1/3 czasu bez ruchu', 'tylko z formacją zgodną', 'tylko z engulfingiem zgodnym'];
 // 16.12.2026: wyraźniejsze wyniki – każdy scenariusz w kolorowej ramce (zielona: zysk, czerwona: strata, akcent: w grze)
 const resCard = col => ({ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 8, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: col + '55', borderLeftWidth: 5, borderLeftColor: col, backgroundColor: col + '12' });
+// 16.12.2026 (styl Revolut): duża kwota na środku, linia wyniku i okrągłe przyciski horyzontów
+const HZ_ICON = { '1h': 'flash', '7dd': 'trending-up', '1d': 'calendar', '4h': 'archive' };
+function Spark({ pts, color, h = 80 }) {
+  if (Platform.OS !== 'web' || !pts || pts.length < 2) return <View style={{ height: 12 }} />;
+  const w = 340, mn = Math.min(...pts), mx = Math.max(...pts), sc = v => h - 6 - ((v - mn) / ((mx - mn) || 1)) * (h - 12);
+  const d = pts.map((v, i) => `${i ? 'L' : 'M'}${((i / (pts.length - 1)) * w).toFixed(1)},${sc(v).toFixed(1)}`).join(' ');
+  return React.createElement('svg', { viewBox: `0 0 ${w} ${h}`, width: '100%', height: h, preserveAspectRatio: 'none', style: { display: 'block', marginTop: 14 } },
+    React.createElement('path', { d, fill: 'none', stroke: color, strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round', vectorEffect: 'non-scaling-stroke' }));
+}
+function ResHero({ money, n, win, pts }) {
+  const col = !n ? C.mute : money >= 0 ? C.up : C.down;
+  return (
+    <View style={{ alignItems: 'center', marginTop: 18 }}>
+      <Text style={[s.meta, { fontSize: 13 }]}>Wynik przy 10 $ na scenariusz</Text>
+      <Text style={{ color: C.text, fontSize: 52, fontWeight: '900', letterSpacing: -2, marginTop: 4 }}>{n ? `${money >= 0 ? '+' : '−'}${Math.abs(money).toFixed(0)} $` : '–'}</Text>
+      <Text style={{ color: col, fontSize: 15, fontWeight: '700', marginTop: 2 }}>{n ? `${n} rozliczonych · ${pct0(win / n)} na plus` : 'Historia dopiero się zbiera'}</Text>
+      <View style={{ alignSelf: 'stretch' }}><Spark pts={pts} color={col} /></View>
+    </View>
+  );
+}
+function HzBtn({ icon, label, active, onPress }) {
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.75} style={{ alignItems: 'center', width: 78 }}>
+      <View style={{ width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? C.accent : (C.dark ? C.card + 'e6' : 'rgba(255,255,255,0.8)'), borderWidth: 1, borderColor: active ? C.accent : C.line, ...(Platform.OS === 'web' ? { transition: 'all 220ms ease', backdropFilter: 'blur(14px)' } : {}) }}>
+        <Ionicons name={icon} size={24} color={active ? C.bg : C.text} />
+      </View>
+      <Text numberOfLines={2} style={{ color: active ? C.text : C.mute, fontSize: 12, fontWeight: active ? '800' : '600', marginTop: 6, textAlign: 'center' }}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+// przejście między zakładkami: płynne pojawienie się treści (jak w Revolucie)
+function TabFade({ k, children }) {
+  const v = useRef(new Animated.Value(1)).current;
+  useEffect(() => { v.setValue(0); Animated.timing(v, { toValue: 1, duration: 280, useNativeDriver: Platform.OS !== 'web' }).start(); }, [k]);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>{children}</Animated.View>;
+}
+// każda zakładka ma swój kolor tła; kolory przenikają się przy zmianie zakładki
+const TAB_TINT = { top: 'accent', all: 'violet', results: 'up', guide: '#3b82f6', support: '#f97316' };
+function TabTint({ tab }) {
+  if (Platform.OS !== 'web') return null;
+  return (
+    <View pointerEvents="none" style={{ position: 'fixed', left: 0, right: 0, top: 0, bottom: 0 }}>
+      {Object.entries(TAB_TINT).map(([k, c]) => { const col = C[c] || c; return (
+        <View key={k} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: tab === k ? 1 : 0, transition: 'opacity 450ms ease',
+          backgroundImage: `radial-gradient(900px 600px at 50% -10%, ${col}${C.dark ? '38' : '33'}, transparent 65%), radial-gradient(600px 500px at 100% 60%, ${col}${C.dark ? '1f' : '1a'}, transparent 70%)` }} />
+      ); })}
+    </View>
+  );
+}
 function Results() {
   const [hists, setHists] = useState(null);
   const rs = 'v2'; // 15.12.2026: jedne zasady – history2.json
@@ -1218,16 +1267,19 @@ function Results() {
   const openT = dh.filter(p => p.iv === iv && p.rt === undefined && !p.noData).sort((a, b) => b.t - a.t);
   const tsx = { n: closedT.length, win: closedT.filter(p => p.rt > 0).length, loss: closedT.filter(p => p.rt <= 0).length };
   const tMoney = closedT.reduce((q, p) => q + p.rt, 0) * 10;
+  const curve = (() => { let c = 0; return [0, ...closedT.slice().reverse().map(p => (c += p.rt * 10))]; })();
   return (
     <View style={{ marginTop: 12 }}>
+      <ResHero money={tMoney} n={tsx.n} win={tsx.win} pts={curve} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 16, marginBottom: 4 }}>
+        {RES_HORIZONS.map(([k, t]) => <HzBtn key={k} icon={HZ_ICON[k] || 'time'} label={t} active={iv === k} onPress={() => setIv(k)} />)}
+      </View>
       <Text style={s.h2}>Historia wyników</Text>
       <View style={{ borderLeftWidth: 4, borderLeftColor: C.accent, backgroundColor: C.accent + '14', borderWidth: 1, borderColor: C.accent + '44', borderRadius: 18, padding: 14, marginTop: 8 }}>
       <Text style={s.small}>Każdy scenariusz, który trafił do TOP 10 jako wiarygodny i powyżej progu (układ 2:1 · duży zysk), zapisujemy w chwili skanu. Potem sprawdzamy na prawdziwych cenach, czy cena doszła najpierw do celu, czy do stopu. Tak widać, czy statystyka działa w praktyce, a nie tylko w teorii.</Text>
       <Text style={[s.label, { color: C.accent }]}>Reguły</Text>
       <Text style={s.small}>Jedne zasady dla aplikacji i botów testowych: 24 godz. (stop 1,5× szerszy), 7 dni i 14 dni, zawsze z ciągnięciem zysku. Wyniki od 1.12.</Text>
       </View>
-      <Text style={s.label}>Horyzont</Text>
-      <Chips items={RES_HORIZONS} value={iv} onChange={setIv} />
       <View style={[s.card, { marginTop: 8 }, tsx.n ? { borderWidth: 2, borderColor: (tMoney >= 0 ? C.up : C.down) + '99', backgroundColor: (tMoney >= 0 ? C.up : C.down) + '14' } : null]}>
         {tsx.n === 0 ? (
           <Text style={s.li}>Historia dopiero się zbiera. Pierwsze rozliczone scenariusze pojawią się po upływie horyzontu{iv === '1h' ? ' – ok. doba' : iv === '4h' ? ' – ok. 3 dni' : iv === '7dd' ? ' – ok. tydzień' : iv === '1d' ? ' – ok. 2 tygodnie' : ' – ok. miesiąc'} od pierwszego zapisu.{openT.length ? ` W trakcie: ${openT.length}.` : ''}</Text>
@@ -1929,12 +1981,14 @@ function AppMain() {
   return (
     <SafeAreaView style={[s.root, wallStyle(wall)]}>
       <StatusBar barStyle={C.dark ? 'light-content' : 'dark-content'} />
+      <TabTint tab={tab} />
       <ScrollView
         ref={scrollRef} contentContainerStyle={s.pageMain} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.accent} />}
       >
         <TopBar settingsOpen={settingsOpen} onSettings={() => setSettingsOpen(!settingsOpen)} onResults={() => setTab('results')}
           onSearch={() => { setTab('all'); setTimeout(() => { try { searchRef.current && searchRef.current.focus(); } catch (e) { } }, 150); }} />
+        <TabFade k={tab}>
         <Text style={[s.title, { letterSpacing: -0.8, fontSize: 30, marginTop: 18 }]}>{tab === 'results' ? 'Wyniki' : tab === 'guide' ? 'Poradnik' : tab === 'support' ? 'Wsparcie' : tab === 'all' ? 'Wszystkie coiny' : 'tradingjam'}</Text>
         <Text style={s.small}>
           {data ? `${data.source === 'local' ? 'Skan z telefonu' : 'Statystyka'}: ${fmtTime(data.generatedAt)} · ${data.coins.length} coinów · Binance + BingX + OKX${hasKraken ? ' · oznaczone też na Kraken' : ''}${bybitSet ? ' · oznaczone też na Bybit' : ''} · 📊 = giełda, z której liczona jest analiza` : 'Binance + BingX'}
@@ -2050,9 +2104,10 @@ function AppMain() {
           </View>
         )}
         </>}
+        </TabFade>
       </ScrollView>
 
-      <FloatingTabs tab={tab} onChange={k => { setTab(k); setSettingsOpen(false); }} />
+      <FloatingTabs tab={tab} onChange={k => { if (k !== tab) { try { scrollRef.current && scrollRef.current.scrollTo({ y: 0, animated: false }); } catch (e) { } } setTab(k); setSettingsOpen(false); }} />
     </SafeAreaView>
   );
 }
