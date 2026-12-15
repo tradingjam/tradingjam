@@ -31,8 +31,8 @@ jobs:
           cd build
           npx expo export --platform web --output-dir dist-web
           node ../scripts/web-meta.js dist-web/index.html "/${GITHUB_REPOSITORY#*/}"
-          # czcionka Inter (pliki z pakietu npm @fontsource-variable/inter, serwowane z naszej strony)
-          (cd /tmp && npm pack -q @fontsource-variable/inter@5 >/dev/null && tar xzf fontsource-variable-inter-*.tgz) && mkdir -p dist-web/fonts && cp /tmp/package/files/inter-latin-wght-normal.woff2 /tmp/package/files/inter-latin-ext-wght-normal.woff2 dist-web/fonts/ || echo "Uwaga: brak plików czcionki – zostaje systemowa"
+          # czcionka Manrope (pliki z pakietu npm @fontsource-variable/manrope, serwowane z naszej strony)
+          (cd /tmp && npm pack -q @fontsource-variable/manrope@5 >/dev/null && tar xzf fontsource-variable-manrope-*.tgz) && mkdir -p dist-web/fonts && cp /tmp/package/files/manrope-latin-wght-normal.woff2 /tmp/package/files/manrope-latin-ext-wght-normal.woff2 dist-web/fonts/ || echo "Uwaga: brak plików czcionki – zostaje systemowa"
       - name: Zapis na gałąź preview-web (nie jest publikowana jako strona)
         run: |
           cd build/dist-web

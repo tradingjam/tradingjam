@@ -48,8 +48,8 @@ jobs:
           npx expo export --platform web --output-dir dist-web
           cp assets/apple-touch-icon.png dist-web/
           node ../scripts/web-meta.js dist-web/index.html "/${GITHUB_REPOSITORY#*/}"
-          # czcionka Inter (pliki z pakietu npm @fontsource-variable/inter, serwowane z naszej strony)
-          (cd /tmp && npm pack -q @fontsource-variable/inter@5 >/dev/null && tar xzf fontsource-variable-inter-*.tgz) && mkdir -p dist-web/fonts && cp /tmp/package/files/inter-latin-wght-normal.woff2 /tmp/package/files/inter-latin-ext-wght-normal.woff2 dist-web/fonts/ || echo "Uwaga: brak plików czcionki – zostaje systemowa"
+          # czcionka Manrope (pliki z pakietu npm @fontsource-variable/manrope, serwowane z naszej strony)
+          (cd /tmp && npm pack -q @fontsource-variable/manrope@5 >/dev/null && tar xzf fontsource-variable-manrope-*.tgz) && mkdir -p dist-web/fonts && cp /tmp/package/files/manrope-latin-wght-normal.woff2 /tmp/package/files/manrope-latin-ext-wght-normal.woff2 dist-web/fonts/ || echo "Uwaga: brak plików czcionki – zostaje systemowa"
           touch dist-web/.nojekyll
           # wizytówka z linkami: /links
           mkdir -p dist-web/links && cp -r ../web/links/. dist-web/links/ && cp assets/icon.png dist-web/links/logo.png
