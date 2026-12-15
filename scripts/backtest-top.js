@@ -828,7 +828,8 @@ async function main() {
         if (fl.includes('V2') && !(x.qv >= 2e6)) continue;    // minimalny obrót coina (24 godz., w chwili sygnału)
         if (fl.includes('V5') && !(x.qv >= 5e6)) continue;
         if (fl.includes('V10') && !(x.qv >= 10e6)) continue;
-        if (fl.includes('V25') && !(x.qv >= 25e6)) continue;                                    // bez LONG-ów
+        if (fl.includes('V25') && !(x.qv >= 25e6)) continue;
+        if (fl.includes('V50') && !(x.qv >= 50e6)) continue;                                    // bez LONG-ów
         if (fl.includes('L8') && !(x.lift >= 0.08)) continue;
         if (fl.includes('L10') && !(x.lift >= 0.10)) continue;
         if (fl.includes('OK') && !VEN_OK(x.coin, 'okx')) continue;
@@ -938,7 +939,8 @@ async function main() {
     {
       const LBy = IV === '1h' ? 'Lsupr' : 'Lm50';
       const EXS = [['F|', 'stały cel 2:1, stop 1×'], ['F15|', 'cel bez zmian, stop 1,5×'], ['H|', 'ciągnięcie, stop 1×'], ['H15|', 'ciągnięcie, stop 1,5×'], ['H2|', 'ciągnięcie, stop 2×'], ['F2|', 'cel bez zmian, stop 2×'], [LBy + '|LT', 'boty: limit + ciągnięcie']];
-      const DIRS = [['', 'oba kierunki'], ['+NL', 'tylko SHORT'], ['+NS', 'tylko LONG'], ['+BTA', 'z prądem BTC'], ['+NL+BTA', 'SHORT z BTC']];
+      const DIRS = process.env.SECTION === 'LIQ' ? [['', 'wszystkie coiny'], ['+KR', 'tylko coiny z Krakena'], ['+OK', 'tylko coiny z OKX EU'], ['+V10', 'obrót ≥ 10 mln $'], ['+V25', 'obrót ≥ 25 mln $'], ['+V50', 'obrót ≥ 50 mln $'], ['+KR+V25', 'Kraken i ≥ 25 mln $']]
+        : [['', 'oba kierunki'], ['+NL', 'tylko SHORT'], ['+NS', 'tylko LONG'], ['+BTA', 'z prądem BTC'], ['+NL+BTA', 'SHORT z BTC']];
       for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [ex, exn] of EXS) for (const [f, dn] of DIRS) {
         const w = (ex + f + '+SL').replace('|+', '|'); const r = fhSim(picks, w, a, b, 0, 0); if (!r) continue;
         console.log(`STOP ${lbl.padEnd(10)} ${exn.padEnd(28)} ${dn.padEnd(13)} z poślizgiem: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · suma ${(r.avR * r.n) >= 0 ? '+' : ''}${(r.avR * r.n).toFixed(1)}R · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · maks. spadek ${r.dd.toFixed(1)}%`);
