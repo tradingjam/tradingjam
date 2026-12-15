@@ -188,6 +188,10 @@ async function main() {
     .map(p => (p.rt === undefined ? E.resolveTrail(p, paths.get(p.ex + p.sym), now) : p))
     // Zbyt stare otwarte (brak danych > 3 dni po końcu) – zamykamy bez wyniku
     .map(p => (p.status === 'open' && now > p.end + 3 * 864e5 ? { ...p, status: 'expired', closedAt: p.end, r: 0, noData: true } : p));
+  // 15.12.2026 (decyzja Pawła): w aplikacji jedne zasady – te, które najlepiej wypadły na żywo (reguły sprzed 9.12).
+  // Jednorazowo: history2.json startuje od kopii history.json (wyniki od 1.12), dalej skaner dopisuje te same scenariusze,
+  // tylko 24 godz. ze stopem 1,5×. Wpisy oznaczone rs: 1. Poprzednia history2 (reguły z 9.12) zostaje w historii gita.
+  if (!history2.some(p => p.rs === 1)) { console.log('history2: start jednych zasad (kopia history.json)'); history2 = history.map(p => ({ ...p, rs: 1 })); }
   history = settle(history); history2 = settle(history2); history2s = settle(history2s); history3d = settle(history3d);
   // analiza przegranych: co prawdopodobnie nie wyszło (raz, po rozliczeniu)
   const addWhy = h => h.map(p => { if (!needWhy(p)) return p; const k = paths.get(p.ex + p.sym); if (!k) return p; try { const w = E.lossWhy(p, k, btcK['1h']); return w ? { ...p, why: w } : p; } catch (e) { return p; } });
@@ -207,7 +211,7 @@ async function main() {
         ex: r.coin.ex, sym: r.coin.sym, base: r.coin.base, dir: r.d.dir, p: +r.d.p.toFixed(3), hist: r.d.hist !== null ? +r.d.hist.toFixed(3) : null,
         // metoda 2: cena wejścia = cena z tickera w chwili zapisu, cel i stop w tej samej odległości procentowej co w scenariuszu
         ...(() => { const sp = r.coin.res[iv].price, lp = r.coin.price > 0 ? r.coin.price : sp, f = lp / sp; const sx = opts.stopXIv ? opts.stopXIv[iv] : opts.stopX; const stop = sx ? lp + (r.d.stop * f - lp) * sx : r.d.stop * f; return { price: lp, target: r.d.target * f, stop, signalPrice: sp, ...(opts.stopX ? { stopX: opts.stopX } : {}) }; })(),
-        status: 'open', method: 2,
+        status: 'open', method: 2, ...(opts.tag ? { rs: opts.tag } : {}),
         // zbieranie danych do przyszłego testu: funding w chwili zapisu (BingX, jeśli dostępny)
         ...(r.coin.funding !== undefined ? { funding: r.coin.funding } : {}), qv: r.coin.qv,
         // do późniejszej analizy, co działa najlepiej
@@ -219,7 +223,7 @@ async function main() {
   }
   return added; };
   const prune = h => { const o = h.filter(p => p.status === 'open'), c = h.filter(p => p.status !== 'open').sort((a, b) => b.closedAt - a.closedAt).slice(0, CONF.HISTORY_MAX_CLOSED); return [...o, ...c]; };
-  const added = addPicks(history, {}), added2 = addPicks(history2, { rules: 2, stopXIv: { '1h': 1.5 } }) /* 15.12.2026: 24 godz. w aplikacji ze stopem 1,5× */, added2s = addPicks(history2s, { rules: 2, dirBy: 'lift' });
+  const added = addPicks(history, {}), added2 = addPicks(history2, { tag: 1, stopXIv: { '1h': 1.5 } }) /* 15.12.2026: jedne zasady (sprzed 9.12), 24 godz. w aplikacji ze stopem 1,5× */, added2s = addPicks(history2s, { rules: 2, dirBy: 'lift' });
   // test 3 dni: tylko z prądem BTC, stop 1,5× (cel bez zmian), rozliczane też z ciągnięciem zysku – nikt tego nie gra
   const added3d = addPicks(history3d, { ivs: ['4h'], btcOnly: true, stopX: 1.5 });
   history = prune(history); history2 = prune(history2); history2s = prune(history2s); history3d = prune(history3d);

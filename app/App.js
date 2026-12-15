@@ -515,7 +515,7 @@ function Support() {
         <P>1.12.2026 – start zapisu wyników na żywo.</P>
         <P>9.12.2026 – nowe reguły: tylko układ 2:1, filtr trendu BTC i wolumenu.</P>
         <P>12.12.2026 – status scenariusza, linki do coina, nowy wygląd.</P>
-        <P>15.12.2026 – horyzonty: 24 godz., 7 dni i 14 dni. Nowy horyzont 7 dni (świece dzienne). 24 godz. ze stopem 1,5× szerszym i bez wymogu trendu BTC. 3 dni wycofane. Główny sposób wyjścia: ciągnięcie zysku zamiast stałego celu 2:1.</P>
+        <P>15.12.2026 – jedne zasady w całej aplikacji (te, które najlepiej wypadły na żywo od 1.12). Horyzonty: 24 godz. (stop 1,5× szerszy), 7 dni (nowy, świece dzienne) i 14 dni. 3 dni wycofane. Zawsze ciągnięcie zysku zamiast stałego celu 2:1.</P>
       </Sec>
       <Sec icon="lock-closed" title="Prywatność">
         <P>Bez kont, bez reklam, bez analityki i ciasteczek śledzących. Aplikacja zapisuje tylko Twoje ustawienia (kolor, język, zwinięte widżety) w pamięci przeglądarki na Twoim urządzeniu. Ceny pobiera Twoje urządzenie bezpośrednio z publicznych API giełd.</P>
@@ -1115,7 +1115,7 @@ function ThemePicker({ value, onChange }) {
 const HISTORY_URL = RESULTS_URL.replace('results.json', 'history.json');
 const fmtDate = t => new Date(t).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const HISTORY2_URL = RESULTS_URL.replace('results.json', 'history2.json');
-const RULE_SETS = [['v2', 'Nowe reguły (od 9.12)'], ['v1', 'Stare reguły (od 1.12)']];
+
 
 // ---------- Analiza przegranej (kody z E.lossWhy, zapisane przez skaner w historii) ----------
 const wn = x => (LANG === 'pl' ? String(x).replace('.', ',') : String(x));
@@ -1174,7 +1174,7 @@ function Advanced({ children }) {
 const VAR_LABELS = ['jak teraz', 'połowa zysku na +1R, stop na wejście', 'stop za dołkiem/szczytem z 12 godz.', 'tylko zgodnie z trendem BTC', 'bez wybicia szyi formacji przeciw', 'maks. 5 pozycji w jedną stronę', 'trend BTC + połowa na +1R', '30% zysku na +1R, stop na wejście', 'stop na wejście po +1,5R (bez częściowego zysku)', 'stop 1,5× szerszy', 'stop 0,7× węższy', 'szybkie cięcie po 1/3 czasu bez ruchu', 'tylko z formacją zgodną', 'tylko z engulfingiem zgodnym'];
 function Results() {
   const [hists, setHists] = useState(null);
-  const [rs, setRs] = useState('v2');
+  const rs = 'v2'; // 15.12.2026: jedne zasady – history2.json
   const [iv, setIv] = useState('7dd');
   const [err, setErr] = useState(null);
   const [whyOpen, setWhyOpen] = useState(null);
@@ -1199,8 +1199,7 @@ function Results() {
       <Text style={s.h2}>Historia wyników</Text>
       <Text style={s.small}>Każdy scenariusz, który trafił do TOP 10 jako wiarygodny i powyżej progu (układ 2:1 · duży zysk), zapisujemy w chwili skanu. Potem sprawdzamy na prawdziwych cenach, czy cena doszła najpierw do celu, czy do stopu. Tak widać, czy statystyka działa w praktyce, a nie tylko w teorii.</Text>
       <Text style={s.label}>Reguły</Text>
-      <Chips items={RULE_SETS} value={rs} onChange={setRs} />
-      <Text style={s.small}>{rs === 'v2' ? 'Od 9.12 zielone są tylko scenariusze, które przeszły test na rocznej historii: na 24 godz. tylko zgodnie z wyraźnym trendem BTC, przy normalnej zmienności i obrocie od 5 mln $; na 3 dni bez gry pod prąd BTC; 14 dni bez zmian.' : 'Wszystkie zielone scenariusze według reguł sprzed 9.12 (tak dalej działają boty).'}</Text>
+      <Text style={s.small}>Jedne zasady dla aplikacji i botów testowych: 24 godz. (stop 1,5× szerszy), 7 dni i 14 dni, zawsze z ciągnięciem zysku. Wyniki od 1.12.</Text>
       <Text style={s.label}>Horyzont</Text>
       <Chips items={RES_HORIZONS} value={iv} onChange={setIv} />
       <View style={[s.card, { marginTop: 8 }]}>
@@ -1464,7 +1463,7 @@ function IconCircle({ icon, color, text }) {
   );
 }
 function ResultsWidget({ onOpen }) {
-  const [rs, setRs] = useState(2);
+  const rs = 2; // 15.12.2026: jedne zasady – history2.json
   const [hs, setHs] = useState({});
   useEffect(() => {
     if (!SERVER_ON || hs[rs]) return;
@@ -1476,10 +1475,10 @@ function ResultsWidget({ onOpen }) {
   const fmtR = r => `${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}R`;
   return (
     <View style={s.card}>
-      <WidgetHead id="results" title="Wyniki modelu na żywo" onTitle={onOpen} right={<Seg items={[[2, 'Nowe reguły'], [1, 'Stare']]} value={rs} onChange={setRs} />} />
+      <WidgetHead id="results" title="Wyniki modelu na żywo" onTitle={onOpen} />
       {!open ? <Text style={[s.meta, { marginTop: 4 }]}>{rows.map(r => `${r.t}: ${r.tr.n ? fmtR(r.tr.sumR) : '–'}`).join('   ')}</Text> : (
         <TouchableOpacity activeOpacity={0.9} onPress={onOpen}>
-          <Text style={[s.meta, { marginBottom: 4 }]}>{rs === 2 ? 'Reguły od 9.12 (obecne)' : 'Reguły sprzed 9.12, scenariusze od 1.12'} · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R) · duża liczba: z ciągnięciem zysku (po celu stop idzie za ceną), mała: stały cel 2:1</Text>
+          <Text style={[s.meta, { marginBottom: 4 }]}>Od 1.12 · każdy horyzont osobno · symulacja na żywo, bez opłat i poślizgu · R = ile razy ryzyko (stop = −1R) · duża liczba: z ciągnięciem zysku (po celu stop idzie za ceną), mała: stały cel 2:1</Text>
           {!h ? <ActivityIndicator color={C.accent} style={{ marginVertical: 12 }} /> : rows.map(r => {
             const small = r.st.n < 30;
             return (
@@ -1866,9 +1865,9 @@ function AppMain() {
     return [['all', 'Wszystkie', coins.length], ...Object.keys(E.CATS).filter(k => n[k]).map(k => [k, E.CATS[k].label, n[k]])];
   }, [coins]);
   const coinsCat = useMemo(() => (catF === 'all' ? coins : coins.filter(c => catKey(c) === catF)), [coins, catF]);
-  const greenRows = useMemo(() => { const o = {}; for (const [k] of HORIZONS) o[k] = E.rankTop(coinsCat, k, dir, 10, 'big', { rules: 2, btcTrend: E.btcTrendOf(coins, k) }).filter(r => r.tier === 0 && liveStatus(r) === 'active'); return o; }, [coinsCat, coins, dir]);
+  const greenRows = useMemo(() => { const o = {}; for (const [k] of HORIZONS) o[k] = E.rankTop(coinsCat, k, dir, 10, 'big').filter(r => r.tier === 0 && liveStatus(r) === 'active'); return o; }, [coinsCat, coins, dir]);
   const greenN = useMemo(() => { const o = {}; for (const k in greenRows) o[k] = greenRows[k].length; return o; }, [greenRows]);
-  const top = useMemo(() => { const t = E.rankTop(coinsCat, iv, dir, 10, mode, { rules: 2, btcTrend: E.btcTrendOf(coins, iv) }); const done = t.filter(r => liveStatus(r) !== 'active'); return [...t.filter(r => liveStatus(r) === 'active'), ...done.map(r => ({ ...r, tier: Math.max(1, r.tier) }))]; }, [coinsCat, coins, iv, dir, mode]);
+  const top = useMemo(() => { const t = E.rankTop(coinsCat, iv, dir, 10, mode); const done = t.filter(r => liveStatus(r) !== 'active'); return [...t.filter(r => liveStatus(r) === 'active'), ...done.map(r => ({ ...r, tier: Math.max(1, r.tier) }))]; }, [coinsCat, coins, iv, dir, mode]);
   const horizonTxt = E.CFG[iv].horizonTxt;
 
   const filtered = useMemo(() => {
