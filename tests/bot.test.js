@@ -491,3 +491,11 @@ test('konto K bierze tylko scenariusze 3 dni i 14 dni, konta testowe po jednym h
   const def = B.copyCandidates({}, [mk('1h'), mk('4h'), mk('1d')], now).map(p => p.iv).sort();
   assert.deepStrictEqual(def, ['1h', '4h']);
 });
+
+test('koniec czasu: bez analizy coina bot zamyka, a raz przedłużonej pozycji nie przedłuża drugi raz', () => {
+  const p = { base: 'XYZ', side: 'LONG', iv: '1h', entry: 100, rDist: 3, lastClose: 101, best: 104, risk: 10 };
+  const d = B.holdDecision('P', p, { coins: [] }, Date.now());
+  assert.strictEqual(d.hold, false); assert.strictEqual(d.rNow, 0.33); assert.strictEqual(d.rBest, 1.33);
+  assert.strictEqual(B.holdDecision('P', { ...p, extended: 1 }, { coins: [] }, Date.now()).hold, false);
+  assert.match(B.holdMsg('P', p, d), /ZAMYKAM/);
+});

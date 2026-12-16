@@ -862,6 +862,15 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
     let { done, needLive } = settle(p, bars || [], now);
     const live = byBase.get(E.cleanBase(p.base));
     if (needLive && live) done = [live.price, 'czas minął (brak danych świec)', now, { noData: true }];
+    // 16.12.2026 (prośba Pawła): na koniec czasu bot liczy na nowo szansę dla tej pozycji (model na świeżych świecach coina)
+    // i decyduje: trzymać jeszcze jeden horyzont (gdy model nadal daje zielony scenariusz w tę samą stronę) albo zamknąć.
+    // Decyzja i liczby idą na prywatny Telegram Pawła (TELEGRAM_ADMIN_CHAT_ID). Przedłużenie tylko raz na pozycję.
+    if (done && done[1] === 'czas minął' && ACCOUNTS[key].copy && ACCOUNTS[key].trail) {
+      const dec = holdDecision(key, p, res, now);
+      if (dec.hold) { p.end = now + H_MS[p.iv]; p.extended = 1; p.holdInfo = dec; done = null; st.log.unshift(`${stamp(now)} ${p.base} ${p.side}: czas minął – bot TRZYMA dalej (szansa ${dec.pct}%, do ${stamp(p.end)})`); }
+      else { done = [...done.slice(0, 3), { ...(done[3] || {}), holdInfo: dec }]; }
+      ADMIN_MSGS.push(holdMsg(key, p, dec));
+    }
     if (done) {
       const exit = fill(done[0], p.side, false), fees = (p.entry + exit) * p.qty * BASE.feePct, net = pnl(p, exit) - fees;
       st.balance += net;
@@ -1028,6 +1037,7 @@ async function main() {
   state.updatedAt = now;
   saveState(path.join(OUT_DIR, 'bot.json'), state);
   await sendTelegram(buildNotice(state, logLen, now));
+  await sendAdmin();
   await sendCharts();
 }
 // podpis pod wykresem: poziom wybicia tylko dla konta I (konta-kopie F/H go nie mają)
@@ -1081,6 +1091,39 @@ function buildNotice(state, logLen, now) {
   const hhmm = new Date(now).toLocaleTimeString('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' });
   return `🤖 TradingJam bot (na sucho) · ${hhmm}\n\n${out.join('\n')}\n\nSalda: ${bal}`.slice(0, 4000);
 }
+// ---------- decyzja „trzymać czy zamknąć” na koniec czasu ----------
+const ADMIN_MSGS = [];
+const IV_TXT = { '1h': '24 godz.', '4h': '3 dni', '7dd': '7 dni', '1d': '14 dni' };
+function holdDecision(key, p, res, now) {
+  const L = p.side === 'LONG', px = p.lastClose, rd = p.rDist || Math.abs(p.entry - p.stop);
+  const rNow = rd ? +(((L ? px - p.entry : p.entry - px) / rd)).toFixed(2) : 0;
+  const rBest = rd && p.best ? +(((L ? p.best - p.entry : p.entry - p.best) / rd)).toFixed(2) : rNow;
+  const base = { rNow, rBest, at: now, price: px };
+  if (p.extended) return { ...base, hold: false, why: 'pozycja była już raz przedłużona – zamknięcie' };
+  const coin = (res.coins || []).find(c => E.cleanBase(c.base) === E.cleanBase(p.base) && c.res && c.res[p.iv] && !c.res[p.iv].error);
+  if (!coin) return { ...base, hold: false, why: 'brak świeżej analizy coina w skanie – zamknięcie' };
+  let r = null; try { r = E.rankTop([coin], p.iv, p.side.toLowerCase(), 1, 'big')[0] || null; } catch (e) { r = null; }
+  if (!r || !r.d || r.d.p === null) return { ...base, hold: false, why: 'model nie widzi już scenariusza w tę stronę – zamknięcie' };
+  const pct = +(r.d.p * 100).toFixed(0), lift = r.lift !== undefined ? +(r.lift * 100).toFixed(0) : null;
+  const hold = r.tier === 0 && r.d.dir === p.side;
+  return { ...base, pct, lift, tier: r.tier, hold,
+    why: hold ? `model na świeżych świecach nadal daje ${p.side} – ${pct}% przy progu 33%${lift !== null ? `, przewaga +${lift} pkt nad średnią coina` : ''}`
+              : `szansa ${p.side} spadła do ${pct}%${r.tier !== 0 ? ' – poniżej progu przewagi' : ''} – zamknięcie` };
+}
+function holdMsg(key, p, d) {
+  const usd = v => `${v >= 0 ? '+' : '−'}${Math.abs(v * p.risk).toFixed(2)} $`;
+  return [`⏱ ${key} · ${p.base} ${p.side} (${IV_TXT[p.iv] || p.iv}) – koniec czasu`,
+    `Teraz: ${d.rNow >= 0 ? '+' : ''}${d.rNow}R (${usd(d.rNow)}) · najlepiej było ${d.rBest >= 0 ? '+' : ''}${d.rBest}R`,
+    d.pct !== undefined ? `Szansa liczona teraz: ${d.pct}% (próg 33%)` : null,
+    `Decyzja: ${d.hold ? `TRZYMAM jeszcze ${IV_TXT[p.iv] || ''}, stop dalej idzie za ceną` : 'ZAMYKAM'} – ${d.why}`].filter(Boolean).join('\n');
+}
+async function sendAdmin() {
+  const token = process.env.TELEGRAM_TOKEN, chat = process.env.TELEGRAM_ADMIN_CHAT_ID;
+  if (!ADMIN_MSGS.length) return;
+  if (!token || !chat) { console.log('Decyzje trzymać/zamknąć: brak TELEGRAM_ADMIN_CHAT_ID – tylko w dzienniku'); return; }
+  const text = (`🤖 Decyzje botów (na sucho)\n\n` + ADMIN_MSGS.join('\n\n')).slice(0, 4000);
+  try { const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }) }); console.log('Telegram (prywatny):', r.ok ? 'wysłano' : 'błąd ' + r.status); } catch (e) { console.log('Telegram (prywatny): nie udało się'); }
+}
 async function sendTelegram(text) {
   const token = process.env.TELEGRAM_TOKEN, chat = process.env.TELEGRAM_CHAT_ID, chatEn = process.env.TELEGRAM_CHAT_ID_EN;
   if (!text || !token || !chat) return;
@@ -1094,4 +1137,4 @@ async function sendTelegram(text) {
 }
 
 if (require.main === module) main().catch(e => { console.error('Bot – błąd:', e.message); process.exit(1); });
-module.exports = { simPath, varStats, entryStory, lossStory, indAt, ACTIVE, levelNearTarget, traderConfirm, ACCOUNTS, chartCaption, _queueChart: (...a) => queueChart(...a), _PHOTOS: PHOTOS, traderScore, traderCandidates, buildNotice, indSignal, limitFill, copyCandidates, observeCheck, settle, mergeBars, loadState, saveState, validateState, runAccount, rejectEntry, dayKey, openRisk, BASE, H_MS };
+module.exports = { holdDecision, holdMsg, simPath, varStats, entryStory, lossStory, indAt, ACTIVE, levelNearTarget, traderConfirm, ACCOUNTS, chartCaption, _queueChart: (...a) => queueChart(...a), _PHOTOS: PHOTOS, traderScore, traderCandidates, buildNotice, indSignal, limitFill, copyCandidates, observeCheck, settle, mergeBars, loadState, saveState, validateState, runAccount, rejectEntry, dayKey, openRisk, BASE, H_MS };
