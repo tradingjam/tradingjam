@@ -828,5 +828,19 @@
  "● W grze teraz (": "● 正在进行（",
  "📈 CIĄGNIE ZYSK": "📈 追踪利润中",
  "● W GRZE": "● 进行中",
- "Historia dopiero się zbiera": "历史数据仍在积累中"
+ "Historia dopiero się zbiera": "历史数据仍在积累中",
+ "⏱ Uciąć czy trzymać?": "⏱ 平仓还是持有？",
+ "Scenariusze zamknięte po czasie (": "按时间平仓的情景（",
+ ") sprawdzamy dalej: co by było, gdyby trzymać pozycję 2× dłużej (ten sam stop i ciągnięcie zysku).": "）会继续跟踪：如果持仓时间延长 2 倍会怎样（相同止损和追踪利润）。",
+ "Lepiej było uciąć: ": "平仓更好：",
+ " · lepiej było trzymać: ": " · 持有更好：",
+ "Dłuższe trzymanie dałoby łącznie +": "持有更久总共会多 +",
+ " $ więcej": " $",
+ "Ucięcie oszczędziło łącznie ": "平仓共节省了 ",
+ "Pierwsze porównania pojawią się, gdy minie dodatkowy czas.": "额外时间过去后将显示首批比较。",
+ "trzymanie dłużej: ": "持有更久：",
+ "brak danych do porównania": "无数据可比较",
+ "⏱ sprawdzamy, co by było dalej": "⏱ 正在检查之后会怎样",
+ "lepiej trzymać": "持有更好",
+ "dobrze ucięte": "平仓正确"
 }

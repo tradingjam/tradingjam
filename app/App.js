@@ -1272,6 +1272,9 @@ function Results() {
   const openT = dh.filter(p => p.iv === iv && p.rt === undefined && !p.noData).sort((a, b) => b.t - a.t);
   const tsx = { n: closedT.length, win: closedT.filter(p => p.rt > 0).length, loss: closedT.filter(p => p.rt <= 0).length };
   const tMoney = closedT.reduce((q, p) => q + p.rt, 0) * 10;
+  // 16.12.2026: sprawozdanie „uciąć czy trzymać?” dla scenariuszy zamkniętych po czasie
+  const timeT = closedT.filter(p => p.rtHow === 'time'), holdT = timeT.filter(p => typeof p.rtx === 'number');
+  const holdBetter = holdT.filter(p => p.rtx > p.rt).length, holdDiff = holdT.reduce((q, p) => q + (p.rtx - p.rt), 0) * 10;
   const curve = (() => { let c = 0; return [0, ...closedT.slice().reverse().map(p => (c += p.rt * 10))]; })();
   return (
     <View style={{ marginTop: 12 }}>
@@ -1312,6 +1315,18 @@ function Results() {
         </View>
       ))}
       <WhyStats items={closed} />
+      {timeT.length ? (
+        <View style={[s.card, { marginTop: 12, borderWidth: 1, borderColor: C.violet + '66', backgroundColor: C.violet + '12' }]}>
+          <Text style={{ color: C.text, fontWeight: '800', fontSize: 15 }}>⏱ Uciąć czy trzymać?</Text>
+          <Text style={s.small}>Scenariusze zamknięte po czasie ({timeT.length}) sprawdzamy dalej: co by było, gdyby trzymać pozycję 2× dłużej (ten sam stop i ciągnięcie zysku).</Text>
+          {holdT.length ? (
+            <>
+              <Text style={[s.li, { marginTop: 6 }]}>Lepiej było uciąć: {holdT.length - holdBetter} · lepiej było trzymać: {holdBetter}</Text>
+              <Text style={{ color: holdDiff > 0 ? C.up : C.down, fontWeight: '800' }}>{holdDiff > 0 ? `Dłuższe trzymanie dałoby łącznie +${holdDiff.toFixed(0)} $ więcej` : `Ucięcie oszczędziło łącznie ${Math.abs(holdDiff).toFixed(0)} $`}</Text>
+            </>
+          ) : <Text style={[s.small, { marginTop: 6 }]}>Pierwsze porównania pojawią się, gdy minie dodatkowy czas.</Text>}
+        </View>
+      ) : null}
       {closedT.length ? <Text style={s.h3}>Ostatnio rozliczone</Text> : null}
       {closedT.slice(0, 40).map(p => { const hasWhy = Array.isArray(p.why) && p.why.length && p.rt <= 0, isOpen = whyOpen === p.id; return (
         <TouchableOpacity key={p.id} activeOpacity={hasWhy ? 0.7 : 1} disabled={!hasWhy} onPress={() => setWhyOpen(isOpen ? null : p.id)} style={resCard(p.rt > 0 ? C.up : p.rt < 0 ? C.down : C.side)}>
@@ -1325,6 +1340,7 @@ function Results() {
               <Text style={{ color: p.rt > 0 ? C.up : p.rt < 0 ? C.down : C.mute, fontWeight: '900', fontSize: 16 }}>{p.rt >= 0 ? '+' : '−'}{Math.abs(p.rt * 10).toFixed(2)} $</Text>
             </View>
             <Text style={s.meta}>{p.rtHow === 'trail' ? '✓ ciągnięty zysk' : p.rtHow === 'time' ? 'czas minął' : '✗ stop'} · {p.rt >= 0 ? '+' : ''}{p.rt}R</Text>
+            {p.rtHow === 'time' ? <Text style={[s.meta, { color: typeof p.rtx === 'number' ? (p.rtx > p.rt ? C.up : C.violet) : C.mute }]}>{typeof p.rtx === 'number' ? `trzymanie dłużej: ${p.rtx >= 0 ? '+' : '−'}${Math.abs(p.rtx * 10).toFixed(2)} $ → ${p.rtx > p.rt ? 'lepiej trzymać' : 'dobrze ucięte'}` : p.rtx === null ? 'brak danych do porównania' : '⏱ sprawdzamy, co by było dalej'}</Text> : null}
           </View>
           {hasWhy && isOpen ? (
             <View style={{ width: '100%', backgroundColor: C.card2, borderRadius: 14, padding: 12, marginTop: 8 }}>

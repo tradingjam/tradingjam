@@ -828,5 +828,19 @@
  "● W grze teraz (": "● अभी चल रहे (",
  "📈 CIĄGNIE ZYSK": "📈 मुनाफ़ा ट्रेल हो रहा",
  "● W GRZE": "● चल रहा",
- "Historia dopiero się zbiera": "इतिहास अभी बन रहा है"
+ "Historia dopiero się zbiera": "इतिहास अभी बन रहा है",
+ "⏱ Uciąć czy trzymać?": "⏱ काटें या रखें?",
+ "Scenariusze zamknięte po czasie (": "समय पर बंद परिदृश्य (",
+ ") sprawdzamy dalej: co by było, gdyby trzymać pozycję 2× dłużej (ten sam stop i ciągnięcie zysku).": ") आगे जाँचे जाते हैं: अगर पोज़िशन 2× ज़्यादा रखी जाती तो क्या होता (वही स्टॉप और प्रॉफिट ट्रेलिंग)।",
+ "Lepiej było uciąć: ": "काटना बेहतर था: ",
+ " · lepiej było trzymać: ": " · रखना बेहतर था: ",
+ "Dłuższe trzymanie dałoby łącznie +": "ज़्यादा देर रखने से कुल +",
+ " $ więcej": " $ ज़्यादा मिलते",
+ "Ucięcie oszczędziło łącznie ": "काटने से कुल बचत: ",
+ "Pierwsze porównania pojawią się, gdy minie dodatkowy czas.": "अतिरिक्त समय बीतने पर पहली तुलना दिखेगी।",
+ "trzymanie dłużej: ": "ज़्यादा देर रखना: ",
+ "brak danych do porównania": "तुलना के लिए डेटा नहीं",
+ "⏱ sprawdzamy, co by było dalej": "⏱ जाँच रहे हैं आगे क्या होता",
+ "lepiej trzymać": "रखना बेहतर",
+ "dobrze ucięte": "काटना सही था"
 }

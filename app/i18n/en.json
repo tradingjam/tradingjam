@@ -828,5 +828,19 @@
  "● W grze teraz (": "● In play now (",
  "📈 CIĄGNIE ZYSK": "📈 TRAILING PROFIT",
  "● W GRZE": "● IN PLAY",
- "Historia dopiero się zbiera": "History is still building up"
+ "Historia dopiero się zbiera": "History is still building up",
+ "⏱ Uciąć czy trzymać?": "⏱ Cut or hold?",
+ "Scenariusze zamknięte po czasie (": "Scenarios closed on time (",
+ ") sprawdzamy dalej: co by było, gdyby trzymać pozycję 2× dłużej (ten sam stop i ciągnięcie zysku).": ") are tracked further: what would have happened if the position were held 2× longer (same stop and trailing profit).",
+ "Lepiej było uciąć: ": "Better to cut: ",
+ " · lepiej było trzymać: ": " · better to hold: ",
+ "Dłuższe trzymanie dałoby łącznie +": "Holding longer would have given +",
+ " $ więcej": " $ more in total",
+ "Ucięcie oszczędziło łącznie ": "Cutting saved a total of ",
+ "Pierwsze porównania pojawią się, gdy minie dodatkowy czas.": "The first comparisons will appear once the extra time has passed.",
+ "trzymanie dłużej: ": "holding longer: ",
+ "brak danych do porównania": "no data to compare",
+ "⏱ sprawdzamy, co by było dalej": "⏱ checking what would have happened",
+ "lepiej trzymać": "better to hold",
+ "dobrze ucięte": "right to cut"
 }

@@ -687,9 +687,9 @@ function resolvePick(pk, path, now = Date.now()) {
 // Ten sam scenariusz rozegrany „z ciągnięciem zysku” (jak boty): wejście po cenie z zapisu, ten sam stop,
 // po dojściu do celu stop idzie 1R za najlepszą ceną, pozycja trwa najwyżej 2× dłużej niż scenariusz.
 // Wynik w polach rt (R), rtAt (czas zamknięcia), rtHow. Nie zmienia r ani status (wynik aplikacji liczony jak dotąd).
-function resolveTrail(pk, path, now = Date.now()) {
+function resolveTrail(pk, path, now = Date.now(), mult = 2) {
   if (!pk || pk.rt !== undefined || pk.noData || !path || !path.t || !(pk.price > 0) || !(pk.stop > 0)) return pk;
-  const long = pk.dir === 'LONG', B = 36e5, rd = Math.abs(pk.price - pk.stop), end = pk.t + 2 * (pk.end - pk.t);
+  const long = pk.dir === 'LONG', B = 36e5, rd = Math.abs(pk.price - pk.stop), end = pk.t + mult * (pk.end - pk.t);
   let stop = pk.stop, best = pk.price, trailing = false, last = null;
   for (let i = 0; i < path.t.length; i++) {
     const t = path.t[i];
@@ -710,6 +710,15 @@ function resolveTrail(pk, path, now = Date.now()) {
   const lastT = path.t.length ? path.t[path.t.length - 1] : 0;
   if (now >= end && lastT + B >= end && last !== null) { const px = path.c[last]; return { ...pk, rt: +((long ? px - pk.price : pk.price - px) / rd).toFixed(2), rtAt: end, rtHow: 'time' }; }
   if (now > end + 3 * 864e5) return { ...pk, rt: null, rtAt: end, rtHow: 'nodata' };
+  return pk;
+}
+// 16.12.2026 (prośba Pawła): sprawozdanie przy ucięciu po czasie – co by było, gdyby trzymać pozycję 2× dłużej
+// (ten sam stop i ciągnięcie zysku, limit 4× horyzont zamiast 2×). rtx = wynik w R przy dłuższym trzymaniu.
+function resolveHold(pk, path, now = Date.now()) {
+  if (!pk || pk.rtHow !== 'time' || pk.rtx !== undefined) return pk;
+  const r = resolveTrail({ ...pk, rt: undefined, rtAt: undefined, rtHow: undefined }, path, now, 4);
+  if (typeof r.rt === 'number') return { ...pk, rtx: r.rt, rtxAt: r.rtAt, rtxHow: r.rtHow };
+  if (now > pk.t + 4 * (pk.end - pk.t) + 3 * 864e5) return { ...pk, rtx: null };
   return pk;
 }
 // Jeden scenariusz na coin + kierunek + horyzont w oknie horyzontu (pierwszy wpis) – bez tego ten sam
@@ -834,4 +843,4 @@ function patternsAt(k, i0, atr) {
   return { top: find(true), bot: find(false), eng };
 }
 
-module.exports = { patternsAt, lossWhy, resolveTrail, trailStats, RULES2_T, rules2Fail, btcTrendOf, trendSignal, TREND_SIG, HOW_P, tightStop, MIN_STOP_PCT, withDailyExt, extCtx, evOf, RW_OF, UNPROVEN_IV, dedupeHistory, _internal, historyBreakdown, btcContext, HORIZON_MS, resolvePick, historyStats, rankReason, liftOf, LOW_QV, isIlliquid, REGIME_X, FACTORS, BIG, MODE_BE, MODE_RR, verdict, ALT_CFG, MIN_DAILY, EXTREME_PCT, isExtreme, weakWhy, SAFE, BREAK_EVEN, CATS, catOf, cleanBase, CFG, HISTORY, VALID_N, EDGE_MIN, parseKlines, analyze, reasons, compact, dirOf, rankTop };
+module.exports = { patternsAt, lossWhy, resolveTrail, resolveHold, trailStats, RULES2_T, rules2Fail, btcTrendOf, trendSignal, TREND_SIG, HOW_P, tightStop, MIN_STOP_PCT, withDailyExt, extCtx, evOf, RW_OF, UNPROVEN_IV, dedupeHistory, _internal, historyBreakdown, btcContext, HORIZON_MS, resolvePick, historyStats, rankReason, liftOf, LOW_QV, isIlliquid, REGIME_X, FACTORS, BIG, MODE_BE, MODE_RR, verdict, ALT_CFG, MIN_DAILY, EXTREME_PCT, isExtreme, weakWhy, SAFE, BREAK_EVEN, CATS, catOf, cleanBase, CFG, HISTORY, VALID_N, EDGE_MIN, parseKlines, analyze, reasons, compact, dirOf, rankTop };

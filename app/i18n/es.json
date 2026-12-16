@@ -828,5 +828,19 @@
  "● W grze teraz (": "● En juego ahora (",
  "📈 CIĄGNIE ZYSK": "📈 SIGUE EL BENEFICIO",
  "● W GRZE": "● EN JUEGO",
- "Historia dopiero się zbiera": "El historial aún se está formando"
+ "Historia dopiero się zbiera": "El historial aún se está formando",
+ "⏱ Uciąć czy trzymać?": "⏱ ¿Cortar o mantener?",
+ "Scenariusze zamknięte po czasie (": "Escenarios cerrados por tiempo (",
+ ") sprawdzamy dalej: co by było, gdyby trzymać pozycję 2× dłużej (ten sam stop i ciągnięcie zysku).": ") se siguen comprobando: qué habría pasado si la posición se mantuviera 2× más (mismo stop y seguimiento del beneficio).",
+ "Lepiej było uciąć: ": "Mejor cortar: ",
+ " · lepiej było trzymać: ": " · mejor mantener: ",
+ "Dłuższe trzymanie dałoby łącznie +": "Mantener más habría dado +",
+ " $ więcej": " $ más en total",
+ "Ucięcie oszczędziło łącznie ": "Cortar ahorró en total ",
+ "Pierwsze porównania pojawią się, gdy minie dodatkowy czas.": "Las primeras comparaciones aparecerán cuando pase el tiempo adicional.",
+ "trzymanie dłużej: ": "mantener más: ",
+ "brak danych do porównania": "sin datos para comparar",
+ "⏱ sprawdzamy, co by było dalej": "⏱ comprobando qué habría pasado",
+ "lepiej trzymać": "mejor mantener",
+ "dobrze ucięte": "bien cortado"
 }

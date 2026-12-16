@@ -155,7 +155,7 @@ async function main() {
   } catch (e) { errors.push('Historia 3 dni (test): ' + e.message); history3d = []; }
   // świece potrzebne też do wersji „z ciągnięciem zysku” (rt), dopóki nie jest policzona
   const needWhy = p => (p.status === 'loss' || (p.status === 'expired' && !(p.r > 0))) && p.why === undefined && !p.noData;
-  const needPath = p => p.status === 'open' || (p.rt === undefined && !p.noData) || needWhy(p);
+  const needPath = p => p.status === 'open' || (p.rt === undefined && !p.noData) || needWhy(p) || (p.rtHow === 'time' && p.rtx === undefined);
   const pathKeys = new Set([...history, ...history2, ...history2s, ...history3d].filter(needPath).map(p => p.ex + p.sym));
   const paths = new Map();
   console.log(`Historia: ${history.length} wpisów, otwartych ${pathKeys.size} coinów`);
@@ -186,6 +186,7 @@ async function main() {
   }
   const settle = h => h.map(p => (p.status === 'open' ? E.resolvePick(p, paths.get(p.ex + p.sym), now) : p))
     .map(p => (p.rt === undefined ? E.resolveTrail(p, paths.get(p.ex + p.sym), now) : p))
+    .map(p => (p.rtHow === 'time' && p.rtx === undefined ? E.resolveHold(p, paths.get(p.ex + p.sym), now) : p))
     // Zbyt stare otwarte (brak danych > 3 dni po końcu) – zamykamy bez wyniku
     .map(p => (p.status === 'open' && now > p.end + 3 * 864e5 ? { ...p, status: 'expired', closedAt: p.end, r: 0, noData: true } : p));
   // 15.12.2026 (decyzja Pawła): w aplikacji jedne zasady – te, które najlepiej wypadły na żywo (reguły sprzed 9.12).
