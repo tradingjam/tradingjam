@@ -47,7 +47,7 @@ const ACCOUNTS = {
   // 1.12.2026: zostają 3 boty z tą samą strategią (wnioski z backtestów i transakcji kont A–I), każdy na innej giełdzie.
   // Zielone scenariusze z aplikacji (24 godz. i 3 dni, nowy model z pamięcią 1200 świec), wejście od razu (scenariusz z tej samej giełdy:
   // zlecenie z limitem po cenie z aplikacji), ryzyko 1%, stop stały, po celu ciągnięcie zysku (stop 1R za ceną, do 2× czasu), filtr podwójnego dołka (24 godz.).
-  X: { name: 'BingX – kopia aplikacji + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (24 godz. i 3 dni) po cenach BingX. Wejście bliżej stopu: scenariusze 3-dniowe zleceniem z limitem w połowie drogi do stopu (ważne 24 godz.), scenariusze 24 godz. zleceniem na dołku/szczycie z ostatnich 12 godz., jeśli leży między ceną a stopem (cel 2:1 od nowego wejścia, ważne 6 godz.), inaczej od razu. Po dojściu do celu stop idzie 1R za ceną (pozycja do 2× dłużej). Pomija scenariusze 24 godz. z celem przy podwójnym dołku/szczycie. Ryzyko 1% na pozycję, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, lvlFilter: true, pull: true },
+  X: { name: 'BingX – kopia aplikacji + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (24 godz. i 3 dni) po cenach BingX. Wejście bliżej stopu: scenariusze 3-dniowe zleceniem z limitem w połowie drogi do stopu (ważne 24 godz.), scenariusze 24 godz. zleceniem na dołku/szczycie z ostatnich 12 godz., jeśli leży między ceną a stopem (cel 2:1 od nowego wejścia, ważne 6 godz.), inaczej od razu. Po dojściu do celu stop idzie 1R za ceną (pozycja do 2× dłużej). Pomija scenariusze 24 godz. z celem przy podwójnym dołku/szczycie. Ryzyko 1% na pozycję, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 1.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, lvlFilter: true, pull: true, resumeTag: '2026-12-16' },
   A: { off: true, name: 'Duży zysk 2:1', desc: 'Zielone scenariusze w układzie 2:1 (cel 2× dalej niż stop).' },
   B: { off: true, name: 'Częste trafienia 1:1', desc: 'Zielone scenariusze w układzie 1:1, tylko gdy model daje co najmniej 55%.' },
   C: { off: true, name: 'Złoty środek', desc: 'Dla każdego coina bot sam wybiera układ 2:1 albo 1:1 – ten o wyższym oczekiwanym wyniku po kosztach.' },
@@ -882,6 +882,9 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
   const obs = observeCheck(st, equity);
   if (obs && !st.observe) { st.observe = { since: now, reason: obs }; st.log.unshift(`${stamp(now)} TRYB OBSERWACJI: ${obs} – brak nowych wejść do ręcznego wznowienia`); }
   if (st.observe && process.env.BOT_RESUME === '1') { st.log.unshift(`${stamp(now)} wznowiono handel (ręcznie)`); st.observe = null; st.peakEquity = equity; }
+  // jednorazowe wznowienie z kodu (resumeTag w ACCOUNTS) – na prośbę Pawła
+  const RT = ACCOUNTS[key] && ACCOUNTS[key].resumeTag;
+  if (RT && st.resumedTag !== RT) { st.resumedTag = RT; if (st.observe) { st.log.unshift(`${stamp(now)} wznowiono handel (decyzja Pawła ${RT})`); st.observe = null; st.peakEquity = equity; } }
   // 3. wejścia (z zapisem powodów odrzucenia)
   let opened = 0; const resAge = now - Date.parse(res.generatedAt || 0); const rej = {};
   const skip = r => { rej[r] = (rej[r] || 0) + 1; };
