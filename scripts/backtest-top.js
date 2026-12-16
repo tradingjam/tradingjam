@@ -273,6 +273,19 @@ function tradeSim(k, i, atr, lev, long, H, trail) {
   if (R === null) { j = maxJ; R = (long ? k.c[j] - e : e - k.c[j]) / st; }
   return { R: R - 0.002 * e / st, bars: j - i, stopFrac: st / e };
 }
+// 16.12.2026 (prośba Pawła): ciągnięcie zysku, a na koniec czasu (2H) decyzja: jeśli model w tej świecy nadal daje
+// zielony scenariusz w tę samą stronę (isGreen), trzymamy jeszcze H świec (raz); inaczej zamykamy. extend=true: zawsze trzymaj dłużej.
+function holdSim(k, i, atr, lev, long, H, isGreen, extend) {
+  const n = k.c.length, e = k.c[i], st = lev[1] * atr, tg = lev[0] * atr; let stop = long ? e - st : e + st;
+  const target = long ? e + tg : e - tg; let best = e, j, R = null, maxJ = Math.min(n - 1, i + 2 * H), held = 0;
+  for (j = i + 1; j <= maxJ; j++) {
+    if (long ? k.l[j] <= stop : k.h[j] >= stop) { R = ((long ? Math.min(stop, k.o[j]) - e : e - Math.max(stop, k.o[j]))) / st; break; }
+    best = long ? Math.max(best, k.h[j]) : Math.min(best, k.l[j]); if (long ? best >= target : best <= target) { const ns = long ? best - st : best + st; if (long ? ns > stop : ns < stop) stop = ns; }
+    if (j === maxJ && !held && j === i + 2 * H && (extend || isGreen(j))) { held = 1; maxJ = Math.min(n - 1, i + 3 * H); }
+  }
+  if (R === null) { j = Math.min(j, maxJ); R = (long ? k.c[j] - e : e - k.c[j]) / st; }
+  return { R: R - 0.002 * e / st, bars: j - i, held };
+}
 // Wejście zleceniem z limitem bliżej stopu: limit w odległości frac × (wejście–stop) od ceny sygnału, ważny W świec.
 // Stop bez zmian (ryzyko w R liczone od nowego, mniejszego dystansu). keepRR: cel przesunięty tak, by układ został 2:1; inaczej cel bez zmian (lepszy układ).
 // sup: limit na najniższym dołku (LONG) / najwyższym szczycie (SHORT) z ostatnich 12 świec, jeśli leży między wejściem a stopem; inaczej wejście od razu.
@@ -523,6 +536,10 @@ async function worker() {
           const cf = {}; for (const rule of ['break']) { const c = confirmSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, rule); cf[rule] = c ? [c.R, k.t[Math.min(r.i + c.bars, n - 1)] + STEP] : null; }
           for (const [nm, em, tr, sw] of [['tr2', 'now', null], ['tTr1', 'now', 'r1'], ['tHalf', 'now', 'half'], ['swPlus', 'now', 'half', 'plus'], ['swReq', 'now', 'half', 'req'], ['swReqV', 'now', 'half', 'reqV'], ['swBlock', 'now', 'half', 'block']]) { const c = traderSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, IA, 2, em, 6, tr, sw || null); cf[nm] = c ? [c.R, k.t[Math.min(r.i + c.bars, n - 1)] + STEP] : null; }
           for (const [nm, w, md] of [['eCut3', 3, 'cut'], ['eCut6', 6, 'cut'], ['eBe3', 3, 'be']]) { const c = earlySim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, IA, 2, w, md); cf[nm] = c ? [c.R, k.t[Math.min(r.i + c.bars, n - 1)] + STEP] : null; }
+          { const lm = LM[side], LIFT = +(process.env.FH_LIFT || 0.08), green = j => { const v = lm.get(j); return v !== undefined && v >= LIFT; };
+            for (const [m, nm] of [[1, ''], [1.5, '15']]) { const L2 = [LEV[0], LEV[1] * m];
+              const hd = holdSim(k, r.i, rw.atr * SCALE, L2, side === 'L', H, green, false), hx = holdSim(k, r.i, rw.atr * SCALE, L2, side === 'L', H, green, true);
+              cf['Hh' + nm] = [hd.R, k.t[Math.min(r.i + hd.bars, n - 1)] + STEP]; cf['Hx' + nm] = [hx.R, k.t[Math.min(r.i + hx.bars, n - 1)] + STEP]; if (hd.held) cf['held' + nm] = 1; } }
           for (const m of [1.25, 1.5, 2]) { const L2 = [LEV[0], LEV[1] * m]; const nm = String(m).replace('.', '');
             const fa = tradeSim(k, r.i, rw.atr * SCALE, L2, side === 'L', H, false), fb = tradeSim(k, r.i, rw.atr * SCALE, L2, side === 'L', H, true);
             cf['F' + nm] = fa ? [fa.R, k.t[Math.min(r.i + fa.bars, n - 1)] + STEP] : null; cf['H' + nm] = fb ? [fb.R, k.t[Math.min(r.i + fb.bars, n - 1)] + STEP] : null; }
@@ -945,6 +962,17 @@ async function main() {
         const w = (ex + f + '+SL').replace('|+', '|'); const r = fhSim(picks, w, a, b, 0, 0); if (!r) continue;
         console.log(`STOP ${lbl.padEnd(10)} ${exn.padEnd(28)} ${dn.padEnd(13)} z poślizgiem: ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · suma ${(r.avR * r.n) >= 0 ? '+' : ''}${(r.avR * r.n).toFixed(1)}R · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · maks. spadek ${r.dd.toFixed(1)}%`);
       }
+    }
+    // ---- 16.12.2026: koniec czasu – trzymać czy zamknąć (decyzja na podstawie świeżej szansy modelu) ----
+    if (process.env.SECTION === 'HOLD') {
+      const EXH = [['H|', 'jak teraz: zamknięcie po czasie, stop 1×'], ['Hh|', 'decyzja modelu, stop 1×'], ['Hx|', 'zawsze trzymaj dłużej, stop 1×'], ['H15|', 'jak teraz: zamknięcie, stop 1,5×'], ['Hh15|', 'decyzja modelu, stop 1,5×'], ['Hx15|', 'zawsze trzymaj dłużej, stop 1,5×']];
+      for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [ex, exn] of EXH) {
+        const r = fhSim(picks, (ex + '+SL').replace('|+', '|'), a, b, 0, 0); if (!r) continue;
+        console.log(`HOLD ${lbl.padEnd(10)} ${exn.padEnd(40)} ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · suma ${(r.avR * r.n) >= 0 ? '+' : ''}${(r.avR * r.n).toFixed(1)}R · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · maks. spadek ${r.dd.toFixed(1)}%`);
+      }
+      const inR = picks.filter(x => x.t >= from && x.t < to && x.cf);
+      console.log(`HOLD przedłużone przez model: stop 1× ${inR.filter(x => x.cf.held).length}, stop 1,5× ${inR.filter(x => x.cf.held15).length} z ${inR.length} scenariuszy w puli`);
+      return;
     }
     if (process.env.SECTION === 'D24') return;
     console.log(`\n=== pula: przewaga ≥ ${liftMin}, TOP ${TOPN} · F (kopia aplikacji 2:1) vs H (kopia + ciągnięcie zysku) · horyzont ${IV} · ${coins.length} coinów · ${picks.length} zielonych scenariuszy ===`);
