@@ -875,7 +875,7 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
       const exit = fill(done[0], p.side, false), fees = (p.entry + exit) * p.qty * BASE.feePct, net = pnl(p, exit) - fees;
       st.balance += net;
       st.closed.unshift({ ...p, exit, closedAt: done[2], reason: done[1], net: +net.toFixed(4), fees: +fees.toFixed(4), r: +(net / p.risk).toFixed(2), method: BASE.method, ...(done[3] || {}) });
-      st.log.unshift(`${stamp(Math.min(done[2], now))} zamknięto ${p.base} ${p.side} (${done[1]}) ${net >= 0 ? '+' : ''}${net.toFixed(2)} USDT`);
+      st.log.unshift(`${stamp(Math.min(done[2], now))} zamknięto ${p.base} ${p.side} (${done[1]}) ${net >= 0 ? '+' : ''}${net.toFixed(2)} USDT${closeStory(p, exit, done[1], net)}`);
       st.positions = st.positions.filter(x => x !== p);
       if (net < 0 && STORY_NAME[key]) await lossChart(key, st.closed[0], res);
     }
@@ -1078,7 +1078,7 @@ async function sendCharts() {
 
 // ---------- powiadomienia na Telegram (tylko gdy coś się wydarzyło) ----------
 // sekrety TELEGRAM_TOKEN i TELEGRAM_CHAT_ID ustawia właściciel w GitHubie; bez nich nic nie jest wysyłane
-const NOTICE_ICON = l => / otwarto .* LONG/.test(l) ? '🟢' : / otwarto .* SHORT/.test(l) ? '🔴' : / zamknięto .* \+/.test(l) ? '✅' : / zamknięto /.test(l) ? '❌'
+const NOTICE_ICON = l => / otwarto .* LONG/.test(l) ? '🟢' : / otwarto .* SHORT/.test(l) ? '🔴' : / zamknięto [^—]*\) \+/.test(l) ? '✅' : / zamknięto /.test(l) ? '❌'
   : /zlecenie z limitem .* po .* \(cena teraz/.test(l) ? '⏳' : /wygasło|pominięte/.test(l) ? '⌛' : /pominięto/.test(l) ? '⚪' : /obserwuje|czeka na wybicie/.test(l) ? '👀' : '⚠️';
 function buildNotice(state, logLen, now) {
   const out = [];
@@ -1090,6 +1090,22 @@ function buildNotice(state, logLen, now) {
   const bal = Object.entries(state.accounts).map(([k, a]) => `${k} ${a.balance.toFixed(0)}`).join(' · ');
   const hhmm = new Date(now).toLocaleTimeString('pl-PL', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' });
   return `🤖 TradingJam bot (na sucho) · ${hhmm}\n\n${out.join('\n')}\n\nSalda: ${bal}`.slice(0, 4000);
+}
+// 16.12.2026 (prośba Pawła): przy każdym zamknięciu dokładnie, co się wydarzyło – wejście, cel, najdalszy ruch i wynik w R
+function closeStory(p, exit, how, net) {
+  try {
+    const L = p.side === 'LONG', rd = p.rDist || Math.abs(p.entry - (p.stop0 || p.stop)); if (!(rd > 0)) return '';
+    const R = v => (L ? v - p.entry : p.entry - v) / rd, f = v => `${v >= 0 ? '+' : ''}${v.toFixed(2)}R`, pr = v => (+v.toPrecision(5)).toString();
+    const rT = R(p.target), rB = p.best ? R(p.best) : null, rE = p.risk ? net / p.risk : R(exit);
+    const hz = { '1h': '24 godz.', '4h': '3 dni', '7dd': '7 dni', '1d': '14 dni' }[p.iv] || p.iv || '';
+    let why;
+    if (/ciągnięty/.test(how)) why = `cena doszła do celu (${f(rT)}), najdalej ${f(rB ?? rT)}, potem zawróciła i stop idący 1R za najlepszą ceną zamknął pozycję`;
+    else if (/^stop/.test(how)) why = `cena doszła do stopu przed celem${rB !== null && rB > 0.05 ? ` (wcześniej najdalej ${f(rB)} w stronę celu)` : ''}`;
+    else if (/cel/.test(how)) why = `cena doszła do celu ${f(rT)}`;
+    else if (/czas/.test(how)) why = `w czasie scenariusza cena nie doszła ani do stopu, ani${rB !== null && rB >= rT ? ' (po celu) do ciągniętego stopu' : ' do celu'}${rB !== null ? ` (najdalej ${f(rB)})` : ''} – zamknięcie po cenie rynkowej`;
+    else why = how;
+    return ` — ${hz}: wejście ${pr(p.entry)} → wyjście ${pr(exit)}, cel ${pr(p.target)} (${f(rT)}); ${why}; wynik ${f(rE)} po kosztach`;
+  } catch (e) { return ''; }
 }
 // ---------- decyzja „trzymać czy zamknąć” na koniec czasu ----------
 const ADMIN_MSGS = [];
@@ -1137,4 +1153,4 @@ async function sendTelegram(text) {
 }
 
 if (require.main === module) main().catch(e => { console.error('Bot – błąd:', e.message); process.exit(1); });
-module.exports = { holdDecision, holdMsg, simPath, varStats, entryStory, lossStory, indAt, ACTIVE, levelNearTarget, traderConfirm, ACCOUNTS, chartCaption, _queueChart: (...a) => queueChart(...a), _PHOTOS: PHOTOS, traderScore, traderCandidates, buildNotice, indSignal, limitFill, copyCandidates, observeCheck, settle, mergeBars, loadState, saveState, validateState, runAccount, rejectEntry, dayKey, openRisk, BASE, H_MS };
+module.exports = { closeStory, holdDecision, holdMsg, simPath, varStats, entryStory, lossStory, indAt, ACTIVE, levelNearTarget, traderConfirm, ACCOUNTS, chartCaption, _queueChart: (...a) => queueChart(...a), _PHOTOS: PHOTOS, traderScore, traderCandidates, buildNotice, indSignal, limitFill, copyCandidates, observeCheck, settle, mergeBars, loadState, saveState, validateState, runAccount, rejectEntry, dayKey, openRisk, BASE, H_MS };

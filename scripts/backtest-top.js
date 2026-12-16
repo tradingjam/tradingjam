@@ -286,6 +286,24 @@ function holdSim(k, i, atr, lev, long, H, isGreen, extend) {
   if (R === null) { j = Math.min(j, maxJ); R = (long ? k.c[j] - e : e - k.c[j]) / st; }
   return { R: R - 0.002 * e / st, bars: j - i, held };
 }
+// 16.12.2026 (HUMA): warianty ciągnięcia po celu. gap = odległość stopu za najlepszą ceną w R (1 = jak teraz, 0.5 = ciaśniej);
+// half = połowa pozycji zamykana na celu, reszta ciągnięta z gap; lock = po celu stop co najmniej na lock R zysku.
+function trailVar(k, i, atr, lev, long, H, gap, half, lock) {
+  const n = k.c.length, e = k.c[i], st = lev[1] * atr, tg = lev[0] * atr; let stop = long ? e - st : e + st;
+  const target = long ? e + tg : e - tg; let best = e, j, R = null, hit = false, part = 0; const maxJ = Math.min(n - 1, i + 2 * H);
+  for (j = i + 1; j <= maxJ; j++) {
+    if (long ? k.l[j] <= stop : k.h[j] >= stop) { const x = (long ? Math.min(stop, k.o[j]) - e : e - Math.max(stop, k.o[j])) / st; R = half && hit ? part + 0.5 * x : x; break; }
+    best = long ? Math.max(best, k.h[j]) : Math.min(best, k.l[j]);
+    if (long ? best >= target : best <= target) {
+      if (!hit) { hit = true; if (half) part = 0.5 * tg / st; }
+      let ns = long ? best - gap * st : best + gap * st;
+      if (lock) ns = long ? Math.max(ns, e + lock * st) : Math.min(ns, e - lock * st);
+      if (long ? ns > stop : ns < stop) stop = ns;
+    }
+  }
+  if (R === null) { j = maxJ; const x = (long ? k.c[j] - e : e - k.c[j]) / st; R = half && hit ? part + 0.5 * x : x; }
+  return { R: R - 0.002 * e / st, bars: j - i };
+}
 // Wejście zleceniem z limitem bliżej stopu: limit w odległości frac × (wejście–stop) od ceny sygnału, ważny W świec.
 // Stop bez zmian (ryzyko w R liczone od nowego, mniejszego dystansu). keepRR: cel przesunięty tak, by układ został 2:1; inaczej cel bez zmian (lepszy układ).
 // sup: limit na najniższym dołku (LONG) / najwyższym szczycie (SHORT) z ostatnich 12 świec, jeśli leży między wejściem a stopem; inaczej wejście od razu.
@@ -536,6 +554,9 @@ async function worker() {
           const cf = {}; for (const rule of ['break']) { const c = confirmSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, rule); cf[rule] = c ? [c.R, k.t[Math.min(r.i + c.bars, n - 1)] + STEP] : null; }
           for (const [nm, em, tr, sw] of [['tr2', 'now', null], ['tTr1', 'now', 'r1'], ['tHalf', 'now', 'half'], ['swPlus', 'now', 'half', 'plus'], ['swReq', 'now', 'half', 'req'], ['swReqV', 'now', 'half', 'reqV'], ['swBlock', 'now', 'half', 'block']]) { const c = traderSim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, IA, 2, em, 6, tr, sw || null); cf[nm] = c ? [c.R, k.t[Math.min(r.i + c.bars, n - 1)] + STEP] : null; }
           for (const [nm, w, md] of [['eCut3', 3, 'cut'], ['eCut6', 6, 'cut'], ['eBe3', 3, 'be']]) { const c = earlySim(k, r.i, rw.atr * SCALE, LEV, side === 'L', H, IA, 2, w, md); cf[nm] = c ? [c.R, k.t[Math.min(r.i + c.bars, n - 1)] + STEP] : null; }
+          for (const [m, sx] of [[1, ''], [1.5, '15']]) { const L2 = [LEV[0], LEV[1] * m];
+            for (const [nm, gap, half, lock] of [['Tg05', 0.5, false, 0], ['Tg075', 0.75, false, 0], ['Thalf', 1, true, 0], ['Tlock', 1, false, 1], ['Tlock05', 0.5, false, 1]]) {
+              const z = trailVar(k, r.i, rw.atr * SCALE, L2, side === 'L', H, gap, half, lock); cf[nm + sx] = [z.R, k.t[Math.min(r.i + z.bars, n - 1)] + STEP]; } }
           { const lm = LM[side], LIFT = +(process.env.FH_LIFT || 0.08), green = j => { const v = lm.get(j); return v !== undefined && v >= LIFT; };
             for (const [m, nm] of [[1, ''], [1.5, '15']]) { const L2 = [LEV[0], LEV[1] * m];
               const hd = holdSim(k, r.i, rw.atr * SCALE, L2, side === 'L', H, green, false), hx = holdSim(k, r.i, rw.atr * SCALE, L2, side === 'L', H, green, true);
@@ -964,6 +985,15 @@ async function main() {
       }
     }
     // ---- 16.12.2026: koniec czasu – trzymać czy zamknąć (decyzja na podstawie świeżej szansy modelu) ----
+    if (process.env.SECTION === 'TRAIL') {
+      const EXT = [['F|', 'stały cel, stop 1×'], ['H|', 'ciągnięcie 1R (jak teraz), stop 1×'], ['Tg075|', 'ciągnięcie 0,75R, stop 1×'], ['Tg05|', 'ciągnięcie 0,5R, stop 1×'], ['Thalf|', 'połowa na celu + 1R, stop 1×'], ['Tlock|', 'po celu min. +1R, potem 1R, stop 1×'], ['Tlock05|', 'po celu min. +1R, potem 0,5R, stop 1×'],
+        ['F15|', 'stały cel, stop 1,5×'], ['H15|', 'ciągnięcie 1R (jak teraz), stop 1,5×'], ['Tg07515|', 'ciągnięcie 0,75R, stop 1,5×'], ['Tg0515|', 'ciągnięcie 0,5R, stop 1,5×'], ['Thalf15|', 'połowa na celu + 1R, stop 1,5×'], ['Tlock15|', 'po celu min. +1R, potem 1R, stop 1,5×'], ['Tlock0515|', 'po celu min. +1R, potem 0,5R, stop 1,5×']];
+      for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [ex, exn] of EXT) {
+        const r = fhSim(picks, (ex + '+SL').replace('|+', '|'), a, b, 0, 0); if (!r) continue;
+        console.log(`TRAIL ${lbl.padEnd(10)} ${exn.padEnd(42)} ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · suma ${(r.avR * r.n) >= 0 ? '+' : ''}${(r.avR * r.n).toFixed(1)}R · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · maks. spadek ${r.dd.toFixed(1)}%`);
+      }
+      return;
+    }
     if (process.env.SECTION === 'HOLD') {
       const EXH = [['H|', 'jak teraz: zamknięcie po czasie, stop 1×'], ['Hh|', 'decyzja modelu, stop 1×'], ['Hx|', 'zawsze trzymaj dłużej, stop 1×'], ['H15|', 'jak teraz: zamknięcie, stop 1,5×'], ['Hh15|', 'decyzja modelu, stop 1,5×'], ['Hx15|', 'zawsze trzymaj dłużej, stop 1,5×']];
       for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [ex, exn] of EXH) {

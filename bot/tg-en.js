@@ -4,6 +4,17 @@
 const R = [];
 const add = (re, to) => R.push([re, to]);
 
+// ---------- opis zamknięcia (closeStory, 16.12.2026) ----------
+add(/ — 24 godz\.: /g, ' — 24h: '); add(/ — 3 dni: /g, ' — 3 days: '); add(/ — 7 dni: /g, ' — 7 days: '); add(/ — 14 dni: /g, ' — 14 days: ');
+add(/wejście (\S+) → wyjście (\S+), cel (\S+) \(([^)]+)\); /g, 'entry $1 → exit $2, target $3 ($4); ');
+add(/cena doszła do celu \(([^)]+)\), najdalej (\S+), potem zawróciła i stop idący 1R za najlepszą ceną zamknął pozycję/g, 'price reached the target ($1), went as far as $2, then reversed and the stop trailing 1R behind the best price closed the position');
+add(/cena doszła do stopu przed celem \(wcześniej najdalej (\S+) w stronę celu\)/g, 'price hit the stop before the target (earlier it moved $1 toward the target)');
+add(/cena doszła do stopu przed celem/g, 'price hit the stop before the target');
+add(/cena doszła do celu (\S+)/g, 'price reached the target $1');
+add(/w czasie scenariusza cena nie doszła ani do stopu, ani \(po celu\) do ciągniętego stopu/g, 'within the scenario time price hit neither the stop nor (after the target) the trailing stop');
+add(/w czasie scenariusza cena nie doszła ani do stopu, ani do celu/g, 'within the scenario time price hit neither the stop nor the target');
+add(/ \(najdalej (\S+)\) – zamknięcie po cenie rynkowej/g, ' (furthest $1) – closed at market price');
+add(/; wynik (\S+) po kosztach/g, '; result $1 after fees');
 // ---------- opis wejścia (entryStory) ----------
 add(/WEJŚCIE · /g, 'ENTRY · ');
 add(/konto BingX/g, 'BingX bot'); add(/konto OKX Europe/g, 'OKX Europe bot'); add(/konto Kraken/g, 'Kraken bot');
