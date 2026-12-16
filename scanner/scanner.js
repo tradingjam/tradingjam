@@ -206,6 +206,8 @@ async function main() {
       if (opts.btcOnly) { const bt = btcA && btcA.raw ? btcA.raw.trend : null; if (bt !== null && (r.d.dir === 'LONG' ? bt < -0.5 : bt > 0.5)) continue; }
       // ten sam coin + kierunek + horyzont tylko raz w oknie horyzontu (także po wybiciu stopu)
       if (history.some(p => p.ex === r.coin.ex && p.sym === r.coin.sym && p.iv === iv && p.dir === r.d.dir && (p.status === 'open' || p.t > now - E.HORIZON_MS[iv]))) continue;
+      // 16.12.2026: w aplikacji jeden scenariusz na coin i horyzont naraz – bez LONG i SHORT na tym samym coinie jednocześnie
+      if (opts.oneDir && history.some(p => p.ex === r.coin.ex && p.sym === r.coin.sym && p.iv === iv && p.status === 'open')) continue;
       history.push({
         id: `${now}-${iv}-${r.coin.ex}-${r.coin.sym}-${r.d.dir}`, t: now, end: now + E.HORIZON_MS[iv], iv, mode: 'big',
         ex: r.coin.ex, sym: r.coin.sym, base: r.coin.base, dir: r.d.dir, p: +r.d.p.toFixed(3), hist: r.d.hist !== null ? +r.d.hist.toFixed(3) : null,
@@ -223,7 +225,7 @@ async function main() {
   }
   return added; };
   const prune = h => { const o = h.filter(p => p.status === 'open'), c = h.filter(p => p.status !== 'open').sort((a, b) => b.closedAt - a.closedAt).slice(0, CONF.HISTORY_MAX_CLOSED); return [...o, ...c]; };
-  const added = addPicks(history, {}), added2 = addPicks(history2, { tag: 1, stopXIv: { '1h': 1.5 } }) /* 15.12.2026: jedne zasady (sprzed 9.12), 24 godz. w aplikacji ze stopem 1,5× */, added2s = addPicks(history2s, { rules: 2, dirBy: 'lift' });
+  const added = addPicks(history, {}), added2 = addPicks(history2, { tag: 1, oneDir: true, stopXIv: { '1h': 1.5 } }) /* 15.12.2026: jedne zasady (sprzed 9.12), 24 godz. w aplikacji ze stopem 1,5× */, added2s = addPicks(history2s, { rules: 2, dirBy: 'lift' });
   // test 3 dni: tylko z prądem BTC, stop 1,5× (cel bez zmian), rozliczane też z ciągnięciem zysku – nikt tego nie gra
   const added3d = addPicks(history3d, { ivs: ['4h'], btcOnly: true, stopX: 1.5 });
   history = prune(history); history2 = prune(history2); history2s = prune(history2s); history3d = prune(history3d);
