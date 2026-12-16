@@ -123,7 +123,14 @@ function applyTheme(t, wall) {
   // akcenty motywów z wstawkami
   if (wall === 'pastel') Object.assign(C, { accent: '#f97316' });
   s = makeStyles();
-  try { if (typeof document !== 'undefined') { document.body.style.backgroundColor = C.bg; document.documentElement.style.backgroundColor = C.bg; } } catch (e) { }
+  try { if (typeof document !== 'undefined') {
+    document.body.style.backgroundColor = C.bg; document.documentElement.style.backgroundColor = C.bg;
+    // 16.12.2026: pasek przeglądarki (Safari, Chrome) w kolorze tła aplikacji, a nie zawsze czarny
+    let m = document.querySelector('meta[name="theme-color"]');
+    if (!m) { m = document.createElement('meta'); m.setAttribute('name', 'theme-color'); document.head.appendChild(m); }
+    m.setAttribute('content', C.bg);
+    document.documentElement.style.colorScheme = C.dark ? 'dark' : 'light';
+  } } catch (e) { }
 }
 // horyzont z danych skanu jest po polsku („24 godz.”) – w aplikacji pokazujemy etykietę z CFG (tłumaczoną w wersji EN)
 const HZ_IV = { ['24 go' + 'dz.']: '1h', ['3 d' + 'ni']: '4h', ['7 d' + 'ni']: '7dd', ['14 d' + 'ni']: '1d' };

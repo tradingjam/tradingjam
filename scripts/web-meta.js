@@ -9,7 +9,7 @@ const tags = [
   '<meta name="apple-mobile-web-app-title" content="tradingjam">',
   '<meta name="apple-mobile-web-app-status-bar-style" content="black">',
   '<meta name="theme-color" content="#0b0f17">',
-  '<style>html,body{background:#0b0f17}</style>',
+  '<style>html,body{background-color:#0b0f17}</style>',
   // 16.12.2026: czcionka Inter (z własnego serwera, bez Google Fonts) – wyrazista jak w aplikacjach bankowych.
   // Selektor #root * nadpisuje domyślną czcionkę systemową, ale nie ikony (mają czcionkę w stylu inline).
   `<link rel="preload" href="${base}/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>`,
