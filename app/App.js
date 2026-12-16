@@ -1994,7 +1994,7 @@ function AppMain() {
         <TopBar settingsOpen={settingsOpen} onSettings={() => setSettingsOpen(!settingsOpen)} onResults={() => setTab('results')}
           onSearch={() => { setTab('all'); setTimeout(() => { try { searchRef.current && searchRef.current.focus(); } catch (e) { } }, 150); }} />
         <TabFade k={tab}>
-        <Text style={[s.title, { letterSpacing: -0.8, fontSize: 30, marginTop: 18 }]}>{tab === 'results' ? 'Wyniki' : tab === 'guide' ? 'Poradnik' : tab === 'support' ? 'Wsparcie' : tab === 'all' ? 'Wszystkie coiny' : 'tradingjam'}</Text>
+        <Text style={[s.title, { letterSpacing: -0.8, fontSize: 30, marginTop: 18 }]}>{(tab === 'results' ? 'Wyniki' : tab === 'guide' ? 'Poradnik' : tab === 'support' ? 'Wsparcie' : tab === 'all' ? 'Wszystkie coiny' : 'tradingjam').toLowerCase()}</Text>
         <Text style={s.small}>
           {data ? `${data.source === 'local' ? 'Skan z telefonu' : 'Statystyka'}: ${fmtTime(data.generatedAt)} · ${data.coins.length} coinów · Binance + BingX + OKX${hasKraken ? ' · oznaczone też na Kraken' : ''}${bybitSet ? ' · oznaczone też na Bybit' : ''} · 📊 = giełda, z której liczona jest analiza` : 'Binance + BingX'}
         </Text>
