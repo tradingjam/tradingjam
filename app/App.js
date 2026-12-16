@@ -1304,7 +1304,7 @@ function Results() {
         <View key={p.id} style={resCard(p.status === 'win' ? C.up : C.accent)}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
             <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {pct0(p.p)}</Text></Text>
-            <Text style={s.small}>od {fmtDate(p.t)}{p.status === 'win' ? ' · cel osiągnięty, stop idzie za ceną' : ` · koniec ${fmtDate(p.end)}`}</Text>
+            <Text style={s.small}>od {fmtDate(p.t)}{p.status === 'win' ? ' · cel osiągnięty, stop idzie za ceną' : ` · koniec ${fmtDate(p.t + 2 * (p.end - p.t))}`}</Text>
           </View>
           <View style={{ backgroundColor: (p.status === 'win' ? C.up : C.accent) + '26', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
             <Text style={{ color: p.status === 'win' ? C.up : C.accent, fontWeight: '900', fontSize: 12 }}>{p.status === 'win' ? '📈 CIĄGNIE ZYSK' : '● W GRZE'}</Text>
