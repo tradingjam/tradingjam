@@ -64,6 +64,7 @@ const ACCOUNTS = {
   P: { name: 'Nowy BingX – 24 godz., 7 i 14 dni + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (jedne zasady): 24 godz. ze stopem 1,5× szerszym, 7 dni i 14 dni. Wejście od razu, po dojściu do celu stop idzie 1R za ceną. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 16.12.2026. Ceny BingX.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, hist: 'history2', ivs: ['1h', '7dd', '1d'], resetTag: '2026-12-16-nowe-3' },
   S: { name: 'Nowy OKX Europe – 24 godz., 7 i 14 dni + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (jedne zasady): 24 godz. ze stopem 1,5× szerszym, 7 dni i 14 dni. Wejście od razu, po dojściu do celu stop idzie 1R za ceną. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 16.12.2026. Tylko coiny z OKX Europe, ceny OKX Europe.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, hist: 'history2', ivs: ['1h', '7dd', '1d'], venue: 'okx', resetTag: '2026-12-16-nowe-3' },
   T: { name: 'Nowy Kraken – 24 godz., 7 i 14 dni + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (jedne zasady): 24 godz. ze stopem 1,5× szerszym, 7 dni i 14 dni. Wejście od razu, po dojściu do celu stop idzie 1R za ceną. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 16.12.2026. Tylko coiny z Krakena, ceny Kraken.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, hist: 'history2', ivs: ['1h', '7dd', '1d'], venue: 'kraken', resetTag: '2026-12-16-nowe-3' },
+  W: { name: 'Trend – wybicie kanału 20 dni (BingX)', desc: 'Nowa metoda (test 17.12.2026: +0,53R na transakcję w latach 2023–2026, ostatni rok +0,27R). Raz dziennie, po zamknięciu świecy dziennej (UTC), bot szuka coinów z topu Binance (obrót ≥ 2 mln $), których zamknięcie wybiło najwyższy szczyt z 20 dni (LONG) albo najniższy dołek z 20 dni (SHORT). Wejście po cenie BingX, stop 2 ATR (średni dzienny ruch z 20 dni). Wyjście, gdy zamknięcie dnia przebije dołek z 10 dni (LONG) albo szczyt z 10 dni (SHORT) – bez celu i bez limitu czasu, zysk ciągnie się tak długo, jak trwa trend. Wygrywa tylko ok. 35–40% transakcji, ale wygrane są duże. Ryzyko 1% na pozycję, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Niezależne od aplikacji. Start 17.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, donch: { entryN: 20, exitN: 10, stopATR: 2, n: 60 }, resetTag: '2026-12-17-trend' },
   G: { off: true, name: 'Wskaźniki + filtr modelu', desc: 'Gra z trendem na wykresie godzinowym: trend (EMA20 i EMA50), RSI, wolumen i zmienność (ATR). W trendzie spadkowym czeka na odbicie do EMA20 na słabym wolumenie i wchodzi w shorta, gdy odbicie gaśnie (świeca zamyka się z powrotem pod EMA20, RSI zawraca w dół). W trendzie wzrostowym odwrotnie – long po korekcie. Wchodzi tylko wtedy, gdy model w układzie 2:1 daje w tym kierunku co najmniej 38% (próg opłacalności to ok. 33%). Stop za szczytem (dołkiem) odbicia, cel 2× dalej, po dojściu do celu ciągnie zysk. Eksperyment: tej reguły nie testowaliśmy na historii – wynik na żywo jest testem.', maxOpen: 6, ind: true },
 };
 // konto F: maks. pogorszenie ceny względem aplikacji i czas ważności zlecenia z limitem
@@ -73,7 +74,7 @@ const RESET_TAG = '2026-12-01-trzy-boty';
 const RESET_NOTE = 'Od 1.12.2026 zostają 3 boty (BingX, OKX Europe, Kraken) z tą samą strategią: kopia zielonych scenariuszy (nowy model, pamięć 1200 świec), ryzyko 1%, ciągnięcie zysku po celu, filtr podwójnego dołka. Konta A–I w archiwum.';
 const OUT_DIR = process.env.OUT_DIR || path.join(__dirname, '..', 'out');
 const H_MS = { '1h': 24 * 36e5, '4h': 72 * 36e5, '7dd': 21 * 864e5, '1d': 42 * 864e5 }; // 7 dni: do 3× horyzontu, jak 14 dni
-const IV_LABEL = { '1h': '24 godz.', '4h': '3 dni', '7dd': '7 dni', '1d': '14 dni' };
+const IV_LABEL = { '1h': '24 godz.', '4h': '3 dni', '7dd': '7 dni', '1d': '14 dni', trend: 'trend dzienny' };
 const M5 = 5 * 6e4, H1 = 36e5;
 
 // ---------- stan: odczyt i zapis ----------
@@ -658,7 +659,7 @@ async function copyChart(key, o, status, extra, st) {
   await queueChart(CHART_RES, w, status, extra);
 }
 // ---------- opisy na Telegram: plan wejścia i analiza straty (konta X, O, K) ----------
-const STORY_NAME = { X: 'konto BingX', O: 'konto OKX Europe', K: 'konto Kraken', P: 'konto P (BingX, jak aplikacja)', S: 'konto S (OKX Europe, jak aplikacja)', T: 'konto T (Kraken, jak aplikacja)' };
+const STORY_NAME = { X: 'konto BingX', O: 'konto OKX Europe', K: 'konto Kraken', W: 'konto Trend (BingX)', P: 'konto P (BingX, jak aplikacja)', S: 'konto S (OKX Europe, jak aplikacja)', T: 'konto T (Kraken, jak aplikacja)' };
 let BTC_K = null;
 async function btcK() { if (BTC_K === null) { try { BTC_K = await X.bingxKlines('BTC-USDT', '1h', 120); } catch (e) { BTC_K = false; } } return BTC_K || null; }
 const plNum = (v, d = 1) => v.toFixed(d).replace('.', ',');
@@ -905,6 +906,70 @@ async function traderEntries(key, st, res, byBase, now, skip) {
   return added;
 }
 
+// ---------- 17.12.2026: konto W – podążanie za trendem (wybicie kanału Donchiana na świecach dziennych) ----------
+// Raz dziennie (pierwszy skan po zamknięciu dnia UTC): 1) wyjścia – zamknięcie dnia przebiło kanał 10 dni,
+// 2) nowe sygnały – zamknięcie dnia wybiło kanał 20 dni; wejście w tym samym skanie po cenie BingX.
+const D1 = 864e5;
+function donchSignal(k, i, entryN, exitN) {
+  const hiN = (n, j = i) => Math.max(...k.h.slice(j - n, j)), loN = (n, j = i) => Math.min(...k.l.slice(j - n, j));
+  let a = null; for (let j = 1; j <= i; j++) { const tr = Math.max(k.h[j] - k.l[j], Math.abs(k.h[j] - k.c[j - 1]), Math.abs(k.l[j] - k.c[j - 1])); a = a === null ? tr : (a * 19 + tr) / 20; }
+  return { up: k.c[i] > hiN(entryN), dn: k.c[i] < loN(entryN), exitL: k.c[i] < loN(exitN), exitS: k.c[i] > hiN(exitN), atr: a, hi: hiN(entryN), lo: loN(entryN), c: k.c[i] };
+}
+async function donchDaily(key, st, res, byBase, now) {
+  const cfg = ACCOUNTS[key].donch, day = Math.floor(now / D1) * D1; // początek bieżącego dnia UTC = koniec ostatniej pełnej świecy
+  if (st.donchDay === day) return; st.donchDay = day; st.donchSig = [];
+  const tk = (await X.binanceTickers()).filter(t => t.qv >= 3e6 && !X.isJunk?.(t.base)).sort((a, b) => b.qv - a.qv).slice(0, cfg.n);
+  const want = new Set([...tk.map(t => t.sym), ...st.positions.map(p => p.donchSym).filter(Boolean)]);
+  for (const sym of want) {
+    let k; try { k = await X.binanceKlines(sym, '1d', 120); } catch (e) { continue; }
+    if (!k || !k.t) continue;
+    let i = k.t.length - 1; while (i >= 0 && k.t[i] + D1 > now) i--; // tylko zamknięte świece
+    if (i < Math.max(cfg.entryN, 30) + 1 || k.t[i] + D1 !== day) continue;
+    const s = donchSignal(k, i, cfg.entryN, cfg.exitN), base = sym.replace(/USDT$/, '');
+    // wyjścia z otwartych pozycji
+    for (const p of st.positions.filter(p => p.donchSym === sym)) {
+      if (p.side === 'LONG' ? !s.exitL : !s.exitS) continue;
+      const live = byBase.get(E.cleanBase(p.base)); const px = live ? live.price : s.c;
+      const exit = fill(px, p.side, false), fees = (p.entry + exit) * p.qty * BASE.feePct, net = pnl(p, exit) - fees, how = `wyjście z trendu (kanał ${cfg.exitN} dni)`;
+      st.balance += net; p.closedAt = now;
+      st.closed.unshift({ ...p, exit, closedAt: now, reason: how, net: +net.toFixed(4), fees: +fees.toFixed(4), r: +(net / p.risk).toFixed(2), method: BASE.method });
+      st.log.unshift(`${stamp(now)} zamknięto ${p.base} ${p.side} (${how}) ${net >= 0 ? '+' : ''}${net.toFixed(2)} USDT${closeStory(p, exit, how, net)}`);
+      st.positions = st.positions.filter(x => x !== p);
+      LESSON_ST = st; await lossChart(key, st.closed[0], res);
+    }
+    const t = tk.find(x => x.sym === sym);
+    if (t && k.v && k.v[i] * k.c[i] >= 2e6 && (s.up || s.dn) && s.atr > 0) st.donchSig.push({ base, sym, side: s.up ? 'LONG' : 'SHORT', atr: s.atr, close: s.c, strength: Math.abs(s.c - (s.up ? s.hi : s.lo)) / s.atr, lvl: s.up ? s.hi : s.lo });
+  }
+  st.donchSig.sort((a, b) => b.strength - a.strength);
+  st.log.unshift(`${stamp(now)} trend: przegląd dnia – ${st.donchSig.length} wybić kanału ${cfg.entryN} dni${st.donchSig.length ? ': ' + st.donchSig.slice(0, 8).map(x => `${x.base} ${x.side}`).join(', ') : ''}`);
+}
+function donchEntries(key, st, byBase, now, skip, riskPct, maxOpen) {
+  const cfg = ACCOUNTS[key].donch; let opened = 0; const sig = st.donchSig || []; st.donchSig = [];
+  for (const g of sig) {
+    if (st.positions.length >= maxOpen) { skip('maks. liczba pozycji'); continue; }
+    if (st.positions.some(p => E.cleanBase(p.base) === E.cleanBase(g.base))) { skip('już otwarta pozycja na coinie'); continue; }
+    const live = byBase.get(E.cleanBase(g.base)); if (!live || !(live.price > 0)) { skip('brak coina na BingX'); continue; }
+    // cena na BingX nie może już uciec daleko od wybicia (maks. 0,5 ATR od zamknięcia dnia)
+    if (Math.abs(live.price - g.close) > 0.5 * g.atr) { skip('cena uciekła od wybicia'); continue; }
+    const L = g.side === 'LONG', entry = fill(live.price, g.side, true), unit = cfg.stopATR * g.atr * (live.price / g.close), stp = unit / entry;
+    if (!(stp > 0) || stp > 0.5) { skip('zbyt szeroki stop'); continue; }
+    const eqNow = st.balance + unrealized(st, byBase);
+    let qty = (eqNow * riskPct) / (unit + costPerUnit(entry));
+    const riskRoom = eqNow * (ACCOUNTS[key].maxOpenRisk || BASE.maxOpenRisk) - st.positions.reduce((a, p) => a + openRisk(p), 0);
+    if (riskRoom <= eqNow * riskPct * 0.3) { skip('limit łącznego ryzyka'); break; }
+    qty = Math.min(qty, riskRoom / (unit + costPerUnit(entry)));
+    const room = eqNow * BASE.maxLeverage - st.positions.reduce((a, p) => a + p.entry * p.qty, 0);
+    if (room <= eqNow * 0.05) { skip('limit dźwigni'); break; }
+    if (qty * entry > room) qty = room / entry;
+    const pos = { id: `${now}-${live.sym}`, base: g.base, sym: live.sym, donchSym: g.sym, donch: cfg.exitN, side: g.side, iv: 'trend', mode: 'donch', openedAt: now, end: now + 365 * D1,
+      entry, qty, target: L ? entry * 1e6 : entry * 1e-6, stop: L ? entry - unit : entry + unit, stop0: L ? entry - unit : entry + unit, rDist: unit, best: entry, checkedTo: now, method: BASE.method };
+    pos.risk = openRisk(pos);
+    if (!(pos.qty > 0) || !isFinite(pos.qty)) continue;
+    st.positions.push(pos); opened++;
+    st.log.unshift(`${stamp(now)} otwarto ${g.base} ${g.side} (trend dzienny, wybicie ${L ? 'szczytu' : 'dołka'} z ${cfg.entryN} dni ${(+g.lvl.toPrecision(5))}) po ${entry.toPrecision(5)} – stop ${(+pos.stop.toPrecision(5))} (2 ATR), wyjście gdy zamknięcie dnia przebije ${L ? 'dołek' : 'szczyt'} z ${cfg.exitN} dni`);
+  }
+  return opened;
+}
 async function runAccount(key, st, res, byBase, barsFor, now) {
   const riskPct = ACCOUNTS[key].riskPct || BASE.riskPct, maxOpen = ACCOUNTS[key].maxOpen || BASE.maxOpen;
   // 0. dzień (czas polski) – baza dnia = equity PRZED rozliczeniem tego skanu
@@ -915,6 +980,7 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
   if (ACCOUNTS[key].copy) { CHART_RES = res; await copyFills(key, st, barsFor, byBase, now); }
   if (ACCOUNTS[key].pull) { try { await shadowResolve(st, barsFor, now); } catch (e) { console.log('pomiar limitów: błąd', e.message); } }
   if (ACCOUNTS[key].copy) { try { await varCollect(key, st, histFor(key, res), byBase, barsFor, now); await varResolve(st, barsFor, now); st.varStats = varStats(st); } catch (e) { console.log('warianty w cieniu: błąd', e.message); } }
+  if (ACCOUNTS[key].donch) { try { await donchDaily(key, st, res, byBase, now); } catch (e) { console.log('trend: błąd', e.message); } }
   if (ACCOUNTS[key].trader && ACCOUNTS[key].early) await traderConfirm(key, st, res, barsFor, now);
   else if (ACCOUNTS[key].trader) await traderWatch(key, st, res, barsFor, byBase, now);
   // 1. rozliczanie
@@ -966,6 +1032,7 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
   }
   else if (st.observe) skip('tryb obserwacji');
   else if (ACCOUNTS[key].copy) { CHART_RES = res; opened = await copyEntries(key, st, histFor(key, res), byBase, now, skip); }
+  else if (ACCOUNTS[key].donch) opened = donchEntries(key, st, byBase, now, skip, riskPct, maxOpen);
   else if (ACCOUNTS[key].trader && ACCOUNTS[key].early) await traderEntries(key, st, res, byBase, now, skip);
   else if (ACCOUNTS[key].trader) { await traderEntries(key, st, res, byBase, now, skip); await traderWatch(key, st, res, async () => [], byBase, now); }
   else {
@@ -1159,6 +1226,7 @@ function closeStory(p, exit, how, net) {
     const L = p.side === 'LONG', rd = p.rDist || Math.abs(p.entry - (p.stop0 || p.stop)); if (!(rd > 0)) return '';
     const R = v => (L ? v - p.entry : p.entry - v) / rd, f = v => `${v >= 0 ? '+' : ''}${v.toFixed(2)}R`, pr = v => (+v.toPrecision(5)).toString();
     const rT = R(p.target), rB = p.best ? R(p.best) : null, rE = p.risk ? net / p.risk : R(exit);
+    if (p.donch) return ` — trend dzienny: wejście ${pr(p.entry)} → wyjście ${pr(exit)} po ${Math.max(1, Math.round(((p.closedAt || Date.now()) - p.openedAt) / 864e5))} dn.; ${/^stop/.test(how) ? 'cena doszła do stopu 2 ATR – wybicie się nie utrzymało' : `zamknięcie dnia przebiło ${p.side === 'LONG' ? 'dołek' : 'szczyt'} z ${p.donch} dni – trend się skończył`}${rB !== null && rB > 0.05 ? ` (najdalej ${f(rB)})` : ''}; wynik ${f(rE)} po kosztach`;
     const hz = { '1h': '24 godz.', '4h': '3 dni', '7dd': '7 dni', '1d': '14 dni' }[p.iv] || p.iv || '';
     let why;
     if (/ciągnięty/.test(how)) why = `cena doszła do celu (${f(rT)}), najdalej ${f(rB ?? rT)}, potem zawróciła i stop idący 1R za najlepszą ceną zamknął pozycję`;
@@ -1215,4 +1283,4 @@ async function sendTelegram(text) {
 }
 
 if (require.main === module) main().catch(e => { console.error('Bot – błąd:', e.message); process.exit(1); });
-module.exports = { lessons, closeStory, holdDecision, holdMsg, simPath, varStats, entryStory, lossStory, indAt, ACTIVE, levelNearTarget, traderConfirm, ACCOUNTS, chartCaption, _queueChart: (...a) => queueChart(...a), _PHOTOS: PHOTOS, traderScore, traderCandidates, buildNotice, indSignal, limitFill, copyCandidates, observeCheck, settle, mergeBars, loadState, saveState, validateState, runAccount, rejectEntry, dayKey, openRisk, BASE, H_MS };
+module.exports = { donchSignal, donchEntries, lessons, closeStory, holdDecision, holdMsg, simPath, varStats, entryStory, lossStory, indAt, ACTIVE, levelNearTarget, traderConfirm, ACCOUNTS, chartCaption, _queueChart: (...a) => queueChart(...a), _PHOTOS: PHOTOS, traderScore, traderCandidates, buildNotice, indSignal, limitFill, copyCandidates, observeCheck, settle, mergeBars, loadState, saveState, validateState, runAccount, rejectEntry, dayKey, openRisk, BASE, H_MS };
