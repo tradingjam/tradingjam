@@ -1,0 +1,22 @@
+name: Backtest trend i ranking siły
+
+on:
+  workflow_dispatch:
+    inputs:
+      n_coins:
+        description: 'Ile coinów z Binance'
+        default: '70'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Backtest
+        env:
+          N_COINS: ${{ github.event.inputs.n_coins }}
+        run: node scripts/backtest-trend.js

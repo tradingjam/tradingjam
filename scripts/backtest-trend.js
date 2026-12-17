@@ -1,0 +1,146 @@
+// 17.12.2026 – test nowych metod (prośba Pawła): podążanie za trendem (wybicie kanału Donchiana)
+// i ranking siły coinów (momentum), z filtrem nastroju rynku (BTC nad/pod średnią 100 dni).
+// Świece dzienne, top coiny z Binance, koszty: prowizja 0,1% za stronę + poślizg 0,1% za stronę.
+// Wejście po otwarciu następnego dnia (czyli po zamknięciu dnia sygnału) – bez zaglądania w przyszłość.
+const X = require('../app/exchanges.js');
+const E = require('../app/engine.js');
+const N = +(process.env.N_COINS || 70), COST = 0.002; // koszt jednej strony (prowizja + poślizg)
+const DAY = 864e5;
+
+const sma = (a, n, i) => { if (i < n - 1) return null; let s = 0; for (let j = i - n + 1; j <= i; j++) s += a[j]; return s / n; };
+function atr(k, n) { const out = new Array(k.c.length).fill(null); let a = null; for (let i = 1; i < k.c.length; i++) { const tr = Math.max(k.h[i] - k.l[i], Math.abs(k.h[i] - k.c[i - 1]), Math.abs(k.l[i] - k.c[i - 1])); a = a === null ? tr : (a * (n - 1) + tr) / n; if (i >= n) out[i] = a; } return out; }
+const hi = (k, i, n) => { let m = -Infinity; for (let j = i - n; j < i; j++) m = Math.max(m, k.h[j]); return m; };
+const lo = (k, i, n) => { let m = Infinity; for (let j = i - n; j < i; j++) m = Math.min(m, k.l[j]); return m; };
+
+// ---------- A: wybicie kanału (trend) – symulacja portfela ----------
+function trendSim(coins, regime, o) {
+  const days = [...new Set(coins.flatMap(c => c.k.t))].sort((a, b) => a - b).filter(t => t >= o.from);
+  let eq = 1000, peak = 1000, dd = 0; const open = new Map(), trades = [], curve = [];
+  for (const d of days) {
+    // 1) zarządzanie otwartymi pozycjami na świecy dnia d
+    for (const [id, p] of [...open]) {
+      const c = p.c, i = c.ix.get(d); if (i === undefined) continue;
+      const L = p.side === 'LONG'; let exit = null;
+      if (L ? c.k.l[i] <= p.stop : c.k.h[i] >= p.stop) exit = (L ? Math.min(c.k.o[i], p.stop) : Math.max(c.k.o[i], p.stop));
+      else {
+        if (o.exitN && i >= o.exitN && (L ? c.k.c[i] < lo(c.k, i, o.exitN) : c.k.c[i] > hi(c.k, i, o.exitN))) exit = c.k.c[i];
+        if (o.trailATR && c.atr[i]) { const ns = L ? c.k.c[i] - o.trailATR * c.atr[i] : c.k.c[i] + o.trailATR * c.atr[i]; if (L ? ns > p.stop : ns < p.stop) p.stop = ns; }
+        if (o.maxDays && (d - p.t) / DAY >= o.maxDays) exit = c.k.c[i];
+      }
+      if (exit !== null) {
+        const gross = (L ? exit - p.entry : p.entry - exit) / p.unit, cost = (2 * COST * p.entry) / p.unit, r = gross - cost;
+        eq += r * p.risk; trades.push({ r, t: p.t, d, side: p.side, days: (d - p.t) / DAY }); open.delete(id);
+      }
+    }
+    // 2) nowe sygnały z zamknięcia dnia d → wejście po cenie zamknięcia (≈ otwarcie d+1)
+    const reg = regime.get(d); const sig = [];
+    for (const c of coins) {
+      if (open.has(c.sym)) continue; const i = c.ix.get(d); if (i === undefined || i < Math.max(o.entryN, 30) + 1 || !c.atr[i]) continue;
+      if (c.qv && c.qv[i] < 2e6) continue; // płynność: obrót dzienny ≥ 2 mln $
+      const up = c.k.c[i] > hi(c.k, i, o.entryN), dn = c.k.c[i] < lo(c.k, i, o.entryN);
+      let side = up ? 'LONG' : dn ? 'SHORT' : null; if (!side) continue;
+      if (o.longOnly && side === 'SHORT') continue;
+      if (o.regime && reg !== undefined && ((side === 'LONG' && !reg) || (side === 'SHORT' && reg))) continue;
+      const strength = Math.abs(c.k.c[i] - (up ? hi(c.k, i, o.entryN) : lo(c.k, i, o.entryN))) / c.atr[i];
+      sig.push({ c, i, side, strength });
+    }
+    sig.sort((a, b) => b.strength - a.strength);
+    for (const s of sig) {
+      if (open.size >= o.maxOpen) break;
+      const ls = [...open.values()].filter(p => p.side === s.side).length; if (o.maxSide && ls >= o.maxSide) continue;
+      const entry = s.c.k.c[s.i], unit = o.stopATR * s.c.atr[s.i]; if (!(unit > 0) || unit / entry > 0.5) continue;
+      const L = s.side === 'LONG';
+      open.set(s.c.sym, { c: s.c, side: s.side, entry, unit, stop: L ? entry - unit : entry + unit, t: d, risk: eq * o.risk });
+    }
+    peak = Math.max(peak, eq); dd = Math.max(dd, 1 - eq / peak); curve.push([d, eq]);
+  }
+  return { trades, eq, dd, curve };
+}
+
+// ---------- B: ranking siły coinów – co 7 dni LONG najsilniejsze, SHORT najsłabsze ----------
+function momSim(coins, regime, o) {
+  const days = [...new Set(coins.flatMap(c => c.k.t))].sort((a, b) => a - b).filter(t => t >= o.from);
+  let eq = 1000, peak = 1000, dd = 0, book = [], wk = [], curve = [];
+  for (let n = 0; n + 7 < days.length; n += 7) {
+    const d = days[n], d2 = days[n + 7], reg = regime.get(d);
+    const rk = [];
+    for (const c of coins) { const i = c.ix.get(d), j = c.ix.get(d2); if (i === undefined || j === undefined || i < o.look + 1) continue; if (c.qv && c.qv[i] < 2e6) continue; rk.push({ c, mom: c.k.c[i] / c.k.c[i - o.look] - 1, ret: c.k.c[j] / c.k.c[i] - 1, vol: c.vol[i] }); }
+    if (rk.length < 20) continue;
+    rk.sort((a, b) => b.mom - a.mom);
+    let longs = rk.slice(0, o.n), shorts = o.short ? rk.slice(-o.n) : [];
+    if (o.regime && reg !== undefined) { if (reg) shorts = []; else longs = []; }
+    const legs = [...longs.map(x => ({ ...x, s: 1 })), ...shorts.map(x => ({ ...x, s: -1 }))];
+    if (!legs.length) { wk.push(0); curve.push([d2, eq]); continue; }
+    // waga: równo, albo odwrotnie do zmienności (spokojne coiny większe)
+    const w = legs.map(x => o.volW && x.vol ? 1 / x.vol : 1), ws = w.reduce((a, b) => a + b, 0);
+    const ids = new Set(legs.map(x => x.c.sym + x.s)); const turnover = legs.filter(x => !book.includes(x.c.sym + x.s)).length / legs.length + book.filter(b => !ids.has(b)).length / Math.max(1, book.length);
+    let ret = 0; legs.forEach((x, q) => { ret += (w[q] / ws) * o.gross * x.s * Math.max(-0.95, x.ret); });
+    ret -= turnover * o.gross * COST;
+    book = [...ids]; eq *= 1 + ret; wk.push(ret);
+    peak = Math.max(peak, eq); dd = Math.max(dd, 1 - eq / peak); curve.push([d2, eq]);
+  }
+  return { eq, dd, wk, curve };
+}
+
+const pct = x => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%`;
+function retSince(curve, t) { const a = curve.find(([d]) => d >= t); const b = curve[curve.length - 1]; return a && b ? b[1] / a[1] - 1 : null; }
+
+async function main() {
+  const bn = (await X.binanceTickers()).filter(t => t.qv >= 3e6).sort((a, b) => b.qv - a.qv).slice(0, N);
+  const coins = [];
+  for (const t of bn) {
+    try {
+      const k = await X.getKlines('binance', t.sym, '1d', 1500); if (!k || k.c.length < 200) continue;
+      const a = atr(k, 20), ix = new Map(k.t.map((x, i) => [x, i]));
+      const qv = k.v ? k.v.map((v, i) => v * k.c[i]) : null;
+      const vol = k.c.map((_, i) => { if (i < 30) return null; let s = 0; for (let j = i - 29; j <= i; j++) { const r = Math.log(k.c[j] / k.c[j - 1]); s += r * r; } return Math.sqrt(s / 30); });
+      coins.push({ sym: t.sym, base: t.base, k, atr: a, ix, qv, vol });
+    } catch (e) { }
+  }
+  const btc = coins.find(c => c.sym === 'BTCUSDT') || { k: await X.binanceKlines('BTCUSDT', '1d', 1500) };
+  const regime = new Map(); btc.k.t.forEach((t, i) => { const m = sma(btc.k.c, 100, i); if (m) regime.set(t, btc.k.c[i] > m); });
+  const last = Math.max(...coins.map(c => c.k.t[c.k.t.length - 1]));
+  const from = Date.UTC(2023, 0, 1), y1 = last - 365 * DAY, mid = from + (last - from) / 2;
+  console.log(`Coinów: ${coins.length} · okres testu: od 1.01.2023 do ${new Date(last).toISOString().slice(0, 10)} · koszty 0,2% za stronę (prowizja+poślizg)`);
+  console.log(`Uwaga: coiny to dzisiejszy top ${N} z Binance – coiny, które w tym czasie upadły, nie są w teście (wynik może być trochę zawyżony).\n`);
+
+  console.log('=== A) PODĄŻANIE ZA TRENDEM: wybicie kanału na świecach dziennych (ryzyko 1% na pozycję, maks. 10 pozycji) ===');
+  const base = { from, risk: 0.01, maxOpen: 10, stopATR: 2 };
+  const VA = [
+    ['A1 wybicie 20 dni, wyjście 10 dni, L+S', { entryN: 20, exitN: 10 }],
+    ['A2 to samo, tylko LONG', { entryN: 20, exitN: 10, longOnly: true }],
+    ['A3 A1 + filtr BTC (LONG nad SMA100, SHORT pod)', { entryN: 20, exitN: 10, regime: true }],
+    ['A4 wybicie 55 dni, wyjście 20 dni + filtr BTC', { entryN: 55, exitN: 20, regime: true }],
+    ['A5 wybicie 20 dni, ciągnięty stop 3 ATR + filtr BTC', { entryN: 20, trailATR: 3, regime: true }],
+    ['A6 A3, maks. 5 w jedną stronę', { entryN: 20, exitN: 10, regime: true, maxSide: 5 }],
+    ['A7 A3, maks. 60 dni w pozycji', { entryN: 20, exitN: 10, regime: true, maxDays: 60 }],
+  ];
+  for (const [name, v] of VA) {
+    const r = trendSim(coins, regime, { ...base, ...v }); const tr = r.trades;
+    const avg = a => a.length ? a.reduce((s, x) => s + x.r, 0) / a.length : 0;
+    const win = tr.filter(x => x.r > 0).length / Math.max(1, tr.length);
+    const h1 = tr.filter(x => x.t < mid), h2 = tr.filter(x => x.t >= mid), ly = tr.filter(x => x.t >= y1);
+    const L = tr.filter(x => x.side === 'LONG'), S = tr.filter(x => x.side === 'SHORT');
+    const big = tr.length ? Math.max(...tr.map(x => x.r)) : 0;
+    console.log(`${name}\n   transakcji ${tr.length} · wygrane ${(win * 100).toFixed(0)}% · średnio ${avg(tr).toFixed(2)}R (1. połowa ${avg(h1).toFixed(2)}R, 2. połowa ${avg(h2).toFixed(2)}R, ostatni rok ${avg(ly).toFixed(2)}R na ${ly.length}) · LONG ${avg(L).toFixed(2)}R/${L.length}, SHORT ${avg(S).toFixed(2)}R/${S.length} · najlepsza +${big.toFixed(1)}R · śr. ${(tr.reduce((s, x) => s + x.days, 0) / Math.max(1, tr.length)).toFixed(0)} dni\n   konto 1000 $ → ${r.eq.toFixed(0)} $ · ostatni rok ${pct(retSince(r.curve, y1))} · największy spadek ${(r.dd * 100).toFixed(0)}%`);
+  }
+
+  console.log('\n=== B) RANKING SIŁY: co 7 dni LONG najsilniejsze, SHORT najsłabsze (cały kapitał w grze) ===');
+  const VB = [
+    ['B1 LONG top 5 + SHORT dół 5, siła z 28 dni', { look: 28, n: 5, short: true, gross: 1 }],
+    ['B2 tylko LONG top 5 (28 dni)', { look: 28, n: 5, gross: 1 }],
+    ['B3 tylko LONG top 5 + filtr BTC (poza nim gotówka)', { look: 28, n: 5, gross: 1, regime: true }],
+    ['B4 L/S top/dół 5 + filtr BTC (LONG nad SMA100, SHORT pod)', { look: 28, n: 5, short: true, gross: 1, regime: true }],
+    ['B5 B4, siła z 14 dni', { look: 14, n: 5, short: true, gross: 1, regime: true }],
+    ['B6 B4, waga wg zmienności, 50% kapitału', { look: 28, n: 5, short: true, gross: 0.5, regime: true, volW: true }],
+  ];
+  for (const [name, v] of VB) {
+    const r = momSim(coins, regime, { from, ...v }); const n = r.wk.length, m = r.wk.reduce((a, b) => a + b, 0) / Math.max(1, n);
+    const sd = Math.sqrt(r.wk.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, n)); const half = Math.floor(n / 2);
+    const g = a => a.reduce((e, x) => e * (1 + x), 1) - 1;
+    console.log(`${name}\n   tygodni ${n} · na plus ${(r.wk.filter(x => x > 0).length / Math.max(1, n) * 100).toFixed(0)}% · śr. tydzień ${pct(m)} · 1. połowa ${pct(g(r.wk.slice(0, half)))}, 2. połowa ${pct(g(r.wk.slice(half)))} · Sharpe ${(sd ? m / sd * Math.sqrt(52) : 0).toFixed(2)}\n   konto 1000 $ → ${r.eq.toFixed(0)} $ · ostatni rok ${pct(retSince(r.curve, y1))} · największy spadek ${(r.dd * 100).toFixed(0)}%`);
+  }
+  const bh = btc.k.c, bi = btc.k.t.findIndex(t => t >= from), by = btc.k.t.findIndex(t => t >= y1);
+  console.log(`\nDla porównania: samo trzymanie BTC od 1.01.2023 ${pct(bh[bh.length - 1] / bh[bi] - 1)}, w ostatnim roku ${pct(bh[bh.length - 1] / bh[by] - 1)}.`);
+}
+main().catch(e => { console.error(e); process.exit(1); });
