@@ -865,5 +865,6 @@
  "koniec trendu": "trend ended",
  "„Koniec trendu” = zamknięcie dnia przebiło kanał 10 dni (⚪). „Ciągnięty zysk” = stop idący 3 ATR za ceną (🟢). Wyniki liczone od startu, bez dopisywania historii z testów.": "“Trend ended” = a daily close broke the 10-day channel (⚪). “Trailed profit” = the stop trailing 3 ATR behind the price (🟢). Results count from the start, with no history added from tests.",
  "Trend": "Trend",
- " na plus)": " in profit)"
+ " na plus)": " in profit)",
+ " liczba przy Trend = otwarte scenariusze trendu · bez stałego celu, stop idzie za ceną": " number at Trend = open trend scenarios · no fixed target, the stop trails the price"
 }

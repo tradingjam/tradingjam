@@ -865,5 +865,6 @@
  "koniec trendu": "趋势结束",
  "„Koniec trendu” = zamknięcie dnia przebiło kanał 10 dni (⚪). „Ciągnięty zysk” = stop idący 3 ATR za ceną (🟢). Wyniki liczone od startu, bez dopisywania historii z testów.": "“趋势结束”=日线收盘突破10日通道（⚪）。“跟随利润”=止损跟随价格3 ATR（🟢）。结果从开始起计算，不添加测试历史。",
  "Trend": "趋势",
- " na plus)": " 盈利)"
+ " na plus)": " 盈利)",
+ " liczba przy Trend = otwarte scenariusze trendu · bez stałego celu, stop idzie za ceną": " 趋势旁的数字 = 进行中的趋势场景 · 无固定目标，止损跟随价格"
 }

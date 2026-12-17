@@ -865,5 +865,6 @@
  "koniec trendu": "ट्रेंड ख़त्म",
  "„Koniec trendu” = zamknięcie dnia przebiło kanał 10 dni (⚪). „Ciągnięty zysk” = stop idący 3 ATR za ceną (🟢). Wyniki liczone od startu, bez dopisywania historii z testów.": "“ट्रेंड ख़त्म” = दैनिक क्लोज़ ने 10-दिन चैनल तोड़ा (⚪)। “पीछा किया मुनाफ़ा” = स्टॉप कीमत से 3 ATR पीछे (🟢)। परिणाम शुरुआत से, टेस्ट का इतिहास जोड़े बिना।",
  "Trend": "ट्रेंड",
- " na plus)": " मुनाफ़े में)"
+ " na plus)": " मुनाफ़े में)",
+ " liczba przy Trend = otwarte scenariusze trendu · bez stałego celu, stop idzie za ceną": " ट्रेंड पर संख्या = खुले ट्रेंड परिदृश्य · कोई तय लक्ष्य नहीं, स्टॉप कीमत के पीछे चलता है"
 }

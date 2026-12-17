@@ -344,7 +344,7 @@ function HorizonHero({ iv, onChange, counts }) {
           return (
             <TouchableOpacity key={k} onPress={() => onChange(k)} activeOpacity={0.8}
               style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 14, paddingVertical: 9, paddingHorizontal: 9, backgroundColor: on ? C.accent : C.card2, borderWidth: 1, borderColor: on ? C.accent : C.line }}>
-              <Text style={{ color: on ? C.bg : C.text, fontSize: 13, fontWeight: '700' }}>{t}</Text>
+              <Text numberOfLines={1} style={{ color: on ? C.bg : C.text, fontSize: 12.5, fontWeight: '700', flexShrink: 1 }}>{k === '1h' ? '24h' : t}</Text>
               <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.bg + '33' : n ? C.up + '26' : C.line }}>
                 <Text style={{ color: on ? C.bg : n ? C.up : C.mute, fontSize: 12, fontWeight: '900' }}>{n}</Text>
               </View>
@@ -352,7 +352,7 @@ function HorizonHero({ iv, onChange, counts }) {
           );
         })}
       </View>
-      <Text style={[s.small, { marginTop: 6 }]}><Text style={{ color: C.up, fontWeight: '800' }}>●</Text> liczba = scenariusze z przewagą (zielone) · układ 2:1: ryzykujesz 10 $, możesz zarobić 20 $</Text>
+      {iv === 'trend' ? <Text style={[s.small, { marginTop: 6 }]}><Text style={{ color: C.up, fontWeight: '800' }}>●</Text> liczba przy Trend = otwarte scenariusze trendu · bez stałego celu, stop idzie za ceną</Text> : <Text style={[s.small, { marginTop: 6 }]}><Text style={{ color: C.up, fontWeight: '800' }}>●</Text> liczba = scenariusze z przewagą (zielone) · układ 2:1: ryzykujesz 10 $, możesz zarobić 20 $</Text>}
     </View>
   );
 }
