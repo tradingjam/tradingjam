@@ -4,7 +4,7 @@
 // Wejście po otwarciu następnego dnia (czyli po zamknięciu dnia sygnału) – bez zaglądania w przyszłość.
 const X = require('../app/exchanges.js');
 const E = require('../app/engine.js');
-const N = +(process.env.N_COINS || 70), COST = 0.002; // koszt jednej strony (prowizja + poślizg)
+const N = +(process.env.N_COINS || 70), COST = +(process.env.COST || 0.002); // koszt jednej strony (prowizja + poślizg)
 const DAY = 864e5;
 
 const sma = (a, n, i) => { if (i < n - 1) return null; let s = 0; for (let j = i - n + 1; j <= i; j++) s += a[j]; return s / n; };
@@ -86,7 +86,11 @@ const pct = x => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%`;
 function retSince(curve, t) { const a = curve.find(([d]) => d >= t); const b = curve[curve.length - 1]; return a && b ? b[1] / a[1] - 1 : null; }
 
 async function main() {
-  const bn = (await X.binanceTickers()).filter(t => t.qv >= 3e6).sort((a, b) => b.qv - a.qv).slice(0, N);
+  let bn = (await X.binanceTickers()).filter(t => t.qv >= 3e6).sort((a, b) => b.qv - a.qv).slice(0, N);
+  if (process.env.VENUE === 'kraken') { // tylko coiny dostępne na Kraken (jak konto W)
+    const kr = new Set((await require('../bot/venues.js').VENUES.kraken.tickers()).map(t => E.cleanBase(t.base)));
+    bn = bn.filter(t => kr.has(E.cleanBase(t.base))); console.log(`Tylko coiny z Krakena: ${bn.length}`);
+  }
   const coins = [];
   for (const t of bn) {
     try {

@@ -6,6 +6,12 @@ on:
       n_coins:
         description: 'Ile coinów z Binance'
         default: '70'
+      venue:
+        description: 'kraken = tylko coiny z Krakena'
+        default: ''
+      cost:
+        description: 'Koszt jednej strony (prowizja + poślizg)'
+        default: '0.002'
 
 jobs:
   test:
@@ -19,4 +25,6 @@ jobs:
       - name: Backtest
         env:
           N_COINS: ${{ github.event.inputs.n_coins }}
+          VENUE: ${{ github.event.inputs.venue }}
+          COST: ${{ github.event.inputs.cost }}
         run: node scripts/backtest-trend.js
