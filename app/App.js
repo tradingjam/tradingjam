@@ -1938,9 +1938,9 @@ function AppMain() {
     return [['all', 'Wszystkie', coins.length], ...Object.keys(E.CATS).filter(k => n[k]).map(k => [k, E.CATS[k].label, n[k]])];
   }, [coins]);
   const coinsCat = useMemo(() => (catF === 'all' ? coins : coins.filter(c => catKey(c) === catF)), [coins, catF]);
-  const greenRows = useMemo(() => { const o = {}; for (const [k] of HORIZONS) o[k] = E.rankTop(coinsCat, k, dir, 10, 'big').filter(r => r.tier === 0 && liveStatus(r) === 'active'); return o; }, [coinsCat, coins, dir]);
+  const greenRows = useMemo(() => { const o = {}; for (const [k] of HORIZONS) o[k] = E.rankTop(coinsCat, k, dir, 10, 'big', { edge: true }).filter(r => r.tier === 0 && liveStatus(r) === 'active'); return o; }, [coinsCat, coins, dir]);
   const greenN = useMemo(() => { const o = {}; for (const k in greenRows) o[k] = greenRows[k].length; return o; }, [greenRows]);
-  const top = useMemo(() => { const t = E.rankTop(coinsCat, iv, dir, 10, mode); const done = t.filter(r => liveStatus(r) !== 'active'); return [...t.filter(r => liveStatus(r) === 'active'), ...done.map(r => ({ ...r, tier: Math.max(1, r.tier) }))]; }, [coinsCat, coins, iv, dir, mode]);
+  const top = useMemo(() => { const t = E.rankTop(coinsCat, iv, dir, 10, mode, { edge: true }); const done = t.filter(r => liveStatus(r) !== 'active'); return [...t.filter(r => liveStatus(r) === 'active'), ...done.map(r => ({ ...r, tier: Math.max(1, r.tier) }))]; }, [coinsCat, coins, iv, dir, mode]);
   const horizonTxt = E.CFG[iv].horizonTxt;
 
   const filtered = useMemo(() => {

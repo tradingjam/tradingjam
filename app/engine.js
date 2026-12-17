@@ -560,6 +560,14 @@ function rules2Fail(r, bt) {
   if (r.iv === '4h' && bt !== null && bt !== undefined && (L ? bt < -0.5 : bt > 0.5)) return 'na 3 dni bez gry pod prąd trendu BTC';
   return null;
 }
+// 17.12.2026: na 24 godz. bez SHORT w dolnej ćwiartce zakresu 20 świec i bez LONG w górnej (backtest roczny: −0,04R → +0,05R,
+// lepiej w obu połowach roku, spadki 21% → 10%). Na 7 i 14 dniach filtr szkodził, więc tylko '1h'.
+const EDGE_IV = { '1h': 0.25 };
+function edgeBlock(r) {
+  const e = EDGE_IV[r.iv], rg = r.a && r.a.raw ? r.a.raw.range : null;
+  if (e === undefined || typeof rg !== 'number' || !r.d) return false;
+  return r.d.dir === 'SHORT' ? rg <= e : rg >= 1 - e;
+}
 function rankTop(coins, iv, dir = 'all', n = 10, mode = 'equal', opts = {}) {
   const rows = [];
   const bt = opts.rules === 2 ? (opts.btcTrend !== undefined ? opts.btcTrend : btcTrendOf(coins, iv)) : null;
@@ -570,6 +578,7 @@ function rankTop(coins, iv, dir = 'all', n = 10, mode = 'equal', opts = {}) {
       const cand = ['long', 'short'].map(sd => dirOf(a, mode, sd)).filter(d => d && d.p !== null).map(d => {
         const r = { coin: c, a, d, iv }; r.tier = rankTier(r); r.lift = liftOf(d);
         if (opts.rules === 2 && r.tier === 0) { const f = rules2Fail(r, bt); if (f) { r.tier = 1; r.rule2 = f; } }
+        if (opts.edge && r.tier === 0 && edgeBlock(r)) { r.tier = 1; r.rule2 = 'cena przy brzegu zakresu 20 świec – na 24 godz. nie wchodzimy w tę stronę'; }
         return r;
       });
       cand.sort((x, y) => (x.tier - y.tier) || (y.lift - x.lift) || (y.d.p - x.d.p));
@@ -581,7 +590,7 @@ function rankTop(coins, iv, dir = 'all', n = 10, mode = 'equal', opts = {}) {
   }
   // Kolejność: 0 = wiarygodny i powyżej progu, 1 = wiarygodny pod progiem, 2 = z ostrzeżeniem.
   // W grupie: największa przewaga nad normą („teraz − normalnie”), potem wyższy procent.
-  for (const r of rows) { r.tier = rankTier(r); r.lift = liftOf(r.d); if (opts.rules === 2 && r.tier === 0) { const f = rules2Fail(r, bt); if (f) { r.tier = 1; r.rule2 = f; } } }
+  for (const r of rows) { r.tier = rankTier(r); r.lift = liftOf(r.d); if (opts.rules === 2 && r.tier === 0) { const f = rules2Fail(r, bt); if (f) { r.tier = 1; r.rule2 = f; } } if (opts.edge && r.tier === 0 && edgeBlock(r)) { r.tier = 1; r.rule2 = 'cena przy brzegu zakresu 20 świec – na 24 godz. nie wchodzimy w tę stronę'; } }
   // tryb auto: w grupie wg oczekiwanego wyniku (w backteście lepiej niż wg przewagi na 14 dni)
   rows.sort((x, y) => (x.tier - y.tier) || (mode === 'auto' ? evOf(y.d) - evOf(x.d) : 0) || (y.lift - x.lift) || (y.d.p - x.d.p));
   return rows.slice(0, n);

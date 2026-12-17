@@ -226,7 +226,7 @@ async function main() {
   }
   return added; };
   const prune = h => { const o = h.filter(p => p.status === 'open'), c = h.filter(p => p.status !== 'open').sort((a, b) => b.closedAt - a.closedAt).slice(0, CONF.HISTORY_MAX_CLOSED); return [...o, ...c]; };
-  const added = addPicks(history, {}), added2 = addPicks(history2, { tag: 1, oneDir: true, stopXIv: { '1h': 1.5 } }) /* 15.12.2026: jedne zasady (sprzed 9.12), 24 godz. w aplikacji ze stopem 1,5× */, added2s = addPicks(history2s, { rules: 2, dirBy: 'lift' });
+  const added = addPicks(history, {}), added2 = addPicks(history2, { tag: 1, oneDir: true, edge: true, stopXIv: { '1h': 1.5 } }) /* 15.12.2026: jedne zasady (sprzed 9.12), 24 godz. w aplikacji ze stopem 1,5× */, added2s = addPicks(history2s, { rules: 2, dirBy: 'lift' });
   // test 3 dni: tylko z prądem BTC, stop 1,5× (cel bez zmian), rozliczane też z ciągnięciem zysku – nikt tego nie gra
   const added3d = addPicks(history3d, { ivs: ['4h'], btcOnly: true, stopX: 1.5 });
   history = prune(history); history2 = prune(history2); history2s = prune(history2s); history3d = prune(history3d);

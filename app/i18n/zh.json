@@ -842,5 +842,6 @@
  "brak danych do porównania": "无数据可比较",
  "⏱ sprawdzamy, co by było dalej": "⏱ 正在检查之后会怎样",
  "lepiej trzymać": "持有更好",
- "dobrze ucięte": "平仓正确"
+ "dobrze ucięte": "平仓正确",
+ "cena przy brzegu zakresu 20 świec – na 24 godz. nie wchodzimy w tę stronę": "价格处于20根K线区间边缘——24小时周期不朝此方向入场"
 }
