@@ -10,7 +10,7 @@ on:
         description: 'kraken = tylko coiny z Krakena'
         default: ''
       only:
-        description: 'chop = filtr rynku bocznego, years = rok po roku, years-hyb = połączenia'
+        description: 'chop = filtr rynku bocznego, years = rok po roku, years-hyb = połączenia, endeixa = odtworzenie Endeixa'
         default: ''
       cost:
         description: 'Koszt jednej strony (prowizja + poślizg)'

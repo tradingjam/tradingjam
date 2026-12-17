@@ -135,6 +135,68 @@ async function main() {
     console.log(`${name}\n   transakcji ${tr.length} · wygrane ${(win * 100).toFixed(0)}% · średnio ${avg(tr).toFixed(2)}R (1. połowa ${avg(h1).toFixed(2)}R, 2. połowa ${avg(h2).toFixed(2)}R, ostatni rok ${avg(ly).toFixed(2)}R na ${ly.length}) · LONG ${avg(L).toFixed(2)}R/${L.length}, SHORT ${avg(S).toFixed(2)}R/${S.length} · najlepsza +${big.toFixed(1)}R · śr. ${(tr.reduce((s, x) => s + x.days, 0) / Math.max(1, tr.length)).toFixed(0)} dni\n   konto 1000 $ → ${r.eq.toFixed(0)} $ · ostatni rok ${pct(retSince(r.curve, y1))} · największy spadek ${(r.dd * 100).toFixed(0)}%`);
   }
 
+  if (process.env.ONLY === 'endeixa') {
+    // Odtworzenie zasad Endeixa (17.12.2026, z ich strony): co niedzielę 20 największych kontraktów (tu: top 20 wg obrotu z 30 dni),
+    // sortowanie po wyniku z 28 dni, top 5 LONG, dół 5 SHORT; wielkość wg zmienności (spokojne większe), dźwignia do 2×, cel 30% zmienności rocznie;
+    // połowa wielkości, gdy Nasdaq słaby; stop 2 tygodniowe zmienności, cel 3; reszta zamykana w następną niedzielę.
+    let nq = null;
+    try { const https = require('https'); const txt = await new Promise((res, rej) => https.get('https://stooq.com/q/d/l/?s=%5Endq&i=d', r => { let d = ''; r.on('data', c => d += c); r.on('end', () => res(d)); }).on('error', rej));
+      const rows = txt.trim().split('\n').slice(1).map(l => l.split(',')).filter(r => r.length >= 5 && +r[4] > 0); if (rows.length > 300) nq = rows.map(r => [Date.parse(r[0] + 'T00:00:00Z'), +r[4]]); } catch (e) { }
+    console.log(nq ? `Nasdaq: ${nq.length} dni danych (słaby = poniżej średniej 100 dni – założenie, strona nie podaje definicji)` : 'Nasdaq: brak danych – wariant z filtrem Nasdaq pominięty');
+    const nqWeak = t => { if (!nq) return false; let i = -1; for (let j = 0; j < nq.length && nq[j][0] <= t; j++) i = j; if (i < 100) return false; const m = nq.slice(i - 99, i + 1).reduce((q, x) => q + x[1], 0) / 100; return nq[i][1] < m; };
+    const C2 = 0.0015; // koszt jednej strony (prowizja + poślizg) na największych coinach
+    const dvol = (c, i, n) => { let s = 0, s2 = 0, k = 0; for (let j = i - n + 1; j <= i; j++) { if (j < 1) continue; const r = c.k.c[j] / c.k.c[j - 1] - 1; s += r; s2 += r * r; k++; } const m = s / k; return Math.sqrt(Math.max(0, s2 / k - m * m)); };
+    const run = o => {
+      const days = btc.k.t.filter(t => t >= Date.UTC(2020, 8, 1) && new Date(t).getUTCDay() === 0); // świece niedzielne
+      let eq = 1000, peak = 1000, dd = 0; const curve = [[days[0], 1000]], weeks = []; let prevW = new Map();
+      for (const sun of days) {
+        const pool = coins.filter(c => { const i = c.ix.get(sun); return i !== undefined && i >= 60 && c.ix.get(sun + 7 * DAY) !== undefined; }).map(c => { const i = c.ix.get(sun); let qv = 0; for (let j = i - 29; j <= i; j++) qv += c.k.v[j] * c.k.c[j]; return { c, i, qv }; })
+          .sort((a, b) => b.qv - a.qv).slice(0, 20);
+        if (pool.length < 15) continue;
+        pool.forEach(x => { x.mom = x.c.k.c[x.i] / x.c.k.c[x.i - 28] - 1; x.vd = dvol(x.c, x.i, 30); });
+        pool.sort((a, b) => b.mom - a.mom);
+        const legs = [...pool.slice(0, 5).map(x => ({ ...x, s: 1 })), ...pool.slice(-5).map(x => ({ ...x, s: -1 }))];
+        // wagi: odwrotnie do zmienności, przeskalowane do 30% zmienności rocznej portfela (z ostatnich 60 dni), dźwignia ≤ 2×
+        let w = legs.map(x => o.volW ? 1 / Math.max(x.vd, 1e-4) : 1); const ws = w.reduce((a, b) => a + b, 0); w = w.map(v => v / ws);
+        if (o.target) { const pr = []; for (let d = 1; d <= 60; d++) { let r = 0; legs.forEach((x, q) => { const j = x.i - 60 + d; if (j > 0) r += w[q] * x.s * (x.c.k.c[j] / x.c.k.c[j - 1] - 1); }); pr.push(r); }
+          const m = pr.reduce((a, b) => a + b, 0) / pr.length, sd = Math.sqrt(pr.reduce((a, b) => a + (b - m) ** 2, 0) / pr.length) * Math.sqrt(365); const sc = Math.min(2, sd > 0 ? o.target / sd : 1); w = w.map(v => v * sc); }
+        else w = w.map(v => v * (o.gross || 1));
+        if (o.nasdaq && nqWeak(sun)) w = w.map(v => v / 2);
+        // tydzień: stop 2 i cel 3 tygodniowe zmienności, sprawdzane na świecach dziennych (gdy oba tego samego dnia – stop)
+        let ret = 0; const turn = [];
+        legs.forEach((x, q) => {
+          const wv = x.vd * Math.sqrt(7), e = x.c.k.c[x.i]; let out = null;
+          for (let d = 1; d <= 7; d++) { const j = x.i + d; if (j >= x.c.k.c.length) break;
+            if (o.sl) { const stop = e * (1 - x.s * 2 * wv), tp = e * (1 + x.s * 3 * wv);
+              if (x.s > 0 ? x.c.k.l[j] <= stop : x.c.k.h[j] >= stop) { out = x.s > 0 ? Math.min(stop, x.c.k.o[j]) : Math.max(stop, x.c.k.o[j]); break; }
+              if (x.s > 0 ? x.c.k.h[j] >= tp : x.c.k.l[j] <= tp) { out = x.s > 0 ? Math.max(tp, x.c.k.o[j]) : Math.min(tp, x.c.k.o[j]); break; } }
+            if (d === 7) out = x.c.k.c[j]; }
+          if (out === null) out = e;
+          const r = Math.max(-0.95, x.s * (out / e - 1)) - 2 * C2; ret += w[q] * r;
+        });
+        eq *= 1 + ret; weeks.push([sun, ret]); peak = Math.max(peak, eq); dd = Math.max(dd, 1 - eq / peak); curve.push([sun + 7 * DAY, eq]);
+      }
+      return { eq, dd, weeks, curve };
+    };
+    const V = [['Endeixa 1:1 (wagi wg zmienności, cel 30% rocznie, stop 2 / cel 3, filtr Nasdaq)', { volW: true, target: 0.30, sl: true, nasdaq: true }],
+      ['to samo bez filtra Nasdaq', { volW: true, target: 0.30, sl: true }],
+      ['bez stopu i celu (tylko zamknięcie w niedzielę)', { volW: true, target: 0.30, nasdaq: true }],
+      ['najprościej: równe wagi, 100% kapitału, stop 2 / cel 3', { gross: 1, sl: true }]];
+    for (const [name, o] of V) {
+      if (o.nasdaq && !nq) continue;
+      const r = run(o); const yrs = {}, mon = {};
+      for (const [t, x] of r.weeks) { const y = new Date(t).getUTCFullYear(), m = new Date(t).toISOString().slice(0, 7); yrs[y] = (yrs[y] ?? 1) * (1 + x); mon[m] = (mon[m] ?? 1) * (1 + x); }
+      const ms = Object.entries(mon).map(([m, v]) => [m, v - 1]).sort((a, b) => a[1] - b[1]);
+      const qs = {}; for (const [m, v] of Object.entries(mon)) { const q = m.slice(0, 4) + ' Q' + (Math.floor((+m.slice(5) - 1) / 3) + 1); qs[q] = (qs[q] ?? 1) * v; }
+      const qa = Object.entries(qs).map(([q, v]) => [q, v - 1]).sort((a, b) => a[1] - b[1]);
+      console.log(`ENDX ${name}\n   1000 $ (wrzesień 2020) → ${r.eq.toFixed(0)} $ · największy spadek konta ${(r.dd * 100).toFixed(0)}% · tygodni ${r.weeks.length}, na plus ${(r.weeks.filter(x => x[1] > 0).length / r.weeks.length * 100).toFixed(0)}% · miesięcy na minusie ${ms.filter(x => x[1] < 0).length} z ${ms.length}`
+        + `\n   lata: ${Object.entries(yrs).map(([y, v]) => `${y} ${pct(v - 1)}`).join(' · ')}`
+        + `\n   najgorsze miesiące: ${ms.slice(0, 5).map(([m, v]) => `${m} ${pct(v)}`).join(' · ')}`
+        + `\n   najlepsze miesiące: ${ms.slice(-5).reverse().map(([m, v]) => `${m} ${pct(v)}`).join(' · ')}`
+        + `\n   najgorsze kwartały: ${qa.slice(0, 4).map(([q, v]) => `${q} ${pct(v)}`).join(' · ')} · najlepsze: ${qa.slice(-3).reverse().map(([q, v]) => `${q} ${pct(v)}`).join(' · ')}`);
+    }
+    return;
+  }
   if (process.env.ONLY === 'combo') {
     // Wspólna symulacja konta W (17.12.2026): trend A1 (0,5%) + trend A5+C6 (0,5%) + scenariusze 7 dni (1%) + 14 dni (1%).
     // Jedno konto 1000 $, maks. 10 pozycji, łączne ryzyko ≤ 10%, dzienny limit straty 6%, na coinie maks. jedna pozycja z każdej części.
