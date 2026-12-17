@@ -860,4 +860,39 @@ function patternsAt(k, i0, atr) {
   return { top: find(true), bot: find(false), eng };
 }
 
-module.exports = { patternsAt, lossWhy, resolveTrail, resolveHold, trailStats, RULES2_T, rules2Fail, btcTrendOf, trendSignal, TREND_SIG, HOW_P, tightStop, MIN_STOP_PCT, withDailyExt, extCtx, evOf, RW_OF, UNPROVEN_IV, dedupeHistory, _internal, historyBreakdown, btcContext, HORIZON_MS, resolvePick, historyStats, rankReason, liftOf, LOW_QV, isIlliquid, REGIME_X, FACTORS, BIG, MODE_BE, MODE_RR, verdict, ALT_CFG, MIN_DAILY, EXTREME_PCT, isExtreme, weakWhy, SAFE, BREAK_EVEN, CATS, catOf, cleanBase, CFG, HISTORY, VALID_N, EDGE_MIN, parseKlines, analyze, reasons, compact, dirOf, rankTop };
+// ---------- 18.12.2026: scenariusze „Trend” (wybicie kanału 20 dni na świecach dziennych, jak konto W) ----------
+// T_A5 (🟢 z trendem rynku): kierunek zgodny z BTC (SMA100) i rynek w ruchu (wydajność ruchu BTC z 40 dni ≥ 0,15); stop ciągnięty 3 ATR za zamknięciem.
+// T_A1 (⚪ samo wybicie): bez potwierdzenia BTC; wyjście, gdy zamknięcie dnia przebije kanał 10 dni.
+// Stop startowy 2 ATR (średni dzienny ruch z 20 dni), bez stałego celu i bez limitu czasu. Koszt 0,2% za stronę w wyniku (R).
+const T_DAY = 864e5, T_COST = 0.002;
+function donchAt(k, i, n = 20, x = 10) {
+  if (i < Math.max(n, x) + 1) return null;
+  const hi = (m, j = i) => Math.max(...k.h.slice(j - m, j)), lo = (m, j = i) => Math.min(...k.l.slice(j - m, j));
+  let a = null; for (let j = Math.max(1, i - 120); j <= i; j++) { const tr = Math.max(k.h[j] - k.l[j], Math.abs(k.h[j] - k.c[j - 1]), Math.abs(k.l[j] - k.c[j - 1])); a = a === null ? tr : (a * 19 + tr) / 20; }
+  return { c: k.c[i], atr: a, hi: hi(n), lo: lo(n), hiX: hi(x), loX: lo(x), up: k.c[i] > hi(n), dn: k.c[i] < lo(n) };
+}
+function btcRegime(k, now = Date.now()) {
+  let i = k.t.length - 1; while (i >= 0 && k.t[i] + T_DAY > now) i--;
+  if (i < 101) return { up: null, er: null };
+  const sma = k.c.slice(i - 99, i + 1).reduce((q, x) => q + x, 0) / 100; let sm = 0; for (let j = i - 39; j <= i; j++) sm += Math.abs(k.c[j] - k.c[j - 1]);
+  return { up: k.c[i] > sma, er: sm ? +(Math.abs(k.c[i] - k.c[i - 40]) / sm).toFixed(3) : 0 };
+}
+// rozliczenie otwartego scenariusza trendu na świecach dziennych (ostatnia, niezamknięta świeca – tylko sprawdzenie stopu)
+function donchSettle(p, k, now = Date.now()) {
+  if (!k || !k.t || p.status !== 'open') return p;
+  const L = p.dir === 'LONG', unit = Math.abs(p.price - p.stop0); if (!(unit > 0)) return p;
+  let stop = p.stop, best = p.best ?? p.price, out = null, how = null, at = null;
+  for (let j = 0; j < k.t.length; j++) {
+    if (k.t[j] <= p.day) continue; const closed = k.t[j] + T_DAY <= now;
+    if (k.t[j] + T_DAY <= p.t) continue; // świeca przed wejściem
+    if (L ? k.l[j] <= stop : k.h[j] >= stop) { const gap = k.t[j] >= p.t && (L ? k.o[j] < stop : k.o[j] > stop); out = gap ? k.o[j] : stop; how = stop !== p.stop0 && (L ? stop > p.stop0 : stop < p.stop0) ? 'trail' : 'stop'; at = Math.min(now, k.t[j] + T_DAY); break; }
+    if (!closed) break;
+    best = L ? Math.max(best, k.c[j]) : Math.min(best, k.c[j]);
+    if (p.rule === 'A5') { const ns = L ? k.c[j] - 3 * p.atr : k.c[j] + 3 * p.atr; if (L ? ns > stop : ns < stop) stop = ns; }
+    else if (j >= 10) { const lo = Math.min(...k.l.slice(j - 10, j)), hi = Math.max(...k.h.slice(j - 10, j)); if (L ? k.c[j] < lo : k.c[j] > hi) { out = k.c[j]; how = 'channel'; at = k.t[j] + T_DAY; break; } }
+  }
+  const last = k.c[k.c.length - 1], cost = 2 * T_COST * p.price / unit;
+  if (out !== null) { const r = (L ? out - p.price : p.price - out) / unit - cost; return { ...p, status: 'closed', exit: out, closedAt: at, how, r: +r.toFixed(2), best, stop }; }
+  return { ...p, stop, best, cur: +(((L ? last - p.price : p.price - last) / unit) - cost).toFixed(2), last, checkedAt: now };
+}
+module.exports = { donchAt, btcRegime, donchSettle, T_COST, patternsAt, lossWhy, resolveTrail, resolveHold, trailStats, RULES2_T, rules2Fail, btcTrendOf, trendSignal, TREND_SIG, HOW_P, tightStop, MIN_STOP_PCT, withDailyExt, extCtx, evOf, RW_OF, UNPROVEN_IV, dedupeHistory, _internal, historyBreakdown, btcContext, HORIZON_MS, resolvePick, historyStats, rankReason, liftOf, LOW_QV, isIlliquid, REGIME_X, FACTORS, BIG, MODE_BE, MODE_RR, verdict, ALT_CFG, MIN_DAILY, EXTREME_PCT, isExtreme, weakWhy, SAFE, BREAK_EVEN, CATS, catOf, cleanBase, CFG, HISTORY, VALID_N, EDGE_MIN, parseKlines, analyze, reasons, compact, dirOf, rankTop };

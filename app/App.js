@@ -57,7 +57,7 @@ function widenStops(j) {
   }
   return j;
 }
-const RES_HORIZONS = [['1h', '24 godz.'], ['7dd', '7 dni'], ['1d', '14 dni'], ['4h', '3 dni (wycofane)']];
+const RES_HORIZONS = [['1h', '24 godz.'], ['7dd', '7 dni'], ['1d', '14 dni'], ['trend', 'Trend'], ['4h', '3 dni (wycofane)']];
 const HSHORT = { '1h': '24h', '4h': '3d', '7dd': '7d', '1d': '14d' };
 const HORIZON_INFO = {
   '1h': 'Prognoza na najbliższe 24 godziny · liczona ze świec 1-godzinnych · krótki trading',
@@ -339,11 +339,11 @@ function HorizonHero({ iv, onChange, counts }) {
   return (
     <View style={{ marginTop: 12 }}>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {HORIZONS.map(([k, t]) => {
+        {[...HORIZONS, ['trend', 'Trend']].map(([k, t]) => {
           const on = iv === k, n = counts[k] || 0;
           return (
             <TouchableOpacity key={k} onPress={() => onChange(k)} activeOpacity={0.8}
-              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 14, paddingVertical: 9, paddingHorizontal: 12, backgroundColor: on ? C.accent : C.card2, borderWidth: 1, borderColor: on ? C.accent : C.line }}>
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 14, paddingVertical: 9, paddingHorizontal: 9, backgroundColor: on ? C.accent : C.card2, borderWidth: 1, borderColor: on ? C.accent : C.line }}>
               <Text style={{ color: on ? C.bg : C.text, fontSize: 13, fontWeight: '700' }}>{t}</Text>
               <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.bg + '33' : n ? C.up + '26' : C.line }}>
                 <Text style={{ color: on ? C.bg : n ? C.up : C.mute, fontSize: 12, fontWeight: '900' }}>{n}</Text>
@@ -1138,6 +1138,87 @@ function ThemePicker({ value, onChange }) {
 const HISTORY_URL = RESULTS_URL.replace('results.json', 'history.json');
 const fmtDate = t => new Date(t).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const HISTORY2_URL = RESULTS_URL.replace('results.json', 'history2.json');
+// 18.12.2026: scenariusze „Trend” (wybicie kanału 20 dni, świece dzienne) – historyT.json
+const TREND_URL = RESULTS_URL.replace('results.json', 'historyT.json');
+const RULE_TXT = { A5: '🟢 z trendem rynku', A1: '⚪ samo wybicie' };
+const T_HOW = { stop: '✗ stop', trail: '✓ ciągnięty zysk', channel: 'koniec trendu' };
+function useTrend() {
+  const [t, setT] = useState(null);
+  useEffect(() => { if (!SERVER_ON) { setT({ items: [] }); return; } fetch(TREND_URL + '?t=' + Date.now()).then(r => (r.ok ? r.json() : null)).then(j => setT(j && Array.isArray(j.items) ? j : { items: [] })).catch(() => setT({ items: [] })); }, []);
+  return t;
+}
+function TrendList({ data, coins, onPick, dir }) {
+  if (!data) return <View style={{ marginTop: 20 }}><ActivityIndicator color={C.accent} /></View>;
+  const open = data.items.filter(p => p.status === 'open' && (dir === 'all' || p.dir.toLowerCase() === dir)).sort((a, b) => (a.rule === b.rule ? b.t - a.t : a.rule === 'A5' ? -1 : 1));
+  const b = data.btc;
+  return (
+    <View>
+      <Text style={s.h2}>Trend dzienny · wybicia kanału 20 dni</Text>
+      <View style={{ borderLeftWidth: 4, borderLeftColor: C.accent, backgroundColor: C.accent + '14', borderWidth: 1, borderColor: C.accent + '44', borderRadius: 18, padding: 14, marginTop: 8 }}>
+        <Text style={s.small}>Raz dziennie, po zamknięciu świecy dziennej, szukamy coinów, które wybiły najwyższy szczyt z 20 dni (LONG) albo najniższy dołek z 20 dni (SHORT). Bez stałego celu: zysk ciągnie się tak długo, jak trwa trend. Stop na start: 2 średnie dzienne ruchy (2 ATR).</Text>
+        <Text style={[s.small, { marginTop: 6 }]}><Text style={{ fontWeight: '800', color: C.text }}>🟢 z trendem rynku</Text> – kierunek zgodny z BTC (nad / pod średnią 100 dni) i rynek w ruchu. Stop idzie 3 ATR za ceną.</Text>
+        <Text style={s.small}><Text style={{ fontWeight: '800', color: C.text }}>⚪ samo wybicie</Text> – bez potwierdzenia BTC. Wyjście, gdy zamknięcie dnia przebije dołek (LONG) albo szczyt (SHORT) z 10 dni.</Text>
+        <Text style={[s.small, { marginTop: 6 }]}>Na plus kończy się tylko ok. 35–40% scenariuszy, ale wygrane są kilka razy większe od strat i trwają często tygodniami. Test 2023–2026: średnio ok. +0,5R na scenariusz po kosztach.</Text>
+        {b ? <Text style={[s.small, { marginTop: 6 }]}>Rynek teraz: BTC {b.up === null ? '?' : b.up ? 'nad' : 'pod'} średnią 100 dni · {b.er === null ? '?' : b.er >= 0.15 ? 'rynek w ruchu' : 'rynek boczny – nowe wybicia są tylko ⚪'}</Text> : null}
+      </View>
+      {!open.length ? <Text style={[s.small, { marginTop: 12 }]}>Teraz brak otwartych scenariuszy trendu. Nowe wybicia sprawdzamy codziennie ok. 1:00 w nocy.</Text> : null}
+      {open.map(p => { const c = coins.find(x => x.ex === p.ex && x.sym === p.sym), cur = typeof p.cur === 'number' ? p.cur : 0, col = cur > 0 ? C.up : C.accent, run = p.stop !== p.stop0 && (p.dir === 'LONG' ? p.stop > p.price : p.stop < p.price); return (
+        <TouchableOpacity key={p.id} activeOpacity={c ? 0.7 : 1} disabled={!c} onPress={() => c && onPick(c)} style={resCard(col)}>
+          <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
+            <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {RULE_TXT[p.rule]}{p.kr ? ' · Kraken' : ''}</Text></Text>
+            <Text style={s.small}>od {fmtDate(p.t)} · wejście {fmtPrice(p.price)} · stop {fmtPrice(p.stop)}{p.rule === 'A5' ? ' (idzie za ceną)' : ''}</Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <View style={{ backgroundColor: col + '26', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+              <Text style={{ color: col, fontWeight: '900', fontSize: 12 }}>{run ? '📈 CIĄGNIE ZYSK' : '● W GRZE'}</Text>
+            </View>
+            <Text style={[s.meta, { color: cur >= 0 ? C.up : C.down }]}>{cur >= 0 ? '+' : '−'}{Math.abs(cur * 10).toFixed(2)} $ · {cur >= 0 ? '+' : ''}{cur}R</Text>
+          </View>
+        </TouchableOpacity>
+      ); })}
+      <Text style={[s.small, { marginTop: 12 }]}>Kwoty przy ryzyku 10 $ na scenariusz (1R = 10 $), po kosztach 0,2% za stronę. Wynik na żywo liczony z ceny przy ostatnim skanie.</Text>
+    </View>
+  );
+}
+function TrendResults({ data }) {
+  if (!data) return <View style={{ marginTop: 20 }}><ActivityIndicator color={C.accent} /></View>;
+  const closed = data.items.filter(p => p.status === 'closed').sort((a, b) => b.closedAt - a.closedAt), open = data.items.filter(p => p.status === 'open');
+  const parts = [['all', 'Wszystkie'], ['A5', RULE_TXT.A5], ['A1', RULE_TXT.A1]].map(([k, t]) => { const g = closed.filter(p => k === 'all' || p.rule === k); return { k, t, n: g.length, win: g.filter(p => p.r > 0).length, money: g.reduce((q, p) => q + p.r, 0) * 10 }; });
+  const all = parts[0];
+  return (
+    <View>
+      <View style={[s.card, { marginTop: 8 }, all.n ? { borderWidth: 2, borderColor: (all.money >= 0 ? C.up : C.down) + '99', backgroundColor: (all.money >= 0 ? C.up : C.down) + '14' } : null]}>
+        {all.n === 0 ? <Text style={s.li}>Historia trendu dopiero się zbiera (start 18.12.2026). Scenariusze trendu trwają zwykle od kilku dni do kilku tygodni. W trakcie: {open.length}.</Text> : (
+          <>
+            {parts.map(x => (
+              <View key={x.k} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: x.k === 'all' ? 0 : 6 }}>
+                <Text style={{ color: C.text, fontWeight: x.k === 'all' ? '800' : '600', fontSize: x.k === 'all' ? 15 : 13 }}>{x.t} <Text style={s.meta}>({x.n} · {x.n ? pct0(x.win / x.n) : '–'}{' na plus)'}</Text></Text>
+                <Text style={{ color: x.money >= 0 ? C.up : C.down, fontWeight: '900', fontSize: x.k === 'all' ? 24 : 15 }}>{x.money >= 0 ? '+' : '−'}{Math.abs(x.money).toFixed(0)} $</Text>
+              </View>
+            ))}
+            <Text style={[s.small, { marginTop: 6 }]}>W trakcie: {open.length} · kwoty przy 10 $ ryzyka na scenariusz, po kosztach</Text>
+          </>
+        )}
+      </View>
+      {closed.length ? <Text style={s.h3}>Ostatnio rozliczone</Text> : null}
+      {closed.slice(0, 40).map(p => (
+        <View key={p.id} style={resCard(p.r > 0 ? C.up : p.r < 0 ? C.down : C.side)}>
+          <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
+            <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {RULE_TXT[p.rule]}</Text></Text>
+            <Text style={s.small}>{fmtDate(p.t)} → {fmtDate(p.closedAt)} · {Math.max(1, Math.round((p.closedAt - p.t) / 864e5))} dn.</Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <View style={{ backgroundColor: (p.r > 0 ? C.up : p.r < 0 ? C.down : C.side) + '26', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+              <Text style={{ color: p.r > 0 ? C.up : p.r < 0 ? C.down : C.mute, fontWeight: '900', fontSize: 16 }}>{p.r >= 0 ? '+' : '−'}{Math.abs(p.r * 10).toFixed(2)} $</Text>
+            </View>
+            <Text style={s.meta}>{T_HOW[p.how] || ''} · {p.r >= 0 ? '+' : ''}{p.r}R</Text>
+          </View>
+        </View>
+      ))}
+      <Text style={[s.small, { marginTop: 12 }]}>„Koniec trendu” = zamknięcie dnia przebiło kanał 10 dni (⚪). „Ciągnięty zysk” = stop idący 3 ATR za ceną (🟢). Wyniki liczone od startu, bez dopisywania historii z testów.</Text>
+    </View>
+  );
+}
 
 
 // ---------- Analiza przegranej (kody z E.lossWhy, zapisane przez skaner w historii) ----------
@@ -1198,7 +1279,7 @@ const VAR_LABELS = ['jak teraz', 'połowa zysku na +1R, stop na wejście', 'stop
 // 16.12.2026: wyraźniejsze wyniki – każdy scenariusz w kolorowej ramce (zielona: zysk, czerwona: strata, akcent: w grze)
 const resCard = col => ({ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 8, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: col + '55', borderLeftWidth: 5, borderLeftColor: col, backgroundColor: col + '12' });
 // 16.12.2026 (styl Revolut): duża kwota na środku, linia wyniku i okrągłe przyciski horyzontów
-const HZ_ICON = { '1h': 'flash', '7dd': 'trending-up', '1d': 'calendar', '4h': 'archive' };
+const HZ_ICON = { '1h': 'flash', '7dd': 'trending-up', '1d': 'calendar', trend: 'pulse', '4h': 'archive' };
 function Spark({ pts, color, h = 80 }) {
   if (Platform.OS !== 'web' || !pts || pts.length < 2) return <View style={{ height: 12 }} />;
   const w = 340, mn = Math.min(...pts), mx = Math.max(...pts), sc = v => h - 6 - ((v - mn) / ((mx - mn) || 1)) * (h - 12);
@@ -1252,6 +1333,7 @@ function Results() {
   const [iv, setIv] = useState('1h');
   const [err, setErr] = useState(null);
   const [whyOpen, setWhyOpen] = useState(null);
+  const trendData = useTrend();
   const showAdv = false; // szczegóły ciągnięcia przy pojedynczych scenariuszach – tylko w ramce „Dla zaawansowanych”
   useEffect(() => {
     if (!SERVER_ON) { setHists({ v1: [], v2: [] }); return; }
@@ -1278,11 +1360,12 @@ function Results() {
   const curve = (() => { let c = 0; return [0, ...closedT.slice().reverse().map(p => (c += p.rt * 10))]; })();
   return (
     <View style={{ marginTop: 12 }}>
-      <ResHero money={tMoney} n={tsx.n} win={tsx.win} pts={curve} />
+      {iv === 'trend' ? (() => { const tc = (trendData ? trendData.items : []).filter(p => p.status === 'closed').sort((a, b) => a.closedAt - b.closedAt); let c = 0; return <ResHero money={tc.reduce((q, p) => q + p.r, 0) * 10} n={tc.length} win={tc.filter(p => p.r > 0).length} pts={[0, ...tc.map(p => (c += p.r * 10))]} />; })() : <ResHero money={tMoney} n={tsx.n} win={tsx.win} pts={curve} />}
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 16, marginBottom: 4 }}>
         {RES_HORIZONS.map(([k, t]) => <HzBtn key={k} icon={HZ_ICON[k] || 'time'} label={t} active={iv === k} onPress={() => setIv(k)} />)}
       </View>
       <Text style={s.h2}>Historia wyników</Text>
+      {iv === 'trend' ? <TrendResults data={trendData} /> : <>
       <View style={{ borderLeftWidth: 4, borderLeftColor: C.accent, backgroundColor: C.accent + '14', borderWidth: 1, borderColor: C.accent + '44', borderRadius: 18, padding: 14, marginTop: 8 }}>
       <Text style={s.small}>Każdy scenariusz, który trafił do TOP 10 jako wiarygodny i powyżej progu (układ 2:1 · duży zysk), zapisujemy w chwili skanu. Potem sprawdzamy na prawdziwych cenach, czy cena doszła najpierw do celu, czy do stopu. Tak widać, czy statystyka działa w praktyce, a nie tylko w teorii.</Text>
       <Text style={[s.label, { color: C.accent }]}>Reguły</Text>
@@ -1351,6 +1434,7 @@ function Results() {
         </TouchableOpacity>
       ); })}
       <Text style={[s.small, { marginTop: 12 }]}>Kwoty przy ryzyku 10 $ na scenariusz: 1R = 10 $, stop = −10 $. „Ciągnięty zysk” = cena doszła do celu, a potem stop szedł za ceną aż do zamknięcia. „Czas minął” = wynik według ceny na koniec czasu scenariusza.</Text>
+      </>}
     </View>
   );
 }
@@ -1835,6 +1919,8 @@ function AppMain() {
   // link prosto do zakładki: …/tradingjam/#support (też #results, #guide, #all)
   const [tab, setTab] = useState(() => { try { const h = typeof location !== 'undefined' ? location.hash.slice(1) : ''; return ['top', 'all', 'results', 'guide', 'support'].includes(h) ? h : 'top'; } catch (e) { return 'top'; } });
   const [iv, setIv] = useState('7dd');
+  const ivE = iv === 'trend' ? '1d' : iv; // 18.12.2026: „Trend” ma własną listę – reszta ekranu liczy się dla 14 dni
+  const trendData = useTrend();
   const [dir, setDir] = useState('all');
   const [sel, setSel] = useState(null);
   // filtry listy
@@ -1940,17 +2026,17 @@ function AppMain() {
   const coinsCat = useMemo(() => (catF === 'all' ? coins : coins.filter(c => catKey(c) === catF)), [coins, catF]);
   const greenRows = useMemo(() => { const o = {}; for (const [k] of HORIZONS) o[k] = E.rankTop(coinsCat, k, dir, 10, 'big', { edge: true }).filter(r => r.tier === 0 && liveStatus(r) === 'active'); return o; }, [coinsCat, coins, dir]);
   const greenN = useMemo(() => { const o = {}; for (const k in greenRows) o[k] = greenRows[k].length; return o; }, [greenRows]);
-  const top = useMemo(() => { const t = E.rankTop(coinsCat, iv, dir, 10, mode, { edge: true }); const done = t.filter(r => liveStatus(r) !== 'active'); return [...t.filter(r => liveStatus(r) === 'active'), ...done.map(r => ({ ...r, tier: Math.max(1, r.tier) }))]; }, [coinsCat, coins, iv, dir, mode]);
-  const horizonTxt = E.CFG[iv].horizonTxt;
+  const top = useMemo(() => { const t = E.rankTop(coinsCat, ivE, dir, 10, mode, { edge: true }); const done = t.filter(r => liveStatus(r) !== 'active'); return [...t.filter(r => liveStatus(r) === 'active'), ...done.map(r => ({ ...r, tier: Math.max(1, r.tier) }))]; }, [coinsCat, coins, ivE, dir, mode]);
+  const horizonTxt = E.CFG[ivE].horizonTxt;
 
   const filtered = useMemo(() => {
     const Q = q.trim().toUpperCase();
-    let rows = coinsCat.map(c => ({ c, d: E.dirOf(c.res[iv], mode, dir === 'all' ? null : dir), a: c.res[iv] }))
+    let rows = coinsCat.map(c => ({ c, d: E.dirOf(c.res[ivE], mode, dir === 'all' ? null : dir), a: c.res[ivE] }))
       .filter(r => (!Q || r.c.base.includes(Q)) && (exF === 'all' || r.c.ex === exF || (r.c.exs || []).includes(exF)))
       .filter(r => minP === '0' || (r.d && r.d.p >= +minP));
     const key = { p: r => (r.d ? r.d.p : -1), v: r => r.c.qv, c: r => r.c.chg }[sortBy];
     return rows.sort((x, y) => key(y) - key(x));
-  }, [coinsCat, iv, q, exF, minP, sortBy, dir, mode]);
+  }, [coinsCat, ivE, q, exF, minP, sortBy, dir, mode]);
 
   const analyzeOnDemand = async () => {
     const base = q.trim().toUpperCase().replace(/[\s\/\-_]|USDT$/g, ''); if (!base) return;
@@ -1986,7 +2072,7 @@ function AppMain() {
   if (sel) {
     return (
       <SafeAreaView style={s.root}><StatusBar barStyle={C.dark ? 'light-content' : 'dark-content'} />
-        <Detail coin={(sel && coins.find(c => c.ex + c.sym === sel.ex + sel.sym)) || sel} iv0={iv} mode0={mode} onBack={() => setSel(null)} />
+        <Detail coin={(sel && coins.find(c => c.ex + c.sym === sel.ex + sel.sym)) || sel} iv0={ivE} mode0={mode} onBack={() => setSel(null)} />
       </SafeAreaView>
     );
   }
@@ -2044,13 +2130,13 @@ function AppMain() {
         {tab === 'top' ? <SectorsWidget coins={coins} onCat={k => { setCatF(k); toList(); }} /> : null}
         {tab === 'guide' ? <Guide /> : tab === 'support' ? <Support /> : tab === 'results' ? <Results /> : <>
         <View onLayout={e => { listY.current = e.nativeEvent.layout.y; }}>
-          <HorizonHero iv={iv} onChange={setIv} counts={greenN} />
+          <HorizonHero iv={iv} onChange={setIv} counts={{ ...greenN, trend: trendData ? trendData.items.filter(p => p.status === 'open').length : 0 }} />
           <Segmented items={[['all', 'Long i Short'], ['long', '▲ LONG', C.up], ['short', '▼ SHORT', C.down]]} value={dir} onChange={setDir} />
           <CatScroller items={catItems} value={catF} onChange={setCatF} />
         </View>
         <Legend />
 
-        {tab === 'top' ? (
+        {tab === 'top' && iv === 'trend' ? <TrendList data={trendData} coins={coins} dir={dir} onPick={c => setSel(c)} /> : tab === 'top' ? (
           <View>
             <Text style={s.h2}>TOP 10 scenariuszy na {horizonTxt}{catF !== 'all' ? ` · ${E.CATS[catF].label}` : ''}</Text>
             {E.UNPROVEN_IV.has(iv) ? (

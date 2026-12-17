@@ -61,6 +61,7 @@ jobs:
           if [ -f history2.json ]; then git add history2.json; fi
           if [ -f history2s.json ]; then git add history2s.json; fi
           if [ -f history3d.json ]; then git add history3d.json; fi
+          if [ -f historyT.json ]; then git add historyT.json; fi
           if [ -f funding-history.json ]; then git add funding-history.json; fi
           # bot się nie udał → publikujemy poprzedni stan bez zmian (nie gubimy historii kont)
           if [ ! -f bot.json ] && [ -f bot_prev.json ]; then cp bot_prev.json bot.json; fi
