@@ -20,7 +20,7 @@ add(/Jedna transakcja to nie dowód – poprawka wchodzi do bota dopiero, gdy po
 add(/🟡 MAŁY PLUS/g, '🟡 SMALL WIN');
 add(/✅ ZYSK · /g, '✅ PROFIT · ');
 add(/Żadna z poprawek nie dałaby tu więcej – pozycja rozegrana dobrze\./g, 'None of the fixes would have made more here – the position was played well.');
-add(/Uwaga: to wejście łamało zasadę \((.+)\), a mimo to wyszło na plus – to argument, żeby tej zasady nie wprowadzać na ślepo\./g, (m, r) => `Note: this entry broke a rule (${en(r)}), yet it ended in profit – an argument not to add that rule blindly.`);
+add(/Uwaga: to wejście łamało zasadę: (.+) – a mimo to wyszło na plus – to argument, żeby tej zasady nie wprowadzać na ślepo\./g, (m, r) => `Note: this entry broke a rule: ${en(r)} – yet it ended in profit – an argument not to add that rule blindly.`);
 // ---------- opis zamknięcia (closeStory, 16.12.2026) ----------
 add(/ — 24 godz\.: /g, ' — 24h: '); add(/ — 3 dni: /g, ' — 3 days: '); add(/ — 7 dni: /g, ' — 7 days: '); add(/ — 14 dni: /g, ' — 14 days: ');
 add(/wejście (\S+) → wyjście (\S+), cel (\S+) \(([^)]+)\); /g, 'entry $1 → exit $2, target $3 ($4); ');
