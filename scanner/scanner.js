@@ -235,6 +235,49 @@ async function main() {
   console.log(`Historia w cieniu (kierunek wg przewagi): +${added2s} nowych, razem ${history2s.length}`);
   console.log(`Test 3 dni (z BTC, stop 1,5×): +${added3d} nowych, razem ${history3d.length}`);
 
+  // ---------- 18.12.2026: scenariusze „Trend” (wybicie kanału 20 dni, świece dzienne) – plik historyT.json ----------
+  // Rozliczenie otwartych co skan (stop sprawdzany na bieżącej świecy dziennej), nowe wybicia raz dziennie po zamknięciu dnia UTC.
+  let tr = { day: 0, btc: null, items: [] };
+  try {
+    const HT = CONF.HISTORY_IN ? CONF.HISTORY_IN.replace(/history(\.json)?$/, 'historyT.json') : null;
+    if (HT) { if (fs.existsSync(HT)) tr = JSON.parse(fs.readFileSync(HT, 'utf8')); }
+    else if (process.env.GITHUB_REPOSITORY) { const r = await fetch(`https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/data/historyT.json?t=${Date.now()}`); if (r.ok) tr = await r.json(); }
+    if (!tr || !Array.isArray(tr.items)) tr = { day: 0, btc: null, items: [] };
+  } catch (e) { errors.push('Trend – historia: ' + e.message); tr = { day: 0, btc: null, items: [] }; }
+  try {
+    const D = 864e5, day = Math.floor(now / D) * D; // początek dnia UTC = koniec ostatniej zamkniętej świecy dziennej
+    const pool = async (arr, fn, n = 8) => { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < arr.length) { const x = arr[i++]; try { await fn(x); } catch (e) { } } })); };
+    // 1) rozliczenie otwartych
+    const openT = tr.items.filter(p => p.status === 'open');
+    await pool(openT, async p => { const k = await X.getKlines(p.ex, p.sym, '1d', 60); const q = E.donchSettle(p, k, now); Object.assign(p, q); });
+    // 2) nowe wybicia – raz dziennie
+    if (tr.day !== day && btcK['1d']) {
+      const reg = E.btcRegime(btcK['1d'], now); tr.btc = { up: reg.up, er: reg.er, at: now };
+      const cand = coins.filter(c => c.qv >= 2e6 && c.price > 0 && !tr.items.some(p => p.status === 'open' && p.ex === c.ex && p.sym === c.sym));
+      let nNew = 0;
+      await pool(cand, async c => {
+        const k = await X.getKlines(c.ex, c.sym, '1d', 60); if (!k || !k.t) return;
+        let i = k.t.length - 1; while (i >= 0 && k.t[i] + D > now) i--;
+        if (i < 0 || k.t[i] + D !== day) return;
+        const s = E.donchAt(k, i); if (!s || !(s.up || s.dn) || !(s.atr > 0)) return;
+        if (Math.abs(c.price - s.c) > 0.5 * s.atr) return; // cena już uciekła od wybicia
+        const dir = s.up ? 'LONG' : 'SHORT', okB = reg.up === null || (dir === 'LONG' ? reg.up : !reg.up), okM = reg.er === null || reg.er >= 0.15;
+        const rule = okB && okM ? 'A5' : 'A1', unit = 2 * s.atr * (c.price / s.c);
+        if (!(unit > 0) || unit / c.price > 0.5) return;
+        const stop0 = dir === 'LONG' ? c.price - unit : c.price + unit;
+        tr.items.push({ id: `${now}-T-${c.ex}-${c.sym}-${dir}`, t: now, day: k.t[i], ex: c.ex, sym: c.sym, base: c.base, dir, rule, price: c.price, lvl: +(s.up ? s.hi : s.lo).toPrecision(6), atr: s.atr * (c.price / s.c),
+          stop0, stop: stop0, best: c.price, status: 'open', kr: (c.exs || []).includes('kraken'), qv: Math.round(c.qv || 0), cur: -+(2 * E.T_COST * c.price / unit).toFixed(2) });
+        nNew++;
+      }, 10);
+      tr.day = day;
+      console.log(`Trend: przegląd dnia – ${nNew} nowych wybić (BTC ${reg.up === null ? '?' : reg.up ? 'nad' : 'pod'} SMA100, rynek ${reg.er === null ? '?' : reg.er >= 0.15 ? 'w ruchu' : 'boczny'})`);
+    }
+    // limit rozmiaru: wszystkie otwarte + 400 ostatnich zamkniętych
+    const o = tr.items.filter(p => p.status === 'open'), c2 = tr.items.filter(p => p.status !== 'open').sort((a, b) => b.closedAt - a.closedAt).slice(0, 400);
+    tr.items = [...o, ...c2];
+    console.log(`Trend: otwartych ${o.length}, zamkniętych ${c2.length}`);
+  } catch (e) { errors.push('Trend: ' + e.message); }
+
   const out = {
     version: 1,
     generatedAt: new Date().toISOString(),
@@ -249,6 +292,7 @@ async function main() {
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history2.json'), JSON.stringify(history2));
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history2s.json'), JSON.stringify(history2s));
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history3d.json'), JSON.stringify(history3d));
+  fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'historyT.json'), JSON.stringify(tr));
   // Historia fundingu BingX (od 10.12.2026, do przyszłego badania): migawka co 8 godz. (0, 8, 16 UTC), stawki ×1e6 jako liczby całkowite, maks. 2 lata
   try {
     let fh = [];
