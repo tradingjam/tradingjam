@@ -577,6 +577,7 @@ async function worker() {
           if (!k._qv) { const per = Math.max(1, Math.round(864e5 / STEP)), m = k.c.length, qa = new Array(m).fill(null); let sq = 0; for (let x = 0; x < m; x++) { sq += k.v[x] * k.c[x]; if (x >= per) sq -= k.v[x - per] * k.c[x - per]; if (x >= per - 1) qa[x] = sq; } k._qv = qa; }
           const i0 = r.i, mom = i0 >= 24 ? (k.c[i0] - k.c[i0 - 24]) / rw.atr : 0; let hh = -Infinity, ll = Infinity; for (let j = Math.max(0, i0 - 20); j < i0; j++) { if (k.h[j] > hh) hh = k.h[j]; if (k.l[j] < ll) ll = k.l[j]; }
           const sig = { tr: rw.trend, sl: rw.slope, vr: rw.volRatio, by: rw.buy, cvd: rw.cvd, rg: rw.range, mom, atrp: rw.atr / k.c[i0] * 100, brk: k.c[i0] > hh ? 1 : k.c[i0] < ll ? -1 : 0, ...(() => { const z = patternsAt(k, i0, rw.atr); return { pT: z.top, pB: z.bot, eng: z.eng }; })(), ...(() => { if (!k._e20) { const a = 2 / 21, e = [k.c[0]]; for (let j = 1; j < k.c.length; j++) e.push(e[j - 1] + a * (k.c[j] - e[j - 1])); k._e20 = e; } const e = k._e20; return { eDn: i0 >= 6 && k.c[i0] < e[i0] && e[i0] < e[i0 - 6], eUp: i0 >= 6 && k.c[i0] > e[i0] && e[i0] > e[i0 - 6] }; })() };
+          { let hi = -Infinity, lo = Infinity; for (let q = Math.max(0, r.i - 19); q <= r.i; q++) { hi = Math.max(hi, k.h[q]); lo = Math.min(lo, k.l[q]); } sig.pos20 = hi > lo ? (k.c[r.i] - lo) / (hi - lo) : 0.5; }
           cand.push({ ...sig, qv: k._qv[r.i], side, btc: btArr[r.i], swW: swF.w, swA: swF.a, lvP: lvF.P, lvT: lvF.T, rsi: k._rsi[r.i], RFf: fl.R, eFf: k.t[Math.min(r.i + fl.bars, n - 1)] + STEP, t: k.t[r.i] + STEP, p: r.p, prior: r.prior, rskill: r.rskill, sf: a.stopFrac, RF: a.R, RH: b.R, eF: k.t[Math.min(r.i + a.bars, n - 1)] + STEP, eH: k.t[Math.min(r.i + b.bars, n - 1)] + STEP, cf });
         }
         parentPort.postMessage({ coin: t.ex + ':' + t.base, recs: { fh: cand }, pool: null }); continue;
@@ -853,6 +854,9 @@ async function main() {
         if (fl.includes('SA') && x.swA) continue;
         if (fl.includes('LP') && x.lvP) continue;
         if (fl.includes('LT') && x.lvT) continue;
+        // 17.12.2026 (POWER SHORT na wsparciu): bez SHORT przy dole zakresu 20 świec i bez LONG przy górze
+        if (fl.includes('NEDGE25') && x.pos20 !== undefined && (x.side === 'S' ? x.pos20 <= 0.25 : x.pos20 >= 0.75)) continue;
+        else if (fl.includes('NEDGE') && !fl.includes('NEDGE25') && x.pos20 !== undefined && (x.side === 'S' ? x.pos20 <= 0.15 : x.pos20 >= 0.85)) continue;
         if (fl.includes('BT') && x.btc != null && (x.side === 'L' ? x.btc < -0.5 : x.btc > 0.5)) continue;
         if (fl.includes('BT0') && x.btc != null && (x.side === 'L' ? x.btc < 0 : x.btc > 0)) continue;
         if (fl.includes('BL') && x.side === 'L' && !(x.btc != null && x.btc > 0)) continue;   // LONG tylko gdy BTC nad EMA50
@@ -985,6 +989,15 @@ async function main() {
       }
     }
     // ---- 16.12.2026: koniec czasu – trzymać czy zamknąć (decyzja na podstawie świeżej szansy modelu) ----
+    if (process.env.SECTION === 'EDGE') {
+      const EXE = [['H|', 'ciągnięcie, stop 1×'], ['H15|', 'ciągnięcie, stop 1,5×']];
+      const FE = [['', 'wszystkie'], ['+NEDGE', 'bez wejść przy brzegu (15%)'], ['+NEDGE25', 'bez wejść przy brzegu (25%)']];
+      for (const [lbl, a, b] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to]]) for (const [ex, exn] of EXE) for (const [f, fn] of FE) {
+        const r = fhSim(picks, (ex + f + '+SL').replace('|+', '|'), a, b, 0, 0); if (!r) continue;
+        console.log(`EDGE ${lbl.padEnd(10)} ${exn.padEnd(22)} ${fn.padEnd(30)} ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · suma ${(r.avR * r.n).toFixed(1)}R · maks. spadek ${r.dd.toFixed(1)}%`);
+      }
+      return;
+    }
     if (process.env.SECTION === 'TRAIL') {
       const EXT = [['F|', 'stały cel, stop 1×'], ['H|', 'ciągnięcie 1R (jak teraz), stop 1×'], ['Tg075|', 'ciągnięcie 0,75R, stop 1×'], ['Tg05|', 'ciągnięcie 0,5R, stop 1×'], ['Thalf|', 'połowa na celu + 1R, stop 1×'], ['Tlock|', 'po celu min. +1R, potem 1R, stop 1×'], ['Tlock05|', 'po celu min. +1R, potem 0,5R, stop 1×'],
         ['F15|', 'stały cel, stop 1,5×'], ['H15|', 'ciągnięcie 1R (jak teraz), stop 1,5×'], ['Tg07515|', 'ciągnięcie 0,75R, stop 1,5×'], ['Tg0515|', 'ciągnięcie 0,5R, stop 1,5×'], ['Thalf15|', 'połowa na celu + 1R, stop 1,5×'], ['Tlock15|', 'po celu min. +1R, potem 1R, stop 1,5×'], ['Tlock0515|', 'po celu min. +1R, potem 0,5R, stop 1,5×']];
