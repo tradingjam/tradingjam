@@ -57,7 +57,7 @@ function widenStops(j) {
   }
   return j;
 }
-const RES_HORIZONS = [['1h', '24 godz.'], ['7dd', '7 dni'], ['1d', '14 dni'], ['trend', 'Trend'], ['4h', '3 dni (wycofane)']];
+const RES_HORIZONS = [['1h', '24 godz.'], ['7dd', '7 dni'], ['1d', '14 dni'], ['trend', 'Trend']]; // 18.12.2026: 3 dni usunięte z Wyników (prośba Pawła)
 const HSHORT = { '1h': '24h', '4h': '3d', '7dd': '7d', '1d': '14d' };
 const HORIZON_INFO = {
   '1h': 'Prognoza na najbliższe 24 godziny · liczona ze świec 1-godzinnych · krótki trading',
