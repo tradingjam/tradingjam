@@ -64,7 +64,7 @@ const ACCOUNTS = {
   P: { name: 'Nowy BingX – 24 godz., 7 i 14 dni + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (jedne zasady): 24 godz. ze stopem 1,5× szerszym, 7 dni i 14 dni. Wejście od razu, po dojściu do celu stop idzie 1R za ceną. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 16.12.2026. Ceny BingX.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, hist: 'history2', ivs: ['1h', '7dd', '1d'], resetTag: '2026-12-16-nowe-3' },
   S: { name: 'Nowy OKX Europe – 24 godz., 7 i 14 dni + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (jedne zasady): 24 godz. ze stopem 1,5× szerszym, 7 dni i 14 dni. Wejście od razu, po dojściu do celu stop idzie 1R za ceną. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 16.12.2026. Tylko coiny z OKX Europe, ceny OKX Europe.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, hist: 'history2', ivs: ['1h', '7dd', '1d'], venue: 'okx', resetTag: '2026-12-16-nowe-3' },
   T: { name: 'Nowy Kraken – 24 godz., 7 i 14 dni + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (jedne zasady): 24 godz. ze stopem 1,5× szerszym, 7 dni i 14 dni. Wejście od razu, po dojściu do celu stop idzie 1R za ceną. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 16.12.2026. Tylko coiny z Krakena, ceny Kraken.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, hist: 'history2', ivs: ['1h', '7dd', '1d'], venue: 'kraken', resetTag: '2026-12-16-nowe-3' },
-  W: { name: 'Trend – wybicie kanału 20 dni (BingX)', desc: 'Nowa metoda (test 17.12.2026: +0,53R na transakcję w latach 2023–2026, ostatni rok +0,27R). Raz dziennie, po zamknięciu świecy dziennej (UTC), bot szuka coinów z topu Binance (obrót ≥ 2 mln $), których zamknięcie wybiło najwyższy szczyt z 20 dni (LONG) albo najniższy dołek z 20 dni (SHORT). Wejście po cenie BingX, stop 2 ATR (średni dzienny ruch z 20 dni). Wyjście, gdy zamknięcie dnia przebije dołek z 10 dni (LONG) albo szczyt z 10 dni (SHORT) – bez celu i bez limitu czasu, zysk ciągnie się tak długo, jak trwa trend. Wygrywa tylko ok. 35–40% transakcji, ale wygrane są duże. Ryzyko 1% na pozycję, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Niezależne od aplikacji. Start 17.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, donch: { entryN: 20, exitN: 10, stopATR: 2, n: 60 }, resetTag: '2026-12-17-trend' },
+  W: { name: 'Trend – wybicie kanału 20 dni (Kraken)', desc: 'Nowa metoda (test 17.12.2026: +0,53R na transakcję w latach 2023–2026, ostatni rok +0,27R). Raz dziennie, po zamknięciu świecy dziennej (UTC), bot szuka coinów z topu Binance (obrót ≥ 2 mln $), których zamknięcie wybiło najwyższy szczyt z 20 dni (LONG) albo najniższy dołek z 20 dni (SHORT). Tylko coiny dostępne na Kraken (od 17.12.2026, decyzja Pawła), wejście po cenie Kraken, stop 2 ATR (średni dzienny ruch z 20 dni). Wyjście, gdy zamknięcie dnia przebije dołek z 10 dni (LONG) albo szczyt z 10 dni (SHORT) – bez celu i bez limitu czasu, zysk ciągnie się tak długo, jak trwa trend. Wygrywa tylko ok. 35–40% transakcji, ale wygrane są duże. Ryzyko 1% na pozycję, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Niezależne od aplikacji. Start 17.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, donch: { entryN: 20, exitN: 10, stopATR: 2, n: 100 }, venue: 'kraken', resetTag: '2026-12-17-trend-kraken' },
   G: { off: true, name: 'Wskaźniki + filtr modelu', desc: 'Gra z trendem na wykresie godzinowym: trend (EMA20 i EMA50), RSI, wolumen i zmienność (ATR). W trendzie spadkowym czeka na odbicie do EMA20 na słabym wolumenie i wchodzi w shorta, gdy odbicie gaśnie (świeca zamyka się z powrotem pod EMA20, RSI zawraca w dół). W trendzie wzrostowym odwrotnie – long po korekcie. Wchodzi tylko wtedy, gdy model w układzie 2:1 daje w tym kierunku co najmniej 38% (próg opłacalności to ok. 33%). Stop za szczytem (dołkiem) odbicia, cel 2× dalej, po dojściu do celu ciągnie zysk. Eksperyment: tej reguły nie testowaliśmy na historii – wynik na żywo jest testem.', maxOpen: 6, ind: true },
 };
 // konto F: maks. pogorszenie ceny względem aplikacji i czas ważności zlecenia z limitem
@@ -659,7 +659,7 @@ async function copyChart(key, o, status, extra, st) {
   await queueChart(CHART_RES, w, status, extra);
 }
 // ---------- opisy na Telegram: plan wejścia i analiza straty (konta X, O, K) ----------
-const STORY_NAME = { X: 'konto BingX', O: 'konto OKX Europe', K: 'konto Kraken', W: 'konto Trend (BingX)', P: 'konto P (BingX, jak aplikacja)', S: 'konto S (OKX Europe, jak aplikacja)', T: 'konto T (Kraken, jak aplikacja)' };
+const STORY_NAME = { X: 'konto BingX', O: 'konto OKX Europe', K: 'konto Kraken', W: 'konto Trend (Kraken)', P: 'konto P (BingX, jak aplikacja)', S: 'konto S (OKX Europe, jak aplikacja)', T: 'konto T (Kraken, jak aplikacja)' };
 let BTC_K = null;
 async function btcK() { if (BTC_K === null) { try { BTC_K = await X.bingxKlines('BTC-USDT', '1h', 120); } catch (e) { BTC_K = false; } } return BTC_K || null; }
 const plNum = (v, d = 1) => v.toFixed(d).replace('.', ',');
@@ -908,7 +908,7 @@ async function traderEntries(key, st, res, byBase, now, skip) {
 
 // ---------- 17.12.2026: konto W – podążanie za trendem (wybicie kanału Donchiana na świecach dziennych) ----------
 // Raz dziennie (pierwszy skan po zamknięciu dnia UTC): 1) wyjścia – zamknięcie dnia przebiło kanał 10 dni,
-// 2) nowe sygnały – zamknięcie dnia wybiło kanał 20 dni; wejście w tym samym skanie po cenie BingX.
+// 2) nowe sygnały – zamknięcie dnia wybiło kanał 20 dni; wejście w tym samym skanie po cenie giełdy konta (Kraken).
 const D1 = 864e5;
 function donchSignal(k, i, entryN, exitN) {
   const hiN = (n, j = i) => Math.max(...k.h.slice(j - n, j)), loN = (n, j = i) => Math.min(...k.l.slice(j - n, j));
@@ -940,6 +940,7 @@ async function donchDaily(key, st, res, byBase, now) {
     const t = tk.find(x => x.sym === sym);
     if (t && k.v && k.v[i] * k.c[i] >= 2e6 && (s.up || s.dn) && s.atr > 0) st.donchSig.push({ base, sym, side: s.up ? 'LONG' : 'SHORT', atr: s.atr, close: s.c, strength: Math.abs(s.c - (s.up ? s.hi : s.lo)) / s.atr, lvl: s.up ? s.hi : s.lo });
   }
+  st.donchSig = st.donchSig.filter(g => byBase.has(E.cleanBase(g.base))); // tylko coiny dostępne na giełdzie konta
   st.donchSig.sort((a, b) => b.strength - a.strength);
   st.log.unshift(`${stamp(now)} trend: przegląd dnia – ${st.donchSig.length} wybić kanału ${cfg.entryN} dni${st.donchSig.length ? ': ' + st.donchSig.slice(0, 8).map(x => `${x.base} ${x.side}`).join(', ') : ''}`);
 }
@@ -948,7 +949,7 @@ function donchEntries(key, st, byBase, now, skip, riskPct, maxOpen) {
   for (const g of sig) {
     if (st.positions.length >= maxOpen) { skip('maks. liczba pozycji'); continue; }
     if (st.positions.some(p => E.cleanBase(p.base) === E.cleanBase(g.base))) { skip('już otwarta pozycja na coinie'); continue; }
-    const live = byBase.get(E.cleanBase(g.base)); if (!live || !(live.price > 0)) { skip('brak coina na BingX'); continue; }
+    const live = byBase.get(E.cleanBase(g.base)); if (!live || !(live.price > 0)) { skip('brak coina na Kraken'); continue; }
     // cena na BingX nie może już uciec daleko od wybicia (maks. 0,5 ATR od zamknięcia dnia)
     if (Math.abs(live.price - g.close) > 0.5 * g.atr) { skip('cena uciekła od wybicia'); continue; }
     const L = g.side === 'LONG', entry = fill(live.price, g.side, true), unit = cfg.stopATR * g.atr * (live.price / g.close), stp = unit / entry;

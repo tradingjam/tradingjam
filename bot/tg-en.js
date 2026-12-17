@@ -28,7 +28,7 @@ add(/cena doszła do stopu 2 ATR – wybicie się nie utrzymało/g, 'price hit t
 add(/zamknięcie dnia przebiło (dołek|szczyt) z (\d+) dni – trend się skończył/g, (m, w, n) => `a daily close broke the ${n}-day ${w === 'dołek' ? 'low' : 'high'} – the trend ended`);
 add(/wyjście z trendu \(kanał (\d+) dni\)/g, 'trend exit ($1-day channel)');
 add(/trend: przegląd dnia – (\d+) wybić kanału (\d+) dni/g, 'trend: daily review – $1 breakouts of the $2-day channel');
-add(/konto Trend \(BingX\)/g, 'Trend account (BingX)');
+add(/konto Trend \(Kraken\)/g, 'Trend account (Kraken)');
 add(/ \(najdalej ([+−-]?[\d.]+R)\)/g, ' (best $1)');
 // ---------- opis zamknięcia (closeStory, 16.12.2026) ----------
 add(/ — 24 godz\.: /g, ' — 24h: '); add(/ — 3 dni: /g, ' — 3 days: '); add(/ — 7 dni: /g, ' — 7 days: '); add(/ — 14 dni: /g, ' — 14 days: ');
