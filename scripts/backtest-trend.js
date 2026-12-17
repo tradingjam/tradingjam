@@ -30,7 +30,7 @@ function trendSim(coins, regime, o) {
       }
       if (exit !== null) {
         const gross = (L ? exit - p.entry : p.entry - exit) / p.unit, cost = (2 * COST * p.entry) / p.unit, r = gross - cost;
-        eq += r * p.risk; trades.push({ r, rw: r * (p.mult ?? 1), t: p.t, d, side: p.side, days: (d - p.t) / DAY, coin: c.base || c.sym.replace(/USDT$/, '') }); open.delete(id);
+        eq += r * p.risk; trades.push({ r, rw: r * (p.mult ?? 1), t: p.t, d, side: p.side, days: (d - p.t) / DAY, coin: c.base || c.sym.replace(/USDT$/, ''), str: p.str }); open.delete(id);
       }
     }
     // 2) nowe sygnały z zamknięcia dnia d → wejście po cenie zamknięcia (≈ otwarcie d+1)
@@ -52,7 +52,7 @@ function trendSim(coins, regime, o) {
       const entry = s.c.k.c[s.i], unit = o.stopATR * s.c.atr[s.i]; if (!(unit > 0) || unit / entry > 0.5) continue;
       const L = s.side === 'LONG';
       const mult = o.chop ? o.chop(s.c, s.i, d, trades) : 1; if (!(mult > 0)) continue;
-      open.set(s.c.sym, { c: s.c, side: s.side, entry, unit, stop: L ? entry - unit : entry + unit, t: d, risk: eq * o.risk * mult, mult });
+      open.set(s.c.sym, { c: s.c, side: s.side, entry, unit, stop: L ? entry - unit : entry + unit, t: d, risk: eq * o.risk * mult, mult, str: s.strength });
     }
     peak = Math.max(peak, eq); dd = Math.max(dd, 1 - eq / peak); curve.push([d, eq]);
   }
@@ -147,22 +147,24 @@ async function main() {
     const ld = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { console.log('brak pliku ' + f); return []; } };
     const s7 = ld(process.env.D7 || 'out/d7.json'), s14 = ld(process.env.D14 || 'out/d14.json');
     const ev = [
-      ...tA.map(x => ({ part: 'A1', coin: x.coin, t: x.t + DAY, end: x.d + DAY, R: x.r, rp: 0.005 })),
-      ...tB.map(x => ({ part: 'A5', coin: x.coin, t: x.t + DAY, end: x.d + DAY, R: x.r, rp: 0.005 })),
+      ...tA.map(x => ({ part: 'A1', coin: x.coin, t: x.t + DAY, end: x.d + DAY, R: x.r, rp: 0.005, str: x.str })),
+      ...tB.map(x => ({ part: 'A5', coin: x.coin, t: x.t + DAY, end: x.d + DAY, R: x.r, rp: 0.005, str: x.str })),
+      ...tB.map(x => ({ part: 'A5x', coin: x.coin, t: x.t + DAY, end: x.d + DAY, R: x.r, rp: 0.01, str: x.str })),
       ...s7.map(x => ({ part: '7d', coin: x.coin, t: x.t, end: x.end, R: x.R, rp: 0.01 })),
       ...s14.map(x => ({ part: '14d', coin: x.coin, t: x.t, end: x.end, R: x.R, rp: 0.01 })),
     ];
     const sStart = Math.min(...[...s7, ...s14].map(x => x.t)), sEnd = Math.max(...[...s7, ...s14].map(x => x.t));
     console.log(`Scenariusze 7 dni: ${s7.length}, 14 dni: ${s14.length} (z Krakena, od ${new Date(sStart).toISOString().slice(0, 10)} do ${new Date(sEnd).toISOString().slice(0, 10)}) · trend A1: ${tA.length}, A5+C6: ${tB.length}`);
-    const sim = (parts, startT) => {
-      const E2 = ev.filter(x => parts.includes(x.part) && x.t >= startT).sort((a, b) => a.t - b.t);
+    const sim = (parts, startT, L = {}) => {
+      const maxPos = L.maxPos || 10, cap = L.cap || 0.10;
+      const E2 = ev.filter(x => parts.includes(x.part) && x.t >= startT).sort((a, b) => a.t - b.t || (b.str || 0) - (a.str || 0));
       let bal = 1000, peak = 1000, dd = 0, day = '', dayStart = 1000, halted = false, skipped = 0; const open = [], done = [], curve = [[startT, 1000]];
       const closeUntil = t => { open.sort((a, b) => a.end - b.end); while (open.length && open[0].end <= t) { const o = open.shift(); bal += o.risk * o.R; done.push(o); curve.push([o.end, bal]); peak = Math.max(peak, bal); dd = Math.max(dd, 1 - bal / peak); } };
       for (const x of E2) {
         closeUntil(x.t);
         const d = new Date(x.t).toISOString().slice(0, 10); if (d !== day) { day = d; dayStart = bal; halted = false; }
         if (!halted && (dayStart - bal) / dayStart >= 0.06) halted = true;
-        if (halted || open.length >= 10 || open.some(o => o.coin === x.coin && o.part === x.part) || open.reduce((a, o) => a + o.risk, 0) + bal * x.rp > bal * 0.10) { skipped++; continue; }
+        if (halted || open.length >= maxPos || open.some(o => o.coin === x.coin && o.part === x.part) || open.reduce((a, o) => a + o.risk, 0) + bal * x.rp > bal * cap + 1e-9) { skipped++; continue; }
         open.push({ ...x, risk: bal * x.rp });
       }
       closeUntil(Infinity);
@@ -170,8 +172,12 @@ async function main() {
     };
     const startT = Math.max(Date.UTC(2023, 0, 1), sStart);
     console.log(`Wspólny okres: od ${new Date(startT).toISOString().slice(0, 10)}\n`);
-    for (const [name, parts] of [['Tylko trend H1 (A1 + A5+C6)', ['A1', 'A5']], ['Tylko scenariusze 7 i 14 dni', ['7d', '14d']], ['CAŁE KONTO W: trend H1 + 7 dni + 14 dni', ['A1', 'A5', '7d', '14d']]]) {
-      const r = sim(parts, startT); const rows = [];
+    const ALL = ['A1', 'A5', '7d', '14d'];
+    const CV = [['Tylko trend H1, limity 10 poz./10%', ['A1', 'A5'], {}], ['Tylko trend H1, 20 poz./10%', ['A1', 'A5'], { maxPos: 20 }], ['Tylko scenariusze 7 i 14 dni, 10 poz./10%', ['7d', '14d'], {}],
+      ['KONTO W: wszystko, 10 poz./10% (jak teraz)', ALL, {}], ['KONTO W: wszystko, 20 poz./10%', ALL, { maxPos: 20 }], ['KONTO W: wszystko, 20 poz./15%', ALL, { maxPos: 20, cap: 0.15 }], ['KONTO W: wszystko, 30 poz./20%', ALL, { maxPos: 30, cap: 0.20 }],
+      ['Trend A5+C6 sam (1%), 10 poz.', ['A5x'], {}], ['A5+C6 (0,5%) + 7 i 14 dni, 20 poz./10%', ['A5', '7d', '14d'], { maxPos: 20 }]];
+    for (const [name, parts, L] of CV) {
+      const r = sim(parts, startT, L); const rows = [];
       for (const y of [2023, 2024, 2025, 2026]) {
         const a = Date.UTC(y, 0, 1), b = Date.UTC(y + 1, 0, 1), cy = r.curve.filter(([t]) => t >= a && t < b); if (!cy.length) continue;
         const prev = r.curve.filter(([t]) => t < a).pop(), e0 = prev ? prev[1] : 1000, e1 = cy[cy.length - 1][1]; let pk = e0, d2 = 0; for (const [, e] of cy) { pk = Math.max(pk, e); d2 = Math.max(d2, 1 - e / pk); }
