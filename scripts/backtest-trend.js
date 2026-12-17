@@ -29,7 +29,7 @@ function trendSim(coins, regime, o) {
       }
       if (exit !== null) {
         const gross = (L ? exit - p.entry : p.entry - exit) / p.unit, cost = (2 * COST * p.entry) / p.unit, r = gross - cost;
-        eq += r * p.risk; trades.push({ r, t: p.t, d, side: p.side, days: (d - p.t) / DAY }); open.delete(id);
+        eq += r * p.risk; trades.push({ r, rw: r * (p.mult ?? 1), t: p.t, d, side: p.side, days: (d - p.t) / DAY }); open.delete(id);
       }
     }
     // 2) nowe sygnały z zamknięcia dnia d → wejście po cenie zamknięcia (≈ otwarcie d+1)
@@ -50,7 +50,8 @@ function trendSim(coins, regime, o) {
       const ls = [...open.values()].filter(p => p.side === s.side).length; if (o.maxSide && ls >= o.maxSide) continue;
       const entry = s.c.k.c[s.i], unit = o.stopATR * s.c.atr[s.i]; if (!(unit > 0) || unit / entry > 0.5) continue;
       const L = s.side === 'LONG';
-      open.set(s.c.sym, { c: s.c, side: s.side, entry, unit, stop: L ? entry - unit : entry + unit, t: d, risk: eq * o.risk });
+      const mult = o.chop ? o.chop(s.c, s.i, d, trades) : 1; if (!(mult > 0)) continue;
+      open.set(s.c.sym, { c: s.c, side: s.side, entry, unit, stop: L ? entry - unit : entry + unit, t: d, risk: eq * o.risk * mult, mult });
     }
     peak = Math.max(peak, eq); dd = Math.max(dd, 1 - eq / peak); curve.push([d, eq]);
   }
@@ -82,6 +83,10 @@ function momSim(coins, regime, o) {
   return { eq, dd, wk, curve };
 }
 
+function erD(c, n) { const o = new Array(c.length).fill(null); for (let i = n; i < c.length; i++) { let s = 0; for (let j = i - n + 1; j <= i; j++) s += Math.abs(c[j] - c[j - 1]); o[i] = s ? Math.abs(c[i] - c[i - n]) / s : 0; } return o; }
+function adxD(k, n) { const o = new Array(k.c.length).fill(null); let tr = 0, pd = 0, md = 0, adx = null, dxs = []; for (let i = 1; i < k.c.length; i++) { const up = k.h[i] - k.h[i - 1], dn = k.l[i - 1] - k.l[i]; const t = Math.max(k.h[i] - k.l[i], Math.abs(k.h[i] - k.c[i - 1]), Math.abs(k.l[i] - k.c[i - 1]));
+  tr = tr - tr / n + t; pd = pd - pd / n + (up > dn && up > 0 ? up : 0); md = md - md / n + (dn > up && dn > 0 ? dn : 0); if (i < n) continue; const dip = 100 * pd / tr, dim = 100 * md / tr, dx = dip + dim ? 100 * Math.abs(dip - dim) / (dip + dim) : 0;
+  if (adx === null) { dxs.push(dx); if (dxs.length === n) adx = dxs.reduce((a, b) => a + b, 0) / n; } else adx = (adx * (n - 1) + dx) / n; o[i] = adx; } return o; }
 const pct = x => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%`;
 function retSince(curve, t) { const a = curve.find(([d]) => d >= t); const b = curve[curve.length - 1]; return a && b ? b[1] / a[1] - 1 : null; }
 
@@ -98,7 +103,7 @@ async function main() {
       const a = atr(k, 20), ix = new Map(k.t.map((x, i) => [x, i]));
       const qv = k.v ? k.v.map((v, i) => v * k.c[i]) : null;
       const vol = k.c.map((_, i) => { if (i < 30) return null; let s = 0; for (let j = i - 29; j <= i; j++) { const r = Math.log(k.c[j] / k.c[j - 1]); s += r * r; } return Math.sqrt(s / 30); });
-      coins.push({ sym: t.sym, base: t.base, k, atr: a, ix, qv, vol });
+      coins.push({ sym: t.sym, base: t.base, k, atr: a, ix, qv, vol, er20: erD(k.c, 20), er40: erD(k.c, 40), adx: adxD(k, 14) });
     } catch (e) { }
   }
   const btc = coins.find(c => c.sym === 'BTCUSDT') || { k: await X.binanceKlines('BTCUSDT', '1d', 1500) };
@@ -119,7 +124,7 @@ async function main() {
     ['A6 A3, maks. 5 w jedną stronę', { entryN: 20, exitN: 10, regime: true, maxSide: 5 }],
     ['A7 A3, maks. 60 dni w pozycji', { entryN: 20, exitN: 10, regime: true, maxDays: 60 }],
   ];
-  for (const [name, v] of VA) {
+  for (const [name, v] of (process.env.ONLY === 'chop' ? [] : VA)) {
     const r = trendSim(coins, regime, { ...base, ...v }); const tr = r.trades;
     const avg = a => a.length ? a.reduce((s, x) => s + x.r, 0) / a.length : 0;
     const win = tr.filter(x => x.r > 0).length / Math.max(1, tr.length);
@@ -129,6 +134,31 @@ async function main() {
     console.log(`${name}\n   transakcji ${tr.length} · wygrane ${(win * 100).toFixed(0)}% · średnio ${avg(tr).toFixed(2)}R (1. połowa ${avg(h1).toFixed(2)}R, 2. połowa ${avg(h2).toFixed(2)}R, ostatni rok ${avg(ly).toFixed(2)}R na ${ly.length}) · LONG ${avg(L).toFixed(2)}R/${L.length}, SHORT ${avg(S).toFixed(2)}R/${S.length} · najlepsza +${big.toFixed(1)}R · śr. ${(tr.reduce((s, x) => s + x.days, 0) / Math.max(1, tr.length)).toFixed(0)} dni\n   konto 1000 $ → ${r.eq.toFixed(0)} $ · ostatni rok ${pct(retSince(r.curve, y1))} · największy spadek ${(r.dd * 100).toFixed(0)}%`);
   }
 
+  if (process.env.ONLY === 'chop') {
+    const btcC = coins.find(c => c.sym === 'BTCUSDT');
+    const btcEr = t => { const i = btcC && btcC.ix.get(t); return i === undefined ? null : btcC.er40[i]; };
+    const streak = (tr, n) => tr.length >= n && tr.slice(-n).every(x => x.r < 0);
+    const CH = [
+      ['bez filtra', null],
+      ['C1 pomiń, gdy ADX coina < 20 (rynek boczny)', (c, i) => c.adx[i] !== null && c.adx[i] < 20 ? 0 : 1],
+      ['C2 połowa ryzyka, gdy ADX coina < 20', (c, i) => c.adx[i] !== null && c.adx[i] < 20 ? 0.5 : 1],
+      ['C3 pomiń, gdy wydajność ruchu coina z 40 dni < 0,15', (c, i) => c.er40[i] !== null && c.er40[i] < 0.15 ? 0 : 1],
+      ['C4 połowa ryzyka, gdy wydajność ruchu coina z 40 dni < 0,15', (c, i) => c.er40[i] !== null && c.er40[i] < 0.15 ? 0.5 : 1],
+      ['C5 połowa ryzyka, gdy cały rynek (BTC, 40 dni) boczny < 0,15', (c, i, d) => { const e = btcEr(d); return e !== null && e < 0.15 ? 0.5 : 1; }],
+      ['C6 pomiń, gdy cały rynek (BTC, 40 dni) boczny < 0,15', (c, i, d) => { const e = btcEr(d); return e !== null && e < 0.15 ? 0 : 1; }],
+      ['C7 połowa ryzyka po 4 stratach z rzędu (aż do pierwszej wygranej)', (c, i, d, tr) => streak(tr, 4) ? 0.5 : 1],
+      ['C8 połowa ryzyka po 6 stratach z rzędu', (c, i, d, tr) => streak(tr, 6) ? 0.5 : 1],
+    ];
+    for (const [bn, bv] of [['A1 (20/10, jak konto W)', { entryN: 20, exitN: 10 }], ['A5 (20, stop ciągnięty 3 ATR + filtr BTC)', { entryN: 20, trailATR: 3, regime: true }]]) {
+      console.log(`\n=== FILTR RYNKU BOCZNEGO – baza ${bn} ===`);
+      for (const [name, f] of CH) {
+        const r = trendSim(coins, regime, { ...base, ...bv, chop: f }), tr = r.trades, avg = a => a.length ? a.reduce((s, x) => s + x.rw, 0) / a.length : 0;
+        const ly = tr.filter(x => x.t >= y1), h1 = tr.filter(x => x.t < mid), h2 = tr.filter(x => x.t >= mid);
+        console.log(`${name.padEnd(66)} ${String(tr.length).padStart(4)} tr. · na plus ${(tr.filter(x => x.r > 0).length / Math.max(1, tr.length) * 100).toFixed(0)}% · śr. ${avg(tr).toFixed(2)}R (1. poł. ${avg(h1).toFixed(2)}, 2. poł. ${avg(h2).toFixed(2)}, rok ${avg(ly).toFixed(2)}) · 1000 $ → ${r.eq.toFixed(0)} $ · ostatni rok ${pct(retSince(r.curve, y1))} · spadek maks. ${(r.dd * 100).toFixed(0)}%`);
+      }
+    }
+    return;
+  }
   console.log('\n=== B) RANKING SIŁY: co 7 dni LONG najsilniejsze, SHORT najsłabsze (cały kapitał w grze) ===');
   const VB = [
     ['B1 LONG top 5 + SHORT dół 5, siła z 28 dni', { look: 28, n: 5, short: true, gross: 1 }],
