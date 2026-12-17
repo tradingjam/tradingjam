@@ -837,6 +837,7 @@ async function main() {
       return out; };
     const picks = pickBy('lift');
     const atrv = picks.map(x => x.atrp).filter(v => v != null && isFinite(v)).sort((p, q) => p - q), ATRP_Q = atrv.length ? atrv[Math.floor(0.2 * (atrv.length - 1))] : 0;
+    const NOLIM = process.env.SECTION === 'DUMP'; // 17.12.2026: zrzut wszystkich scenariuszy (bez limitów portfela) do wspólnej symulacji konta W
     const fhSim = (P, which, from, to, perHour = 0, maxDir = 0) => {
       const ev = P.filter(x => x.t >= from && x.t <= to).sort((a, b) => a.t - b.t);
       let bal = 1000, open = [], day = '', dayStart = bal, halted = false, peak = bal, dd = 0; const trades = [], curve = [[from, bal]];
@@ -845,11 +846,11 @@ async function main() {
         closeUntil(x.t);
         const d = new Date(x.t + 36e5).toISOString().slice(0, 10); if (d !== day) { day = d; dayStart = bal; halted = false; }
         if (!halted && (dayStart - bal) / dayStart >= 0.06) halted = true;
-        if (halted || open.length >= 10 || open.some(o => o.coin === x.coin)) continue;
+        if (!NOLIM && (halted || open.length >= 10 || open.some(o => o.coin === x.coin))) continue;
         // ograniczenie korelacji: maks. perHour nowych pozycji w tym samym kierunku w ciągu godziny, maks. maxDir otwartych w jednym kierunku
         if (perHour && open.filter(o => o.side === x.side && x.t - o.t < 36e5).length + trades.filter(o => o.side === x.side && x.t - o.t < 36e5).length >= perHour) continue;
         if (maxDir && open.filter(o => o.side === x.side).length >= maxDir) continue;
-        if (open.reduce((a, o) => a + o.risk, 0) + bal * 0.01 > bal * 0.10) continue;
+        if (!NOLIM && open.reduce((a, o) => a + o.risk, 0) + bal * 0.01 > bal * 0.10) continue;
         let R, end; let side = x.side;
         const [wb, wm] = which.split('|'); const isRsi = wm && /^[sf]\d+$/.test(wm); const thr = isRsi ? +wm.slice(1) : 0;
         const fl = (wm || '').split('+');
@@ -1009,6 +1010,13 @@ async function main() {
         const r = fhSim(picks, (ex + f + '+SL').replace('|+', '|'), a, b, 0, 0); if (!r) continue;
         console.log(`EDGE ${lbl.padEnd(10)} ${exn.padEnd(22)} ${fn.padEnd(30)} ${String(r.n).padStart(4)} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR >= 0 ? '+' : ''}${r.avR.toFixed(2)}R · suma ${(r.avR * r.n).toFixed(1)}R · maks. spadek ${r.dd.toFixed(1)}%`);
       }
+      return;
+    }
+    if (process.env.SECTION === 'DUMP') {
+      const r = fhSim(picks, 'H|KR+SL', from, to, 0, 0), out = process.env.DUMP_OUT || `out/dump-${IV}.json`;
+      require('fs').mkdirSync(require('path').dirname(out), { recursive: true });
+      require('fs').writeFileSync(out, JSON.stringify(r.trades.map(o => ({ coin: String(o.coin).split(':').pop().toUpperCase().replace(/USDT$/, ''), side: o.side === 'L' ? 'LONG' : 'SHORT', t: o.t, end: o.end, R: +o.R.toFixed(4) }))));
+      console.log(`DUMP ${IV}: ${r.trades.length} scenariuszy (tylko Kraken, ciągnięcie 1R, stop 1×, z poślizgiem) · od ${new Date(from).toISOString().slice(0, 10)} do ${new Date(to).toISOString().slice(0, 10)} → ${out}`);
       return;
     }
     if (process.env.SECTION === 'TRAIL') {

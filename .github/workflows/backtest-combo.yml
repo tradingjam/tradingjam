@@ -1,0 +1,23 @@
+name: Backtest konta W (trend + 7 i 14 dni)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Scenariusze 7 dni
+        env: { IV: '7dd', MODE: 'fh', FH_LIFT: '0.08', FH_TOP: '10', TRAIN_WIN: '1200', SECTION: 'DUMP', VALID_N: '2000', DUMP_OUT: 'out/d7.json' }
+        run: node scripts/backtest-top.js
+      - name: Scenariusze 14 dni
+        env: { IV: '1d', MODE: 'fh', FH_LIFT: '0.08', FH_TOP: '10', TRAIN_WIN: '1200', SECTION: 'DUMP', VALID_N: '2000', DUMP_OUT: 'out/d14.json' }
+        run: node scripts/backtest-top.js
+      - name: Wspólna symulacja
+        env: { N_COINS: '150', VENUE: 'kraken', COST: '0.0025', ONLY: 'combo' }
+        run: node scripts/backtest-trend.js

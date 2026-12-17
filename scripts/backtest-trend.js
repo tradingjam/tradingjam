@@ -30,7 +30,7 @@ function trendSim(coins, regime, o) {
       }
       if (exit !== null) {
         const gross = (L ? exit - p.entry : p.entry - exit) / p.unit, cost = (2 * COST * p.entry) / p.unit, r = gross - cost;
-        eq += r * p.risk; trades.push({ r, rw: r * (p.mult ?? 1), t: p.t, d, side: p.side, days: (d - p.t) / DAY }); open.delete(id);
+        eq += r * p.risk; trades.push({ r, rw: r * (p.mult ?? 1), t: p.t, d, side: p.side, days: (d - p.t) / DAY, coin: c.base || c.sym.replace(/USDT$/, '') }); open.delete(id);
       }
     }
     // 2) nowe sygnały z zamknięcia dnia d → wejście po cenie zamknięcia (≈ otwarcie d+1)
@@ -135,6 +135,54 @@ async function main() {
     console.log(`${name}\n   transakcji ${tr.length} · wygrane ${(win * 100).toFixed(0)}% · średnio ${avg(tr).toFixed(2)}R (1. połowa ${avg(h1).toFixed(2)}R, 2. połowa ${avg(h2).toFixed(2)}R, ostatni rok ${avg(ly).toFixed(2)}R na ${ly.length}) · LONG ${avg(L).toFixed(2)}R/${L.length}, SHORT ${avg(S).toFixed(2)}R/${S.length} · najlepsza +${big.toFixed(1)}R · śr. ${(tr.reduce((s, x) => s + x.days, 0) / Math.max(1, tr.length)).toFixed(0)} dni\n   konto 1000 $ → ${r.eq.toFixed(0)} $ · ostatni rok ${pct(retSince(r.curve, y1))} · największy spadek ${(r.dd * 100).toFixed(0)}%`);
   }
 
+  if (process.env.ONLY === 'combo') {
+    // Wspólna symulacja konta W (17.12.2026): trend A1 (0,5%) + trend A5+C6 (0,5%) + scenariusze 7 dni (1%) + 14 dni (1%).
+    // Jedno konto 1000 $, maks. 10 pozycji, łączne ryzyko ≤ 10%, dzienny limit straty 6%, na coinie maks. jedna pozycja z każdej części.
+    const fs = require('fs');
+    const btcC = coins.find(c => c.sym === 'BTCUSDT'); const btcEr = t => { const i = btcC && btcC.ix.get(t); return i === undefined ? null : btcC.er40[i]; };
+    const C6 = (c, i, d) => { const e = btcEr(d); return e !== null && e < 0.15 ? 0 : 1; };
+    const big = { ...base, maxOpen: 1000 };
+    const tA = trendSim(coins, regime, { ...big, entryN: 20, exitN: 10 }).trades.filter(x => x.rw !== 0);
+    const tB = trendSim(coins, regime, { ...big, entryN: 20, trailATR: 3, regime: true, chop: C6 }).trades;
+    const ld = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { console.log('brak pliku ' + f); return []; } };
+    const s7 = ld(process.env.D7 || 'out/d7.json'), s14 = ld(process.env.D14 || 'out/d14.json');
+    const ev = [
+      ...tA.map(x => ({ part: 'A1', coin: x.coin, t: x.t + DAY, end: x.d + DAY, R: x.r, rp: 0.005 })),
+      ...tB.map(x => ({ part: 'A5', coin: x.coin, t: x.t + DAY, end: x.d + DAY, R: x.r, rp: 0.005 })),
+      ...s7.map(x => ({ part: '7d', coin: x.coin, t: x.t, end: x.end, R: x.R, rp: 0.01 })),
+      ...s14.map(x => ({ part: '14d', coin: x.coin, t: x.t, end: x.end, R: x.R, rp: 0.01 })),
+    ];
+    const sStart = Math.min(...[...s7, ...s14].map(x => x.t)), sEnd = Math.max(...[...s7, ...s14].map(x => x.t));
+    console.log(`Scenariusze 7 dni: ${s7.length}, 14 dni: ${s14.length} (z Krakena, od ${new Date(sStart).toISOString().slice(0, 10)} do ${new Date(sEnd).toISOString().slice(0, 10)}) · trend A1: ${tA.length}, A5+C6: ${tB.length}`);
+    const sim = (parts, startT) => {
+      const E2 = ev.filter(x => parts.includes(x.part) && x.t >= startT).sort((a, b) => a.t - b.t);
+      let bal = 1000, peak = 1000, dd = 0, day = '', dayStart = 1000, halted = false, skipped = 0; const open = [], done = [], curve = [[startT, 1000]];
+      const closeUntil = t => { open.sort((a, b) => a.end - b.end); while (open.length && open[0].end <= t) { const o = open.shift(); bal += o.risk * o.R; done.push(o); curve.push([o.end, bal]); peak = Math.max(peak, bal); dd = Math.max(dd, 1 - bal / peak); } };
+      for (const x of E2) {
+        closeUntil(x.t);
+        const d = new Date(x.t).toISOString().slice(0, 10); if (d !== day) { day = d; dayStart = bal; halted = false; }
+        if (!halted && (dayStart - bal) / dayStart >= 0.06) halted = true;
+        if (halted || open.length >= 10 || open.some(o => o.coin === x.coin && o.part === x.part) || open.reduce((a, o) => a + o.risk, 0) + bal * x.rp > bal * 0.10) { skipped++; continue; }
+        open.push({ ...x, risk: bal * x.rp });
+      }
+      closeUntil(Infinity);
+      return { bal, dd, done, curve, skipped };
+    };
+    const startT = Math.max(Date.UTC(2023, 0, 1), sStart);
+    console.log(`Wspólny okres: od ${new Date(startT).toISOString().slice(0, 10)}\n`);
+    for (const [name, parts] of [['Tylko trend H1 (A1 + A5+C6)', ['A1', 'A5']], ['Tylko scenariusze 7 i 14 dni', ['7d', '14d']], ['CAŁE KONTO W: trend H1 + 7 dni + 14 dni', ['A1', 'A5', '7d', '14d']]]) {
+      const r = sim(parts, startT); const rows = [];
+      for (const y of [2023, 2024, 2025, 2026]) {
+        const a = Date.UTC(y, 0, 1), b = Date.UTC(y + 1, 0, 1), cy = r.curve.filter(([t]) => t >= a && t < b); if (!cy.length) continue;
+        const prev = r.curve.filter(([t]) => t < a).pop(), e0 = prev ? prev[1] : 1000, e1 = cy[cy.length - 1][1]; let pk = e0, d2 = 0; for (const [, e] of cy) { pk = Math.max(pk, e); d2 = Math.max(d2, 1 - e / pk); }
+        const dn = r.done.filter(o => o.end >= a && o.end < b);
+        const by = parts.map(pp => { const g = dn.filter(o => o.part === pp); return `${pp} ${g.reduce((q, o) => q + o.risk * o.R, 0) >= 0 ? '+' : ''}${g.reduce((q, o) => q + o.risk * o.R, 0).toFixed(0)} $`; }).join(', ');
+        rows.push(`${y}: ${e0.toFixed(0)} $ → ${e1.toFixed(0)} $ (${e1 >= e0 ? '+' : ''}${(e1 - e0).toFixed(0)} $, ${pct(e1 / e0 - 1)}) · pozycji ${dn.length}, na plus ${(dn.filter(o => o.R > 0).length / Math.max(1, dn.length) * 100).toFixed(0)}% · spadek w roku ${(d2 * 100).toFixed(0)}% · [${by}]`);
+      }
+      console.log(`COMBO ${name}\n   ` + rows.join('\n   ') + `\n   razem: 1000 $ → ${r.bal.toFixed(0)} $ · ${r.done.length} pozycji, na plus ${(r.done.filter(o => o.R > 0).length / Math.max(1, r.done.length) * 100).toFixed(0)}% · pominięte przez limity ${r.skipped} · spadek maks. ${(r.dd * 100).toFixed(0)}%\n`);
+    }
+    return;
+  }
   if ((process.env.ONLY || '').startsWith('years')) {
     const btcC = coins.find(c => c.sym === 'BTCUSDT'); const btcEr = t => { const i = btcC && btcC.ix.get(t); return i === undefined ? null : btcC.er40[i]; };
     const C6 = (c, i, d) => { const e = btcEr(d); return e !== null && e < 0.15 ? 0 : 1; };
