@@ -700,8 +700,8 @@ function entryStory(key, o, entry, k, bk, now, st) {
 // analiza straty: co się stało od wejścia do wyjścia (świece 1h) i co mogło zawinić
 let LESSON_ST = {};
 function smallWinStory(key, c) {
-  const held = (c.closedAt - c.openedAt) / 36e5;
-  return [`🟡 MAŁY PLUS · ${c.base} ${c.side} · ${STORY_NAME[key]}`,
+  const held = (c.closedAt - c.openedAt) / 36e5, big = c.net > 0.5 * (c.risk || 10);
+  return [`${big ? '✅ ZYSK' : '🟡 MAŁY PLUS'} · ${c.base} ${c.side} · ${STORY_NAME[key]}`,
     `Wejście ${fx(c.entry)} → wyjście ${fx(c.exit)} (${c.reason}) po ${held < 1 ? 'niecałej godzinie' : plNum(held, 0) + ' godz.'} · +${c.net.toFixed(2)} $ (${c.r}R).`].join('\n\n');
 }
 function lossStory(key, c, k, bk) {
@@ -776,14 +776,14 @@ function lessons(key, c, k, st) {
   // podsumowanie w st.lessons (do przeglądu 28.12)
   st.lessons = st.lessons || {}; const L2 = st.lessons;
   for (const o of out) { const t = (L2[o.id] = L2[o.id] || { n: 0, better: 0, gainR: 0 }); t.n++; if (o.gain > 0.05) t.better++; t.gainR = +(t.gainR + o.gain).toFixed(2); }
-  for (const r of rules) { const id = 'rule:' + r.split(' (')[0]; L2[id] = (L2[id] || 0) + 1; }
+  const won = c.net > 0; for (const r of rules) { const id = (won ? 'rulewin:' : 'rule:') + r.split(' (')[0]; L2[id] = (L2[id] || 0) + 1; }
   const best = out.filter(o => o.gain > 0.05).sort((a, b) => b.gain - a.gain)[0];
   const lines = out.map(o => `• ${o.txt}: ${usd(o.r)} (${o.gain > 0.05 ? `lepiej o ${Math.abs(o.gain * risk).toFixed(2)} $` : o.gain < -0.05 ? `gorzej o ${Math.abs(o.gain * risk).toFixed(2)} $` : 'bez różnicy'})`);
   const stat = best && L2[best.id] ? `Ta poprawka pomogła w ${L2[best.id].better} z ${L2[best.id].n} sprawdzonych pozycji tego konta (łącznie ${L2[best.id].gainR >= 0 ? '+' : ''}${L2[best.id].gainR}R).` : null;
   return [
     `🧠 Wnioski bota (sprawdzone na tym samym ruchu ceny, świece 1h):\n${lines.join('\n')}`,
-    best ? `Najlepiej zadziałałoby: ${best.txt} – ${usd(best.r)} zamiast ${usd(rNow)}.` : 'Żadna z poprawek nie dałaby tu wyraźnie lepszego wyniku – to zwykły ruch przeciwny, mieszczący się w statystyce.',
-    rules.length ? `Zasada, która odsiałaby to wejście: ${rules.join('; ')}.` : null,
+    best ? `Najlepiej zadziałałoby: ${best.txt} – ${usd(best.r)} zamiast ${usd(rNow)}.` : won ? 'Żadna z poprawek nie dałaby tu więcej – pozycja rozegrana dobrze.' : 'Żadna z poprawek nie dałaby tu wyraźnie lepszego wyniku – to zwykły ruch przeciwny, mieszczący się w statystyce.',
+    rules.length ? (won ? `Uwaga: to wejście łamało zasadę: ${rules.join('; ')} – a mimo to wyszło na plus – to argument, żeby tej zasady nie wprowadzać na ślepo.` : `Zasada, która odsiałaby to wejście: ${rules.join('; ')}.`) : null,
     stat, 'Jedna transakcja to nie dowód – poprawka wchodzi do bota dopiero, gdy pomaga w większości przypadków i potwierdzi ją roczny test.',
   ].filter(Boolean).join('\n\n');
 }
@@ -793,7 +793,7 @@ async function lossChart(key, c, res) {
     const hrs = Math.min(500, Math.ceil((Date.now() - c.openedAt) / 36e5) + 80), v = ACCOUNTS[key].venue, k = v ? await VENUES[v].klines(c.sym, '1h', Math.max(120, hrs)) : await res.klines1h(c.sym), bk = await btcK();
     if (!k) return;
     const les = (() => { try { return lessons(key, c, k, LESSON_ST); } catch (e) { return null; } })();
-    PHOTOS.push({ k, pickId: null, accts: [key], text: (c.net < 0 ? lossStory(key, c, k, bk) : smallWinStory(key, c)) + (les ? '\n\n' + les : ''), o: { base: c.base, side: c.side, status: c.net < 0 ? `STRATA – ${c.reason}` : `MAŁY PLUS – ${c.reason}`, stop: c.stop, target: c.target, entry: c.entry, exit: c.exit, exitLabel: /^stop/.test(c.reason) ? 'stop' : 'wyjście', post: true, openedAt: c.openedAt, closedAt: c.closedAt,
+    PHOTOS.push({ k, pickId: null, accts: [key], text: (c.net < 0 ? lossStory(key, c, k, bk) : smallWinStory(key, c)) + (les ? '\n\n' + les : ''), o: { base: c.base, side: c.side, status: c.net < 0 ? `STRATA – ${c.reason}` : c.net > 0.5 * (c.risk || 10) ? `ZYSK – ${c.reason}` : `MAŁY PLUS – ${c.reason}`, stop: c.stop, target: c.target, entry: c.entry, exit: c.exit, exitLabel: /^stop/.test(c.reason) ? 'stop' : 'wyjście', post: true, openedAt: c.openedAt, closedAt: c.closedAt,
       sub: `${STORY_NAME[key]} · ${c.net.toFixed(2)} $ (${c.r}R)`, venueName: v ? VENUES[v].name : 'BingX', checks: `wejście ${stampPL(c.openedAt)} · wyjście ${stampPL(c.closedAt)}` } });
   } catch (e) { }
 }
@@ -939,7 +939,7 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
       st.log.unshift(`${stamp(Math.min(done[2], now))} zamknięto ${p.base} ${p.side} (${done[1]}) ${net >= 0 ? '+' : ''}${net.toFixed(2)} USDT${closeStory(p, exit, done[1], net)}`);
       st.positions = st.positions.filter(x => x !== p);
       // 17.12.2026: raport z wnioskami także przy małym plusie (do +0,5R, np. ok. +3–5 $)
-      if ((net < 0 || net <= 0.5 * p.risk) && STORY_NAME[key]) { LESSON_ST = st; await lossChart(key, st.closed[0], res); }
+      if (STORY_NAME[key]) { LESSON_ST = st; await lossChart(key, st.closed[0], res); }
     }
   }
   try { realistic(st, key, byBase); } catch (e) { console.log('wynik realistyczny: błąd', e.message); }
