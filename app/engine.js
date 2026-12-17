@@ -21,6 +21,9 @@ const CFG = {
   '3dd': { label: '1D', H: 3, m: 2 * 0.46, horizonTxt: '3 dni', scale: 0.46, bars: '1d' },
   '4dd': { label: '1D', H: 4, m: 2 * 0.535, horizonTxt: '4 dni', scale: 0.535, bars: '1d' }, // 16.12.2026: tylko backtest
   '5dd': { label: '1D', H: 5, m: 2 * 0.598, horizonTxt: '5 dni', scale: 0.598, bars: '1d' }, // 17.12.2026: tylko backtest
+  '6dd': { label: '1D', H: 6, m: 2 * 0.655, horizonTxt: '6 dni', scale: 0.655, bars: '1d' }, // 17.12.2026: tylko backtest
+  '8dd': { label: '1D', H: 8, m: 2 * 0.756, horizonTxt: '8 dni', scale: 0.756, bars: '1d' }, // 17.12.2026: tylko backtest
+  '10dd': { label: '1D', H: 10, m: 2 * 0.845, horizonTxt: '10 dni', scale: 0.845, bars: '1d' }, // 17.12.2026: tylko backtest
 };
 // 14 dni ze świec 4h – dla coinów z krótką historią dzienną. 84 świece = 14 dni,
 // zmienność 4h × √6 ≈ zmienność dzienna, więc ruch skalujemy o 2,45.
@@ -657,7 +660,7 @@ function catOf(base, cg) {
 }
 
 // ---------- Historia wyników: rozliczanie zapisanych scenariuszy ----------
-const HORIZON_MS = { '1h': 24 * 36e5, '4h': 72 * 36e5, '7d': 7 * 864e5, '7dd': 7 * 864e5, '3dd': 3 * 864e5, '4dd': 4 * 864e5, '5dd': 5 * 864e5, '1d4': 864e5, '2d4': 2 * 864e5, '1d': 14 * 864e5, '30d': 30 * 864e5 };
+const HORIZON_MS = { '1h': 24 * 36e5, '4h': 72 * 36e5, '7d': 7 * 864e5, '7dd': 7 * 864e5, '3dd': 3 * 864e5, '4dd': 4 * 864e5, '5dd': 5 * 864e5, '6dd': 6 * 864e5, '8dd': 8 * 864e5, '10dd': 10 * 864e5, '1d4': 864e5, '2d4': 2 * 864e5, '1d': 14 * 864e5, '30d': 30 * 864e5 };
 // path: świece 1h { t, h, l, c } (t = czas otwarcia), tylko zamknięte. Zasady (metoda 2, od 16.11.2026):
 // • świeca, w której zapisano scenariusz: liczymy w niej tylko stop (nie wiemy, czy ruch był przed, czy po zapisie –
 //   wariant ostrożny); cel dopiero od pierwszej pełnej świecy po zapisie,
