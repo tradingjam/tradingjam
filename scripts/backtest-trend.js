@@ -124,7 +124,7 @@ async function main() {
     ['A6 A3, maks. 5 w jedną stronę', { entryN: 20, exitN: 10, regime: true, maxSide: 5 }],
     ['A7 A3, maks. 60 dni w pozycji', { entryN: 20, exitN: 10, regime: true, maxDays: 60 }],
   ];
-  for (const [name, v] of (process.env.ONLY === 'chop' ? [] : VA)) {
+  for (const [name, v] of (process.env.ONLY ? [] : VA)) {
     const r = trendSim(coins, regime, { ...base, ...v }); const tr = r.trades;
     const avg = a => a.length ? a.reduce((s, x) => s + x.r, 0) / a.length : 0;
     const win = tr.filter(x => x.r > 0).length / Math.max(1, tr.length);
@@ -134,6 +134,24 @@ async function main() {
     console.log(`${name}\n   transakcji ${tr.length} · wygrane ${(win * 100).toFixed(0)}% · średnio ${avg(tr).toFixed(2)}R (1. połowa ${avg(h1).toFixed(2)}R, 2. połowa ${avg(h2).toFixed(2)}R, ostatni rok ${avg(ly).toFixed(2)}R na ${ly.length}) · LONG ${avg(L).toFixed(2)}R/${L.length}, SHORT ${avg(S).toFixed(2)}R/${S.length} · najlepsza +${big.toFixed(1)}R · śr. ${(tr.reduce((s, x) => s + x.days, 0) / Math.max(1, tr.length)).toFixed(0)} dni\n   konto 1000 $ → ${r.eq.toFixed(0)} $ · ostatni rok ${pct(retSince(r.curve, y1))} · największy spadek ${(r.dd * 100).toFixed(0)}%`);
   }
 
+  if (process.env.ONLY === 'years') {
+    const btcC = coins.find(c => c.sym === 'BTCUSDT'); const btcEr = t => { const i = btcC && btcC.ix.get(t); return i === undefined ? null : btcC.er40[i]; };
+    const C6 = (c, i, d) => { const e = btcEr(d); return e !== null && e < 0.15 ? 0 : 1; };
+    const V = [['A1 (obecnie w W)', { entryN: 20, exitN: 10 }], ['A1 + C6', { entryN: 20, exitN: 10, chop: C6 }], ['A5', { entryN: 20, trailATR: 3, regime: true }], ['A5 + C6', { entryN: 20, trailATR: 3, regime: true, chop: C6 }]];
+    for (const [name, v] of V) {
+      const r = trendSim(coins, regime, { ...base, ...v }); const rows = [];
+      for (const y of [2023, 2024, 2025, 2026]) {
+        const a = Date.UTC(y, 0, 1), b = Date.UTC(y + 1, 0, 1), cy = r.curve.filter(([d]) => d >= a && d < b); if (!cy.length) continue;
+        const prev = r.curve.filter(([d]) => d < a).pop(), e0 = prev ? prev[1] : 1000, e1 = cy[cy.length - 1][1];
+        let pk = e0, dd = 0; for (const [, e] of cy) { pk = Math.max(pk, e); dd = Math.max(dd, 1 - e / pk); }
+        const tr = r.trades.filter(x => x.d >= a && x.d < b);
+        rows.push(`${y}: ${e0.toFixed(0)} $ → ${e1.toFixed(0)} $ (${e1 >= e0 ? '+' : ''}${(e1 - e0).toFixed(0)} $, ${pct(e1 / e0 - 1)}) · transakcji ${tr.length}, na plus ${(tr.filter(x => x.r > 0).length / Math.max(1, tr.length) * 100).toFixed(0)}% · spadek w roku ${(dd * 100).toFixed(0)}%`);
+      }
+      console.log(`YEARS ${name}\n   ` + rows.join('\n   '));
+    }
+    const bc = btcC.k; for (const y of [2023, 2024, 2025, 2026]) { const i0 = bc.t.findIndex(t => t >= Date.UTC(y, 0, 1)), i1 = bc.t.findIndex(t => t >= Date.UTC(y + 1, 0, 1)); const e = i1 < 0 ? bc.c.length - 1 : i1 - 1; console.log(`YEARS BTC ${y}: ${pct(bc.c[e] / bc.c[Math.max(0, i0 - 1)] - 1)}`); }
+    return;
+  }
   if (process.env.ONLY === 'chop') {
     const btcC = coins.find(c => c.sym === 'BTCUSDT');
     const btcEr = t => { const i = btcC && btcC.ix.get(t); return i === undefined ? null : btcC.er40[i]; };
