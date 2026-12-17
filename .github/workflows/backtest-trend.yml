@@ -10,7 +10,7 @@ on:
         description: 'kraken = tylko coiny z Krakena'
         default: ''
       only:
-        description: 'chop = filtr rynku bocznego'
+        description: 'chop = filtr rynku bocznego, years = rok po roku, years-hyb = połączenia'
         default: ''
       cost:
         description: 'Koszt jednej strony (prowizja + poślizg)'
@@ -31,4 +31,5 @@ jobs:
           VENUE: ${{ github.event.inputs.venue }}
           COST: ${{ github.event.inputs.cost }}
           ONLY: ${{ github.event.inputs.only }}
+          HYB: ${{ contains(github.event.inputs.only, 'hyb') && '1' || '' }}
         run: node scripts/backtest-trend.js

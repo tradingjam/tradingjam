@@ -24,7 +24,8 @@ function trendSim(coins, regime, o) {
       if (L ? c.k.l[i] <= p.stop : c.k.h[i] >= p.stop) exit = (L ? Math.min(c.k.o[i], p.stop) : Math.max(c.k.o[i], p.stop));
       else {
         if (o.exitN && i >= o.exitN && (L ? c.k.c[i] < lo(c.k, i, o.exitN) : c.k.c[i] > hi(c.k, i, o.exitN))) exit = c.k.c[i];
-        if (o.trailATR && c.atr[i]) { const ns = L ? c.k.c[i] - o.trailATR * c.atr[i] : c.k.c[i] + o.trailATR * c.atr[i]; if (L ? ns > p.stop : ns < p.stop) p.stop = ns; }
+        if (o.loose && c.atr[i] && i >= o.loose) { const tl = L ? c.k.c[i] - o.trailATR * c.atr[i] : c.k.c[i] + o.trailATR * c.atr[i], ch = L ? lo(c.k, i + 1, o.loose) : hi(c.k, i + 1, o.loose); const ns = L ? Math.min(tl, ch) : Math.max(tl, ch); if (L ? ns > p.stop : ns < p.stop) p.stop = ns; }
+        else if (o.trailATR && c.atr[i]) { const ns = L ? c.k.c[i] - o.trailATR * c.atr[i] : c.k.c[i] + o.trailATR * c.atr[i]; if (L ? ns > p.stop : ns < p.stop) p.stop = ns; }
         if (o.maxDays && (d - p.t) / DAY >= o.maxDays) exit = c.k.c[i];
       }
       if (exit !== null) {
@@ -134,10 +135,22 @@ async function main() {
     console.log(`${name}\n   transakcji ${tr.length} · wygrane ${(win * 100).toFixed(0)}% · średnio ${avg(tr).toFixed(2)}R (1. połowa ${avg(h1).toFixed(2)}R, 2. połowa ${avg(h2).toFixed(2)}R, ostatni rok ${avg(ly).toFixed(2)}R na ${ly.length}) · LONG ${avg(L).toFixed(2)}R/${L.length}, SHORT ${avg(S).toFixed(2)}R/${S.length} · najlepsza +${big.toFixed(1)}R · śr. ${(tr.reduce((s, x) => s + x.days, 0) / Math.max(1, tr.length)).toFixed(0)} dni\n   konto 1000 $ → ${r.eq.toFixed(0)} $ · ostatni rok ${pct(retSince(r.curve, y1))} · największy spadek ${(r.dd * 100).toFixed(0)}%`);
   }
 
-  if (process.env.ONLY === 'years') {
+  if ((process.env.ONLY || '').startsWith('years')) {
     const btcC = coins.find(c => c.sym === 'BTCUSDT'); const btcEr = t => { const i = btcC && btcC.ix.get(t); return i === undefined ? null : btcC.er40[i]; };
     const C6 = (c, i, d) => { const e = btcEr(d); return e !== null && e < 0.15 ? 0 : 1; };
-    const V = [['A1 (obecnie w W)', { entryN: 20, exitN: 10 }], ['A1 + C6', { entryN: 20, exitN: 10, chop: C6 }], ['A5', { entryN: 20, trailATR: 3, regime: true }], ['A5 + C6', { entryN: 20, trailATR: 3, regime: true, chop: C6 }]];
+    const V = process.env.HYB ? [['A1 (obecnie w W)', { entryN: 20, exitN: 10 }], ['A5 + C6', { entryN: 20, trailATR: 3, regime: true, chop: C6 }],
+      ['H2 wejścia A5+C6, wyjście jak A1 (kanał 10 dni)', { entryN: 20, exitN: 10, regime: true, chop: C6 }],
+      ['H3 wejścia A5+C6, stop luźniejszy z (3 ATR, kanał 10 dni)', { entryN: 20, trailATR: 3, loose: 10, regime: true, chop: C6 }],
+      ['H4 jak H3, ale bez filtra BTC (LONG i SHORT zawsze), z C6', { entryN: 20, trailATR: 3, loose: 10, chop: C6 }],
+      ['H5 wejścia A5+C6, stop ciągnięty 4 ATR', { entryN: 20, trailATR: 4, regime: true, chop: C6 }],
+      ['H6 jak A5+C6, ryzyko 1,5%', { entryN: 20, trailATR: 3, regime: true, chop: C6, risk: 0.015 }]]
+      : [['A1 (obecnie w W)', { entryN: 20, exitN: 10 }], ['A1 + C6', { entryN: 20, exitN: 10, chop: C6 }], ['A5', { entryN: 20, trailATR: 3, regime: true }], ['A5 + C6', { entryN: 20, trailATR: 3, regime: true, chop: C6 }]];
+    const yrs = r => { const out = {}; for (const y of [2023, 2024, 2025, 2026]) { const a = Date.UTC(y, 0, 1), b = Date.UTC(y + 1, 0, 1), cy = r.curve.filter(([d]) => d >= a && d < b); if (!cy.length) continue; const prev = r.curve.filter(([d]) => d < a).pop(); out[y] = [prev ? prev[1] : 1000, cy[cy.length - 1][1], cy]; } return out; };
+    if (process.env.HYB) { // H1: dwa konta po 500 $ – A1 i A5+C6 równolegle
+      const ra = trendSim(coins, regime, { ...base, entryN: 20, exitN: 10 }), rb = trendSim(coins, regime, { ...base, entryN: 20, trailATR: 3, regime: true, chop: C6 });
+      const mb = new Map(rb.curve); const curve = ra.curve.map(([d, e]) => [d, (e + (mb.get(d) ?? e)) / 2]); let pk = 0, dd = 0; for (const [, e] of curve) { pk = Math.max(pk, e); dd = Math.max(dd, 1 - e / pk); }
+      const Y = yrs({ curve }); console.log('YEARS H1 pół na pół: 500 $ na A1 + 500 $ na A5+C6 (osobno)\n   ' + Object.entries(Y).map(([y, [e0, e1, cy]]) => { let p2 = e0, d2 = 0; for (const [, e] of cy) { p2 = Math.max(p2, e); d2 = Math.max(d2, 1 - e / p2); } return `${y}: ${e0.toFixed(0)} $ → ${e1.toFixed(0)} $ (${e1 >= e0 ? '+' : ''}${(e1 - e0).toFixed(0)} $, ${pct(e1 / e0 - 1)}) · spadek w roku ${(d2 * 100).toFixed(0)}%`; }).join('\n   ') + `\n   razem: 1000 $ → ${curve[curve.length - 1][1].toFixed(0)} $ · spadek maks. ${(dd * 100).toFixed(0)}%`);
+    }
     for (const [name, v] of V) {
       const r = trendSim(coins, regime, { ...base, ...v }); const rows = [];
       for (const y of [2023, 2024, 2025, 2026]) {
@@ -147,7 +160,7 @@ async function main() {
         const tr = r.trades.filter(x => x.d >= a && x.d < b);
         rows.push(`${y}: ${e0.toFixed(0)} $ → ${e1.toFixed(0)} $ (${e1 >= e0 ? '+' : ''}${(e1 - e0).toFixed(0)} $, ${pct(e1 / e0 - 1)}) · transakcji ${tr.length}, na plus ${(tr.filter(x => x.r > 0).length / Math.max(1, tr.length) * 100).toFixed(0)}% · spadek w roku ${(dd * 100).toFixed(0)}%`);
       }
-      console.log(`YEARS ${name}\n   ` + rows.join('\n   '));
+      console.log(`YEARS ${name}\n   ` + rows.join('\n   ') + `\n   razem: 1000 $ → ${r.eq.toFixed(0)} $ · ${r.trades.length} transakcji · śr. ${(r.trades.reduce((q, x) => q + x.r, 0) / Math.max(1, r.trades.length)).toFixed(2)}R · spadek maks. ${(r.dd * 100).toFixed(0)}%`);
     }
     const bc = btcC.k; for (const y of [2023, 2024, 2025, 2026]) { const i0 = bc.t.findIndex(t => t >= Date.UTC(y, 0, 1)), i1 = bc.t.findIndex(t => t >= Date.UTC(y + 1, 0, 1)); const e = i1 < 0 ? bc.c.length - 1 : i1 - 1; console.log(`YEARS BTC ${y}: ${pct(bc.c[e] / bc.c[Math.max(0, i0 - 1)] - 1)}`); }
     return;
