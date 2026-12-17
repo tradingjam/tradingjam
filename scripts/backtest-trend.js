@@ -142,6 +142,8 @@ async function main() {
     let nq = null;
     try { const https = require('https'); const txt = await new Promise((res, rej) => https.get('https://stooq.com/q/d/l/?s=%5Endq&i=d', r => { let d = ''; r.on('data', c => d += c); r.on('end', () => res(d)); }).on('error', rej));
       const rows = txt.trim().split('\n').slice(1).map(l => l.split(',')).filter(r => r.length >= 5 && +r[4] > 0); if (rows.length > 300) nq = rows.map(r => [Date.parse(r[0] + 'T00:00:00Z'), +r[4]]); } catch (e) { }
+    if (!nq) try { const https = require('https'); const txt = await new Promise((res, rej) => https.get('https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQCOM', { headers: { 'User-Agent': 'Mozilla/5.0' } }, r => { let d = ''; r.on('data', c => d += c); r.on('end', () => res(d)); }).on('error', rej));
+      const rows = txt.trim().split('\n').slice(1).map(l => l.split(',')).filter(r => r.length >= 2 && +r[1] > 0); if (rows.length > 300) nq = rows.map(r => [Date.parse(r[0] + 'T00:00:00Z'), +r[1]]); } catch (e) { }
     console.log(nq ? `Nasdaq: ${nq.length} dni danych (słaby = poniżej średniej 100 dni – założenie, strona nie podaje definicji)` : 'Nasdaq: brak danych – wariant z filtrem Nasdaq pominięty');
     const nqWeak = t => { if (!nq) return false; let i = -1; for (let j = 0; j < nq.length && nq[j][0] <= t; j++) i = j; if (i < 100) return false; const m = nq.slice(i - 99, i + 1).reduce((q, x) => q + x[1], 0) / 100; return nq[i][1] < m; };
     const C2 = 0.0015; // koszt jednej strony (prowizja + poślizg) na największych coinach
