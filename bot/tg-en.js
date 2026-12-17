@@ -4,6 +4,20 @@
 const R = [];
 const add = (re, to) => R.push([re, to]);
 
+// ---------- wnioski bota (lessons, 17.12.2026) ----------
+add(/🧠 Wnioski bota \(sprawdzone na tym samym ruchu ceny, świece 1h\):/g, '🧠 Bot takeaways (checked on the same price move, 1h candles):');
+add(/stop 1,5× szerszy/g, 'stop 1.5× wider'); add(/wejście 0,3R lepiej/g, 'entry 0.3R better'); add(/ – cena tam nie wróciła, transakcji by nie było/g, ' – price did not come back there, no trade');
+add(/szybkie cięcie po (\d+) godz\. bez postępu/g, 'quick cut after $1h without progress'); add(/ciągnięty stop 0,5R zamiast 1R/g, 'trailing stop 0.5R instead of 1R');
+add(/lepiej o /g, 'better by '); add(/gorzej o /g, 'worse by '); add(/bez różnicy/g, 'no difference');
+add(/Najlepiej zadziałałoby: /g, 'Would have worked best: '); add(/ zamiast /g, ' instead of ');
+add(/Żadna z poprawek nie dałaby tu wyraźnie lepszego wyniku – to zwykły ruch przeciwny, mieszczący się w statystyce\./g, 'None of the fixes would have clearly helped here – a normal adverse move within the statistics.');
+add(/Zasada, która odsiałaby to wejście: /g, 'Rule that would have filtered this entry: ');
+add(/nie grać (LONG|SHORT) pod prąd średniej EMA 50 \(cena była ([\d,]+) ATR (pod|nad) nią\)/g, (m, s, v, d) => `do not play ${s} against the EMA 50 (price was ${v} ATR ${d === 'pod' ? 'below' : 'above'} it)`);
+add(/nie wchodzić przy (szczycie|dołku) zakresu 20 świec \(cena była na (\d+)%\)/g, (m, w, v) => `do not enter at the ${w === 'szczycie' ? 'top' : 'bottom'} of the 20-candle range (price at ${v}%)`);
+add(/nie wchodzić po dużym ruchu \(RSI (\d+)\)/g, 'do not enter after a big move (RSI $1)');
+add(/Ta poprawka pomogła w (\d+) z (\d+) sprawdzonych pozycji tego konta \(łącznie ([^)]+)\)\./g, 'This fix helped in $1 of $2 checked positions of this account (total $3).');
+add(/Jedna transakcja to nie dowód – poprawka wchodzi do bota dopiero, gdy pomaga w większości przypadków i potwierdzi ją roczny test\./g, 'One trade is not proof – a fix goes into the bot only if it helps in most cases and the one-year test confirms it.');
+add(/🟡 MAŁY PLUS/g, '🟡 SMALL WIN');
 // ---------- opis zamknięcia (closeStory, 16.12.2026) ----------
 add(/ — 24 godz\.: /g, ' — 24h: '); add(/ — 3 dni: /g, ' — 3 days: '); add(/ — 7 dni: /g, ' — 7 days: '); add(/ — 14 dni: /g, ' — 14 days: ');
 add(/wejście (\S+) → wyjście (\S+), cel (\S+) \(([^)]+)\); /g, 'entry $1 → exit $2, target $3 ($4); ');

@@ -658,7 +658,7 @@ async function copyChart(key, o, status, extra, st) {
   await queueChart(CHART_RES, w, status, extra);
 }
 // ---------- opisy na Telegram: plan wejścia i analiza straty (konta X, O, K) ----------
-const STORY_NAME = { X: 'konto BingX', O: 'konto OKX Europe', K: 'konto Kraken' };
+const STORY_NAME = { X: 'konto BingX', O: 'konto OKX Europe', K: 'konto Kraken', P: 'konto P (BingX, jak aplikacja)', S: 'konto S (OKX Europe, jak aplikacja)', T: 'konto T (Kraken, jak aplikacja)' };
 let BTC_K = null;
 async function btcK() { if (BTC_K === null) { try { BTC_K = await X.bingxKlines('BTC-USDT', '1h', 120); } catch (e) { BTC_K = false; } } return BTC_K || null; }
 const plNum = (v, d = 1) => v.toFixed(d).replace('.', ',');
@@ -698,6 +698,12 @@ function entryStory(key, o, entry, k, bk, now, st) {
   ].filter(Boolean).join('\n\n');
 }
 // analiza straty: co się stało od wejścia do wyjścia (świece 1h) i co mogło zawinić
+let LESSON_ST = {};
+function smallWinStory(key, c) {
+  const held = (c.closedAt - c.openedAt) / 36e5;
+  return [`🟡 MAŁY PLUS · ${c.base} ${c.side} · ${STORY_NAME[key]}`,
+    `Wejście ${fx(c.entry)} → wyjście ${fx(c.exit)} (${c.reason}) po ${held < 1 ? 'niecałej godzinie' : plNum(held, 0) + ' godz.'} · +${c.net.toFixed(2)} $ (${c.r}R).`].join('\n\n');
+}
 function lossStory(key, c, k, bk) {
   const L = c.side === 'LONG', unit = c.rDist || Math.abs(c.entry - c.stop) || 1, held = (c.closedAt - c.openedAt) / 36e5;
   let i0 = -1, i1 = -1; if (k) for (let i = 0; i < k.t.length; i++) { if (i0 < 0 && k.t[i] + 36e5 > c.openedAt) i0 = i; if (k.t[i] <= c.closedAt) i1 = i; }
@@ -727,12 +733,67 @@ function lossStory(key, c, k, bk) {
     `Co to znaczy: przy szansie ok. ${((c.p || 0.4) * 100).toFixed(0)}% model przegrywa średnio ${lose} z 10 wejść. Pojedyncza strata to nie błąd, dopóki straty są małe (−1R), a wygrane 2× większe.`,
   ].join('\n\n');
 }
+// ---------- 17.12.2026 (prośba Pawła): wnioski po stracie albo małym plusie – „co by było, gdyby” na świecach 1h ----------
+// Bot sprawdza na tym samym ruchu ceny kilka poprawek (szerszy stop, lepsze wejście, szybkie cięcie, bliższy ciągnięty stop)
+// i podaje, która by pomogła i o ile. Sumuje to w st.lessons, żeby było widać, która poprawka pomaga najczęściej.
+function simOn(k, i0, end, L, entry, stop, target, gap) {
+  const unit = Math.abs(entry - stop); let st = stop, best = entry, hit = false;
+  for (let i = i0; i < k.t.length && k.t[i] < end; i++) {
+    if (L ? k.l[i] <= st : k.h[i] >= st) return (L ? st - entry : entry - st) / unit;
+    best = L ? Math.max(best, k.h[i]) : Math.min(best, k.l[i]);
+    if (L ? best >= target : best <= target) { hit = true; const ns = L ? best - gap * unit : best + gap * unit; if (L ? ns > st : ns < st) st = ns; }
+  }
+  const q = Math.min(k.t.length - 1, k.t.findIndex(t => t >= end) - 1 < 0 ? k.t.length - 1 : k.t.findIndex(t => t >= end) - 1);
+  return (L ? k.c[q] - entry : entry - k.c[q]) / unit;
+}
+function lessons(key, c, k, st) {
+  const L = c.side === 'LONG', unit = c.rDist || Math.abs(c.entry - c.stop0 || 0) || Math.abs(c.entry - c.stop); if (!k || !(unit > 0)) return null;
+  const sl0 = L ? c.entry - unit : c.entry + unit, risk = c.risk || 10, usd = r => `${r >= 0 ? '+' : '−'}${Math.abs(r * risk).toFixed(2)} $`;
+  const i0 = k.t.findIndex(t => t + 36e5 > c.openedAt); if (i0 < 1) return null;
+  const end = Math.min(c.end || c.closedAt, Date.now()), rNow = c.net / risk, out = [], tally = [];
+  const add = (id, txt, r) => { const gain = r - rNow; out.push({ id, txt, r, gain }); };
+  // 1) szerszy stop 1,5× (cel bez zmian)
+  const w = simOn(k, i0 + 1, end, L, c.entry, L ? c.entry - 1.5 * unit : c.entry + 1.5 * unit, c.target, 1); // pozycja liczona tak, żeby stop dalej kosztował 1R
+  add('stop15', 'stop 1,5× szerszy', w);
+  // 2) lepsze wejście: zlecenie 0,3R lepiej w ciągu 6 godzin, ten sam stop i cel
+  const be = L ? c.entry - 0.3 * unit : c.entry + 0.3 * unit; let fi = -1;
+  for (let i = i0 + 1; i < Math.min(k.t.length, i0 + 7); i++) if (L ? k.l[i] <= be : k.h[i] >= be) { fi = i; break; }
+  if (fi > 0) add('entry', `wejście 0,3R lepiej (${fx(be)})`, simOn(k, fi + 1, end, L, be, sl0, c.target, 1));
+  else out.push({ id: 'entry', txt: `wejście 0,3R lepiej (${fx(be)}) – cena tam nie wróciła, transakcji by nie było`, r: 0, gain: -rNow });
+  // 3) szybkie cięcie: brak postępu +0,3R w pierwszej 1/3 czasu → zamknięcie po cenie
+  const dur = Math.max(1, Math.round(((c.end || c.closedAt) - c.openedAt) / 36e5 / 3)); let mfe = 0, cut = null;
+  for (let i = i0 + 1; i < Math.min(k.t.length, i0 + 1 + dur); i++) { mfe = Math.max(mfe, (L ? k.h[i] - c.entry : c.entry - k.l[i]) / unit); if (L ? k.l[i] <= sl0 : k.h[i] >= sl0) { cut = -1; break; } if (i === i0 + dur) cut = mfe < 0.3 ? (L ? k.c[i] - c.entry : c.entry - k.c[i]) / unit : null; }
+  if (cut !== null && cut > -1) add('cut', `szybkie cięcie po ${dur} godz. bez postępu`, cut);
+  // 4) bliższy ciągnięty stop (0,5R) – głównie dla małych plusów po dojściu do celu
+  if (c.best && (L ? c.best >= c.target : c.best <= c.target)) add('trail05', 'ciągnięty stop 0,5R zamiast 1R', simOn(k, i0 + 1, end, L, c.entry, sl0, c.target, 0.5));
+  // wskaźniki przy wejściu – zasady, które by odsiały wejście
+  const x = indAt(k, i0 - 1), rules = [];
+  if (x) {
+    if (L ? x.trend < -1 : x.trend > 1) rules.push(`nie grać ${c.side} pod prąd średniej EMA 50 (cena była ${plNum(Math.abs(x.trend))} ATR ${L ? 'pod' : 'nad'} nią)`);
+    if (L ? x.pos >= 0.75 : x.pos <= 0.25) rules.push(`nie wchodzić przy ${L ? 'szczycie' : 'dołku'} zakresu 20 świec (cena była na ${(x.pos * 100).toFixed(0)}%)`);
+    if (L ? x.rsi >= 70 : x.rsi <= 30) rules.push(`nie wchodzić po dużym ruchu (RSI ${x.rsi.toFixed(0)})`);
+  }
+  // podsumowanie w st.lessons (do przeglądu 28.12)
+  st.lessons = st.lessons || {}; const L2 = st.lessons;
+  for (const o of out) { const t = (L2[o.id] = L2[o.id] || { n: 0, better: 0, gainR: 0 }); t.n++; if (o.gain > 0.05) t.better++; t.gainR = +(t.gainR + o.gain).toFixed(2); }
+  for (const r of rules) { const id = 'rule:' + r.split(' (')[0]; L2[id] = (L2[id] || 0) + 1; }
+  const best = out.filter(o => o.gain > 0.05).sort((a, b) => b.gain - a.gain)[0];
+  const lines = out.map(o => `• ${o.txt}: ${usd(o.r)} (${o.gain > 0.05 ? `lepiej o ${Math.abs(o.gain * risk).toFixed(2)} $` : o.gain < -0.05 ? `gorzej o ${Math.abs(o.gain * risk).toFixed(2)} $` : 'bez różnicy'})`);
+  const stat = best && L2[best.id] ? `Ta poprawka pomogła w ${L2[best.id].better} z ${L2[best.id].n} sprawdzonych pozycji tego konta (łącznie ${L2[best.id].gainR >= 0 ? '+' : ''}${L2[best.id].gainR}R).` : null;
+  return [
+    `🧠 Wnioski bota (sprawdzone na tym samym ruchu ceny, świece 1h):\n${lines.join('\n')}`,
+    best ? `Najlepiej zadziałałoby: ${best.txt} – ${usd(best.r)} zamiast ${usd(rNow)}.` : 'Żadna z poprawek nie dałaby tu wyraźnie lepszego wyniku – to zwykły ruch przeciwny, mieszczący się w statystyce.',
+    rules.length ? `Zasada, która odsiałaby to wejście: ${rules.join('; ')}.` : null,
+    stat, 'Jedna transakcja to nie dowód – poprawka wchodzi do bota dopiero, gdy pomaga w większości przypadków i potwierdzi ją roczny test.',
+  ].filter(Boolean).join('\n\n');
+}
 async function lossChart(key, c, res) {
   if (!process.env.TELEGRAM_TOKEN || PHOTOS.length >= 10 || !STORY_NAME[key]) return;
   try {
-    const v = ACCOUNTS[key].venue, k = v ? await VENUES[v].klines(c.sym, '1h', 120) : await res.klines1h(c.sym), bk = await btcK();
+    const hrs = Math.min(500, Math.ceil((Date.now() - c.openedAt) / 36e5) + 80), v = ACCOUNTS[key].venue, k = v ? await VENUES[v].klines(c.sym, '1h', Math.max(120, hrs)) : await res.klines1h(c.sym), bk = await btcK();
     if (!k) return;
-    PHOTOS.push({ k, pickId: null, accts: [key], text: lossStory(key, c, k, bk), o: { base: c.base, side: c.side, status: `STRATA – ${c.reason}`, stop: c.stop, target: c.target, entry: c.entry, exit: c.exit, exitLabel: /^stop/.test(c.reason) ? 'stop' : 'wyjście', post: true, openedAt: c.openedAt, closedAt: c.closedAt,
+    const les = (() => { try { return lessons(key, c, k, LESSON_ST); } catch (e) { return null; } })();
+    PHOTOS.push({ k, pickId: null, accts: [key], text: (c.net < 0 ? lossStory(key, c, k, bk) : smallWinStory(key, c)) + (les ? '\n\n' + les : ''), o: { base: c.base, side: c.side, status: c.net < 0 ? `STRATA – ${c.reason}` : `MAŁY PLUS – ${c.reason}`, stop: c.stop, target: c.target, entry: c.entry, exit: c.exit, exitLabel: /^stop/.test(c.reason) ? 'stop' : 'wyjście', post: true, openedAt: c.openedAt, closedAt: c.closedAt,
       sub: `${STORY_NAME[key]} · ${c.net.toFixed(2)} $ (${c.r}R)`, venueName: v ? VENUES[v].name : 'BingX', checks: `wejście ${stampPL(c.openedAt)} · wyjście ${stampPL(c.closedAt)}` } });
   } catch (e) { }
 }
@@ -877,7 +938,8 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
       st.closed.unshift({ ...p, exit, closedAt: done[2], reason: done[1], net: +net.toFixed(4), fees: +fees.toFixed(4), r: +(net / p.risk).toFixed(2), method: BASE.method, ...(done[3] || {}) });
       st.log.unshift(`${stamp(Math.min(done[2], now))} zamknięto ${p.base} ${p.side} (${done[1]}) ${net >= 0 ? '+' : ''}${net.toFixed(2)} USDT${closeStory(p, exit, done[1], net)}`);
       st.positions = st.positions.filter(x => x !== p);
-      if (net < 0 && STORY_NAME[key]) await lossChart(key, st.closed[0], res);
+      // 17.12.2026: raport z wnioskami także przy małym plusie (do +0,5R, np. ok. +3–5 $)
+      if ((net < 0 || net <= 0.5 * p.risk) && STORY_NAME[key]) { LESSON_ST = st; await lossChart(key, st.closed[0], res); }
     }
   }
   try { realistic(st, key, byBase); } catch (e) { console.log('wynik realistyczny: błąd', e.message); }
@@ -1153,4 +1215,4 @@ async function sendTelegram(text) {
 }
 
 if (require.main === module) main().catch(e => { console.error('Bot – błąd:', e.message); process.exit(1); });
-module.exports = { closeStory, holdDecision, holdMsg, simPath, varStats, entryStory, lossStory, indAt, ACTIVE, levelNearTarget, traderConfirm, ACCOUNTS, chartCaption, _queueChart: (...a) => queueChart(...a), _PHOTOS: PHOTOS, traderScore, traderCandidates, buildNotice, indSignal, limitFill, copyCandidates, observeCheck, settle, mergeBars, loadState, saveState, validateState, runAccount, rejectEntry, dayKey, openRisk, BASE, H_MS };
+module.exports = { lessons, closeStory, holdDecision, holdMsg, simPath, varStats, entryStory, lossStory, indAt, ACTIVE, levelNearTarget, traderConfirm, ACCOUNTS, chartCaption, _queueChart: (...a) => queueChart(...a), _PHOTOS: PHOTOS, traderScore, traderCandidates, buildNotice, indSignal, limitFill, copyCandidates, observeCheck, settle, mergeBars, loadState, saveState, validateState, runAccount, rejectEntry, dayKey, openRisk, BASE, H_MS };
