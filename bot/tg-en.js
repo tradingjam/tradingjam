@@ -9,7 +9,7 @@ add(/🧠 Wnioski bota \(sprawdzone na tym samym ruchu ceny, świece 1h\):/g, '�
 add(/stop 1,5× szerszy/g, 'stop 1.5× wider'); add(/wejście 0,3R lepiej/g, 'entry 0.3R better'); add(/ – cena tam nie wróciła, transakcji by nie było/g, ' – price did not come back there, no trade');
 add(/szybkie cięcie po (\d+) godz\. bez postępu/g, 'quick cut after $1h without progress'); add(/ciągnięty stop 0,5R zamiast 1R/g, 'trailing stop 0.5R instead of 1R');
 add(/lepiej o /g, 'better by '); add(/gorzej o /g, 'worse by '); add(/bez różnicy/g, 'no difference');
-add(/Najlepiej zadziałałoby: /g, 'Would have worked best: '); add(/ zamiast /g, ' instead of ');
+add(/Najlepiej zadziałałoby: (.+?) – ([+−][\d.]+ \$) zamiast ([+−][\d.]+ \$)\./g, 'Would have worked best: $1 – $2 instead of $3.');
 add(/Żadna z poprawek nie dałaby tu wyraźnie lepszego wyniku – to zwykły ruch przeciwny, mieszczący się w statystyce\./g, 'None of the fixes would have clearly helped here – a normal adverse move within the statistics.');
 add(/Zasada, która odsiałaby to wejście: /g, 'Rule that would have filtered this entry: ');
 add(/nie grać (LONG|SHORT) pod prąd średniej EMA 50 \(cena była ([\d,]+) ATR (pod|nad) nią\)/g, (m, s, v, d) => `do not play ${s} against the EMA 50 (price was ${v} ATR ${d === 'pod' ? 'below' : 'above'} it)`);
