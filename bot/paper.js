@@ -64,7 +64,7 @@ const ACCOUNTS = {
   P: { name: 'Nowy BingX – 24 godz., 7 i 14 dni + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (jedne zasady): 24 godz. ze stopem 1,5× szerszym, 7 dni i 14 dni. Wejście od razu, po dojściu do celu stop idzie 1R za ceną. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 16.12.2026. Ceny BingX.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, hist: 'history2', ivs: ['1h', '7dd', '1d'], resetTag: '2026-12-16-nowe-3' },
   S: { name: 'Nowy OKX Europe – 24 godz., 7 i 14 dni + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (jedne zasady): 24 godz. ze stopem 1,5× szerszym, 7 dni i 14 dni. Wejście od razu, po dojściu do celu stop idzie 1R za ceną. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 16.12.2026. Tylko coiny z OKX Europe, ceny OKX Europe.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, hist: 'history2', ivs: ['1h', '7dd', '1d'], venue: 'okx', resetTag: '2026-12-16-nowe-3' },
   T: { name: 'Nowy Kraken – 24 godz., 7 i 14 dni + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (jedne zasady): 24 godz. ze stopem 1,5× szerszym, 7 dni i 14 dni. Wejście od razu, po dojściu do celu stop idzie 1R za ceną. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 16.12.2026. Tylko coiny z Krakena, ceny Kraken.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, hist: 'history2', ivs: ['1h', '7dd', '1d'], venue: 'kraken', resetTag: '2026-12-16-nowe-3' },
-  W: { name: 'Trend 20 dni + scenariusze 7 i 14 dni (Kraken)', desc: 'Nowa metoda (test 17.12.2026: +0,53R na transakcję w latach 2023–2026, ostatni rok +0,27R). Raz dziennie, po zamknięciu świecy dziennej (UTC), bot szuka coinów z topu Binance (obrót ≥ 2 mln $), których zamknięcie wybiło najwyższy szczyt z 20 dni (LONG) albo najniższy dołek z 20 dni (SHORT). Tylko coiny dostępne na Kraken (od 17.12.2026, decyzja Pawła), wejście po cenie Kraken, stop 2 ATR (średni dzienny ruch z 20 dni). Wyjście, gdy zamknięcie dnia przebije dołek z 10 dni (LONG) albo szczyt z 10 dni (SHORT) – bez celu i bez limitu czasu, zysk ciągnie się tak długo, jak trwa trend. Wygrywa tylko ok. 35–40% transakcji, ale wygrane są duże. Ryzyko 1% na pozycję, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Od 17.12.2026 (decyzja Pawła) dodatkowo gra zielone scenariusze z aplikacji na 7 i 14 dni (jak konto T, z ciągnięciem zysku) – oba rodzaje dzielą jedną pulę: maks. 10 pozycji i ≤ 10% ryzyka. Start 17.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, donch: { entryN: 20, exitN: 10, stopATR: 2, n: 100 }, copy: true, trail: true, hist: 'history2', ivs: ['7dd', '1d'], venue: 'kraken', resetTag: '2026-12-17-trend-kraken' },
+  W: { name: 'Trend 20 dni + scenariusze 7 i 14 dni (Kraken)', desc: 'Nowa metoda (test 17.12.2026: +0,53R na transakcję w latach 2023–2026, ostatni rok +0,27R). Raz dziennie, po zamknięciu świecy dziennej (UTC), bot szuka coinów z topu Binance (obrót ≥ 2 mln $), których zamknięcie wybiło najwyższy szczyt z 20 dni (LONG) albo najniższy dołek z 20 dni (SHORT). Tylko coiny dostępne na Kraken (od 17.12.2026, decyzja Pawła), wejście po cenie Kraken, stop 2 ATR (średni dzienny ruch z 20 dni). Wyjście, gdy zamknięcie dnia przebije dołek z 10 dni (LONG) albo szczyt z 10 dni (SHORT) – bez celu i bez limitu czasu, zysk ciągnie się tak długo, jak trwa trend. Wygrywa tylko ok. 35–40% transakcji, ale wygrane są duże. Ryzyko 1% na pozycję, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Od 17.12.2026 wieczorem (H1, decyzja Pawła) trend gra dwiema częściami po 0,5% ryzyka: A1 – każde wybicie, wyjście po kanale 10 dni; A5+C6 – tylko zgodnie z BTC (SMA100) i gdy rynek się rusza (wydajność ruchu BTC z 40 dni ≥ 0,15), stop ciągnięty 3 ATR. Na jednym coinie maks. jedna pozycja z każdej części. Test wspólny 2023–2026 (z 7 i 14 dni, 10 pozycji): 1000 → 3401 $, każdy rok na plus, maks. spadek 13%. Dodatkowo gra zielone scenariusze z aplikacji na 7 i 14 dni (jak konto T, z ciągnięciem zysku) – oba rodzaje dzielą jedną pulę: maks. 10 pozycji i ≤ 10% ryzyka. Start 17.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, donch: { entryN: 20, exitN: 10, stopATR: 2, n: 100, parts: 'H1' }, copy: true, trail: true, hist: 'history2', ivs: ['7dd', '1d'], venue: 'kraken', resetTag: '2026-12-17-trend-kraken' },
   G: { off: true, name: 'Wskaźniki + filtr modelu', desc: 'Gra z trendem na wykresie godzinowym: trend (EMA20 i EMA50), RSI, wolumen i zmienność (ATR). W trendzie spadkowym czeka na odbicie do EMA20 na słabym wolumenie i wchodzi w shorta, gdy odbicie gaśnie (świeca zamyka się z powrotem pod EMA20, RSI zawraca w dół). W trendzie wzrostowym odwrotnie – long po korekcie. Wchodzi tylko wtedy, gdy model w układzie 2:1 daje w tym kierunku co najmniej 38% (próg opłacalności to ok. 33%). Stop za szczytem (dołkiem) odbicia, cel 2× dalej, po dojściu do celu ciągnie zysk. Eksperyment: tej reguły nie testowaliśmy na historii – wynik na żywo jest testem.', maxOpen: 6, ind: true },
 };
 // konto F: maks. pogorszenie ceny względem aplikacji i czas ważności zlecenia z limitem
@@ -915,9 +915,19 @@ function donchSignal(k, i, entryN, exitN) {
   let a = null; for (let j = 1; j <= i; j++) { const tr = Math.max(k.h[j] - k.l[j], Math.abs(k.h[j] - k.c[j - 1]), Math.abs(k.l[j] - k.c[j - 1])); a = a === null ? tr : (a * 19 + tr) / 20; }
   return { up: k.c[i] > hiN(entryN), dn: k.c[i] < loN(entryN), exitL: k.c[i] < loN(exitN), exitS: k.c[i] > hiN(exitN), atr: a, hi: hiN(entryN), lo: loN(entryN), c: k.c[i] };
 }
+// 17.12.2026 (H1, decyzja Pawła): dwie części po 0,5% ryzyka, na jednym coinie maks. jedna pozycja z każdej części.
+//   A1 – każde wybicie 20 dni (LONG i SHORT), wyjście gdy zamknięcie dnia przebije kanał 10 dni.
+//   A5 – tylko zgodnie z BTC (LONG gdy BTC nad SMA100, SHORT pod) i gdy rynek się rusza (wydajność ruchu BTC z 40 dni ≥ 0,15);
+//        stop ciągnięty 3 ATR za najlepszym zamknięciem, przesuwany raz dziennie.
+const DONCH_PARTS = { A1: { name: 'A1', exitN: 10, risk: 0.005 }, A5: { name: 'A5+C6', trailATR: 3, regime: true, chop: 0.15, risk: 0.005 } };
 async function donchDaily(key, st, res, byBase, now) {
   const cfg = ACCOUNTS[key].donch, day = Math.floor(now / D1) * D1; // początek bieżącego dnia UTC = koniec ostatniej pełnej świecy
   if (st.donchDay === day) return; st.donchDay = day; st.donchSig = [];
+  // nastrój rynku z BTC: nad/pod SMA100 i wydajność ruchu z 40 dni
+  let btcUp = null, btcEr = null;
+  try { const b = await X.binanceKlines('BTCUSDT', '1d', 160); let i = b.t.length - 1; while (i >= 0 && b.t[i] + D1 > now) i--;
+    if (i >= 100) { const sma = b.c.slice(i - 99, i + 1).reduce((q, x) => q + x, 0) / 100; btcUp = b.c[i] > sma; let sm = 0; for (let j = i - 39; j <= i; j++) sm += Math.abs(b.c[j] - b.c[j - 1]); btcEr = sm ? Math.abs(b.c[i] - b.c[i - 40]) / sm : 0; } } catch (e) { }
+  st.donchMkt = { btcUp, btcEr: btcEr === null ? null : +btcEr.toFixed(3) };
   const tk = (await X.binanceTickers()).filter(t => t.qv >= 3e6 && !X.isJunk?.(t.base)).sort((a, b) => b.qv - a.qv).slice(0, cfg.n);
   const want = new Set([...tk.map(t => t.sym), ...st.positions.map(p => p.donchSym).filter(Boolean)]);
   for (const sym of want) {
@@ -925,12 +935,18 @@ async function donchDaily(key, st, res, byBase, now) {
     if (!k || !k.t) continue;
     let i = k.t.length - 1; while (i >= 0 && k.t[i] + D1 > now) i--; // tylko zamknięte świece
     if (i < Math.max(cfg.entryN, 30) + 1 || k.t[i] + D1 !== day) continue;
-    const s = donchSignal(k, i, cfg.entryN, cfg.exitN), base = sym.replace(/USDT$/, '');
-    // wyjścia z otwartych pozycji
+    const s = donchSignal(k, i, cfg.entryN, DONCH_PARTS.A1.exitN), base = sym.replace(/USDT$/, '');
     for (const p of st.positions.filter(p => p.donchSym === sym)) {
-      if (p.side === 'LONG' ? !s.exitL : !s.exitS) continue;
+      const L = p.side === 'LONG', sc = (live => live && live.price > 0 ? live.price / s.c : 1)(byBase.get(E.cleanBase(p.base)));
+      p.bestC = L ? Math.max(p.bestC ?? p.entry, s.c * sc) : Math.min(p.bestC ?? p.entry, s.c * sc); p.best = p.bestC;
+      if ((p.donchPart || 'A1') === 'A5') { // stop ciągnięty 3 ATR za zamknięciem dnia (tylko w stronę zysku)
+        const ns = L ? s.c * sc - DONCH_PARTS.A5.trailATR * s.atr * sc : s.c * sc + DONCH_PARTS.A5.trailATR * s.atr * sc;
+        if (L ? ns > p.stop : ns < p.stop) { p.stop = ns; p.trailMoved = true; }
+        continue;
+      }
+      if (L ? !s.exitL : !s.exitS) continue;
       const live = byBase.get(E.cleanBase(p.base)); const px = live ? live.price : s.c;
-      const exit = fill(px, p.side, false), fees = (p.entry + exit) * p.qty * BASE.feePct, net = pnl(p, exit) - fees, how = `wyjście z trendu (kanał ${cfg.exitN} dni)`;
+      const exit = fill(px, p.side, false), fees = (p.entry + exit) * p.qty * BASE.feePct, net = pnl(p, exit) - fees, how = `wyjście z trendu (kanał ${DONCH_PARTS.A1.exitN} dni)`;
       st.balance += net; p.closedAt = now;
       st.closed.unshift({ ...p, exit, closedAt: now, reason: how, net: +net.toFixed(4), fees: +fees.toFixed(4), r: +(net / p.risk).toFixed(2), method: BASE.method });
       st.log.unshift(`${stamp(now)} zamknięto ${p.base} ${p.side} (${how}) ${net >= 0 ? '+' : ''}${net.toFixed(2)} USDT${closeStory(p, exit, how, net)}`);
@@ -938,36 +954,43 @@ async function donchDaily(key, st, res, byBase, now) {
       LESSON_ST = st; await lossChart(key, st.closed[0], res);
     }
     const t = tk.find(x => x.sym === sym);
-    if (t && k.v && k.v[i] * k.c[i] >= 2e6 && (s.up || s.dn) && s.atr > 0) st.donchSig.push({ base, sym, side: s.up ? 'LONG' : 'SHORT', atr: s.atr, close: s.c, strength: Math.abs(s.c - (s.up ? s.hi : s.lo)) / s.atr, lvl: s.up ? s.hi : s.lo });
+    if (!(t && k.v && k.v[i] * k.c[i] >= 2e6 && (s.up || s.dn) && s.atr > 0)) continue;
+    const side = s.up ? 'LONG' : 'SHORT', g = { base, sym, side, atr: s.atr, close: s.c, strength: Math.abs(s.c - (s.up ? s.hi : s.lo)) / s.atr, lvl: s.up ? s.hi : s.lo };
+    st.donchSig.push({ ...g, part: 'A1' });
+    const okBtc = btcUp === null || (side === 'LONG' ? btcUp : !btcUp), okChop = btcEr === null || btcEr >= DONCH_PARTS.A5.chop;
+    if (okBtc && okChop) st.donchSig.push({ ...g, part: 'A5' });
   }
   st.donchSig = st.donchSig.filter(g => byBase.has(E.cleanBase(g.base))); // tylko coiny dostępne na giełdzie konta
-  st.donchSig.sort((a, b) => b.strength - a.strength);
-  st.log.unshift(`${stamp(now)} trend: przegląd dnia – ${st.donchSig.length} wybić kanału ${cfg.entryN} dni${st.donchSig.length ? ': ' + st.donchSig.slice(0, 8).map(x => `${x.base} ${x.side}`).join(', ') : ''}`);
+  st.donchSig.sort((a, b) => b.strength - a.strength || (a.part === 'A5' ? -1 : 1));
+  const n1 = st.donchSig.filter(x => x.part === 'A1'), n5 = st.donchSig.filter(x => x.part === 'A5');
+  st.log.unshift(`${stamp(now)} trend: przegląd dnia – ${n1.length} wybić kanału ${cfg.entryN} dni${n1.length ? ': ' + n1.slice(0, 8).map(x => `${x.base} ${x.side}`).join(', ') : ''}; część A5+C6: ${n5.length} (BTC ${btcUp === null ? '?' : btcUp ? 'nad' : 'pod'} SMA100, rynek ${btcEr === null ? '?' : btcEr >= DONCH_PARTS.A5.chop ? 'w ruchu' : 'boczny – A5+C6 czeka'})`);
 }
 function donchEntries(key, st, byBase, now, skip, riskPct, maxOpen) {
   const cfg = ACCOUNTS[key].donch; let opened = 0; const sig = st.donchSig || []; st.donchSig = [];
   for (const g of sig) {
+    const P = DONCH_PARTS[g.part];
     if (st.positions.length >= maxOpen) { skip('maks. liczba pozycji'); continue; }
-    if (st.positions.some(p => E.cleanBase(p.base) === E.cleanBase(g.base))) { skip('już otwarta pozycja na coinie'); continue; }
+    if (st.positions.some(p => E.cleanBase(p.base) === E.cleanBase(g.base) && (p.donchPart || (p.donch ? 'A1' : 'scen')) === g.part)) { skip('już otwarta pozycja tej części na coinie'); continue; }
     const live = byBase.get(E.cleanBase(g.base)); if (!live || !(live.price > 0)) { skip('brak coina na Kraken'); continue; }
-    // cena na BingX nie może już uciec daleko od wybicia (maks. 0,5 ATR od zamknięcia dnia)
+    // cena na giełdzie nie może już uciec daleko od wybicia (maks. 0,5 ATR od zamknięcia dnia)
     if (Math.abs(live.price - g.close) > 0.5 * g.atr) { skip('cena uciekła od wybicia'); continue; }
     const L = g.side === 'LONG', entry = fill(live.price, g.side, true), unit = cfg.stopATR * g.atr * (live.price / g.close), stp = unit / entry;
     if (!(stp > 0) || stp > 0.5) { skip('zbyt szeroki stop'); continue; }
-    const eqNow = st.balance + unrealized(st, byBase);
-    let qty = (eqNow * riskPct) / (unit + costPerUnit(entry));
+    const eqNow = st.balance + unrealized(st, byBase), rp = P.risk || riskPct;
+    let qty = (eqNow * rp) / (unit + costPerUnit(entry));
     const riskRoom = eqNow * (ACCOUNTS[key].maxOpenRisk || BASE.maxOpenRisk) - st.positions.reduce((a, p) => a + openRisk(p), 0);
-    if (riskRoom <= eqNow * riskPct * 0.3) { skip('limit łącznego ryzyka'); break; }
+    if (riskRoom <= eqNow * rp * 0.3) { skip('limit łącznego ryzyka'); continue; }
     qty = Math.min(qty, riskRoom / (unit + costPerUnit(entry)));
     const room = eqNow * BASE.maxLeverage - st.positions.reduce((a, p) => a + p.entry * p.qty, 0);
     if (room <= eqNow * 0.05) { skip('limit dźwigni'); break; }
     if (qty * entry > room) qty = room / entry;
-    const pos = { id: `${now}-${live.sym}`, base: g.base, sym: live.sym, donchSym: g.sym, donch: cfg.exitN, side: g.side, iv: 'trend', mode: 'donch', openedAt: now, end: now + 365 * D1,
-      entry, qty, target: L ? entry * 1e6 : entry * 1e-6, stop: L ? entry - unit : entry + unit, stop0: L ? entry - unit : entry + unit, rDist: unit, best: entry, checkedTo: now, method: BASE.method };
+    const pos = { id: `${now}-${live.sym}-${g.part}`, base: g.base, sym: live.sym, donchSym: g.sym, donch: P.exitN || 0, donchPart: g.part, side: g.side, iv: 'trend', mode: 'donch', openedAt: now, end: now + 365 * D1,
+      entry, qty, target: L ? entry * 1e6 : entry * 1e-6, stop: L ? entry - unit : entry + unit, stop0: L ? entry - unit : entry + unit, rDist: unit, best: entry, bestC: entry, checkedTo: now, method: BASE.method };
     pos.risk = openRisk(pos);
     if (!(pos.qty > 0) || !isFinite(pos.qty)) continue;
     st.positions.push(pos); opened++;
-    st.log.unshift(`${stamp(now)} otwarto ${g.base} ${g.side} (trend dzienny, wybicie ${L ? 'szczytu' : 'dołka'} z ${cfg.entryN} dni ${(+g.lvl.toPrecision(5))}) po ${entry.toPrecision(5)} – stop ${(+pos.stop.toPrecision(5))} (2 ATR), wyjście gdy zamknięcie dnia przebije ${L ? 'dołek' : 'szczyt'} z ${cfg.exitN} dni`);
+    const exitTxt = g.part === 'A5' ? `stop idzie ${P.trailATR} ATR za ceną (część A5+C6, ryzyko 0,5%)` : `wyjście gdy zamknięcie dnia przebije ${L ? 'dołek' : 'szczyt'} z ${P.exitN} dni (część A1, ryzyko 0,5%)`;
+    st.log.unshift(`${stamp(now)} otwarto ${g.base} ${g.side} (trend dzienny, wybicie ${L ? 'szczytu' : 'dołka'} z ${cfg.entryN} dni ${(+g.lvl.toPrecision(5))}) po ${entry.toPrecision(5)} – stop ${(+pos.stop.toPrecision(5))} (2 ATR), ${exitTxt}`);
   }
   return opened;
 }
@@ -1227,7 +1250,7 @@ function closeStory(p, exit, how, net) {
     const L = p.side === 'LONG', rd = p.rDist || Math.abs(p.entry - (p.stop0 || p.stop)); if (!(rd > 0)) return '';
     const R = v => (L ? v - p.entry : p.entry - v) / rd, f = v => `${v >= 0 ? '+' : ''}${v.toFixed(2)}R`, pr = v => (+v.toPrecision(5)).toString();
     const rT = R(p.target), rB = p.best ? R(p.best) : null, rE = p.risk ? net / p.risk : R(exit);
-    if (p.donch) return ` — trend dzienny: wejście ${pr(p.entry)} → wyjście ${pr(exit)} po ${Math.max(1, Math.round(((p.closedAt || Date.now()) - p.openedAt) / 864e5))} dn.; ${/^stop/.test(how) ? 'cena doszła do stopu 2 ATR – wybicie się nie utrzymało' : `zamknięcie dnia przebiło ${p.side === 'LONG' ? 'dołek' : 'szczyt'} z ${p.donch} dni – trend się skończył`}${rB !== null && rB > 0.05 ? ` (najdalej ${f(rB)})` : ''}; wynik ${f(rE)} po kosztach`;
+    if (p.mode === 'donch') return ` — trend dzienny${p.donchPart === 'A5' ? ' (część A5+C6)' : p.donchPart === 'A1' ? ' (część A1)' : ''}: wejście ${pr(p.entry)} → wyjście ${pr(exit)} po ${Math.max(1, Math.round(((p.closedAt || Date.now()) - p.openedAt) / 864e5))} dn.; ${/^stop/.test(how) ? (p.trailMoved ? 'cena cofnęła się 3 ATR od najlepszego zamknięcia – zysk zabrany' : 'cena doszła do stopu 2 ATR – wybicie się nie utrzymało') : `zamknięcie dnia przebiło ${p.side === 'LONG' ? 'dołek' : 'szczyt'} z ${p.donch} dni – trend się skończył`}${rB !== null && rB > 0.05 ? ` (najdalej ${f(rB)})` : ''}; wynik ${f(rE)} po kosztach`;
     const hz = { '1h': '24 godz.', '4h': '3 dni', '7dd': '7 dni', '1d': '14 dni' }[p.iv] || p.iv || '';
     let why;
     if (/ciągnięty/.test(how)) why = `cena doszła do celu (${f(rT)}), najdalej ${f(rB ?? rT)}, potem zawróciła i stop idący 1R za najlepszą ceną zamknął pozycję`;

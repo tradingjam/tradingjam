@@ -22,11 +22,16 @@ add(/✅ ZYSK · /g, '✅ PROFIT · ');
 add(/Żadna z poprawek nie dałaby tu więcej – pozycja rozegrana dobrze\./g, 'None of the fixes would have made more here – the position was played well.');
 add(/Uwaga: to wejście łamało zasadę: (.+) – a mimo to wyszło na plus – to argument, żeby tej zasady nie wprowadzać na ślepo\./g, (m, r) => `Note: this entry broke a rule: ${en(r)} – yet it ended in profit – an argument not to add that rule blindly.`);
 // ---------- konto Trend (17.12.2026) ----------
-add(/trend dzienny, wybicie (szczytu|dołka) z (\d+) dni (\S+)\) po (\S+) – stop (\S+) \(2 ATR\), wyjście gdy zamknięcie dnia przebije (dołek|szczyt) z (\d+) dni/g, (m, a, n, l, e, s, b, x) => `daily trend, breakout of the ${n}-day ${a === 'szczytu' ? 'high' : 'low'} ${l}) at ${e} – stop ${s} (2 ATR), exit when a daily close breaks the ${x}-day ${b === 'dołek' ? 'low' : 'high'}`);
+add(/trend dzienny, wybicie (szczytu|dołka) z (\d+) dni (\S+)\) po (\S+) – stop (\S+) \(2 ATR\)/g, (m, a, n, l, e, s) => `daily trend, breakout of the ${n}-day ${a === 'szczytu' ? 'high' : 'low'} ${l}) at ${e} – stop ${s} (2 ATR)`);
 add(/ — trend dzienny: wejście (\S+) → wyjście (\S+) po (\d+) dn\.; /g, ' — daily trend: entry $1 → exit $2 after $3 d; ');
 add(/cena doszła do stopu 2 ATR – wybicie się nie utrzymało/g, 'price hit the 2 ATR stop – the breakout did not hold');
 add(/zamknięcie dnia przebiło (dołek|szczyt) z (\d+) dni – trend się skończył/g, (m, w, n) => `a daily close broke the ${n}-day ${w === 'dołek' ? 'low' : 'high'} – the trend ended`);
 add(/wyjście z trendu \(kanał (\d+) dni\)/g, 'trend exit ($1-day channel)');
+add(/, stop idzie (\d+) ATR za ceną \(część A5\+C6, ryzyko 0[,.]5%\)/g, ', stop trails $1 ATR behind price (part A5+C6, risk 0.5%)');
+add(/, wyjście gdy zamknięcie dnia przebije (dołek|szczyt) z (\d+) dni \(część A1, ryzyko 0[,.]5%\)/g, (m, b, x) => `, exit when a daily close breaks the ${x}-day ${b === 'dołek' ? 'low' : 'high'} (part A1, risk 0.5%)`);
+add(/ — trend dzienny \(część (A1|A5\+C6)\): wejście (\S+) → wyjście (\S+) po (\d+) dn\.; /g, ' — daily trend (part $1): entry $2 → exit $3 after $4 d; ');
+add(/cena cofnęła się 3 ATR od najlepszego zamknięcia – zysk zabrany/g, 'price pulled back 3 ATR from the best close – profit taken');
+add(/; część A5\+C6: (\d+) \(BTC (nad|pod|\?) SMA100, rynek (w ruchu|boczny – A5\+C6 czeka|\?)\)/g, (m, n, b, r) => `; part A5+C6: ${n} (BTC ${b === 'nad' ? 'above' : b === 'pod' ? 'below' : '?'} SMA100, market ${r === 'w ruchu' ? 'trending' : r === '?' ? '?' : 'sideways – A5+C6 waits'})`);
 add(/trend: przegląd dnia – (\d+) wybić kanału (\d+) dni/g, 'trend: daily review – $1 breakouts of the $2-day channel');
 add(/konto Trend \(Kraken\)/g, 'Trend account (Kraken)');
 add(/ \(najdalej ([+−-]?[\d.]+R)\)/g, ' (best $1)');
