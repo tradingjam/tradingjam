@@ -35,6 +35,22 @@ function run(P, from, strat) {
   return out;
 }
 
+function erA(c, n) { const o = new Array(c.length).fill(null); for (let i = n; i < c.length; i++) { let s = 0; for (let j = i - n + 1; j <= i; j++) s += Math.abs(c[j] - c[j - 1]); o[i] = s ? Math.abs(c[i] - c[i - n]) / s : 0; } return o; }
+const SIDE = (P, i) => { if (!P.er) P.er = erA(P.k.c, P.erN || 480); return P.er[i] !== null && P.er[i] < (P.erMax || 0.1); };
+const rng = (P, i, n) => [Math.min(...P.k.l.slice(i - n, i)), Math.max(...P.k.h.slice(i - n, i))];
+const SIDE_STRATS = [
+  { name: 'B1 rynek boczny: RSI(2) w obie strony (<10 LONG, >90 SHORT), wyjście za SMA5, stop 3 ATR, maks. 24 godz.', maxBars: 24,
+    entry: (P, i) => { const a = P.atr[i]; if (!a || !SIDE(P, i)) return null; if (P.r2[i] < 10) return { side: 'LONG', unit: 3 * a, stop: P.k.c[i] - 3 * a }; if (P.r2[i] > 90) return { side: 'SHORT', unit: 3 * a, stop: P.k.c[i] + 3 * a }; return null; },
+    exit: (P, j, s) => s.side === 'LONG' ? P.k.c[j] > P.s5[j] : P.k.c[j] < P.s5[j] },
+  { name: 'B2 rynek boczny: Bollinger 2,5σ w obie strony, wyjście na środku, stop 2 ATR, maks. 48 godz.', maxBars: 48,
+    entry: (P, i) => { const a = P.atr[i], m = P.s20[i], d = P.sd20[i]; if (!a || !d || !SIDE(P, i)) return null; if (P.k.c[i] < m - 2.5 * d) return { side: 'LONG', unit: 2 * a, stop: P.k.c[i] - 2 * a }; if (P.k.c[i] > m + 2.5 * d) return { side: 'SHORT', unit: 2 * a, stop: P.k.c[i] + 2 * a }; return null; },
+    exit: (P, j, s) => s.side === 'LONG' ? P.k.c[j] >= P.s20[j] : P.k.c[j] <= P.s20[j] },
+  { name: 'B3 rynek boczny: granie od krawędzi zakresu (dolne 10% → LONG, górne 10% → SHORT), cel środek zakresu, stop 0,5 ATR za krawędzią, maks. 72 godz.', maxBars: 72,
+    entry: (P, i) => { const a = P.atr[i]; if (!a || !SIDE(P, i)) return null; const [lo, hi] = rng(P, i, P.rangeN || 240), w = hi - lo, c = P.k.c[i]; if (w <= 0) return null;
+      if (c < lo + 0.1 * w && c > lo) { const st = lo - 0.5 * a; return { side: 'LONG', unit: c - st, stop: st, target: lo + 0.5 * w }; }
+      if (c > hi - 0.1 * w && c < hi) { const st = hi + 0.5 * a; return { side: 'SHORT', unit: st - c, stop: st, target: lo + 0.5 * w }; } return null; },
+    exit: () => false },
+];
 const TR = (P, i) => P.k.c[i] > P.eTr[i] ? 1 : P.k.c[i] < P.eTr[i] ? -1 : 0; // trend ~50 dni (EMA 1200 godz.)
 const STRATS = [
   { name: 'S1 RSI(2) – kupno spadku w trendzie wzrostowym, sprzedaż wzrostu w spadkowym; wyjście nad/pod SMA5, stop 3 ATR, maks. 24 godz.', maxBars: 24,
@@ -84,10 +100,16 @@ async function main() {
   const last = Math.max(...coins.map(c => c.k.t[c.k.t.length - 1])), from = last - DAYS * 24 * H, mid = from + DAYS * 12 * H;
   console.log(`Coinów: ${coins.length} · świece 1h · ostatnie ${DAYS} dni (do ${new Date(last).toISOString().slice(0, 10)})`);
   console.log('Koszt A = 0,30% na całą transakcję (rynkowe + poślizg), koszt B = 0,10% (zlecenia z limitem). R = odległość stopu.\n');
-  const variants = [...STRATS.map(s => ({ ...s, tf: '1h' })), { ...STRATS[0], tf: '4h', name: 'S1 na świecach 4h (trend: EMA 300 świec 4h)', maxBars: 12 }, { ...STRATS[3], tf: '4h', name: 'S2 na świecach 4h', maxBars: 18 }];
+  const ONLY = process.env.ONLY;
+  if (ONLY === 'side') {
+    // ile czasu rynek jest „boczny”
+    let sideH = 0, allH = 0; for (const c of coins) { const f = c.k.t.findIndex(t => t >= from); for (let i = Math.max(f, 1250); i < c.k.c.length; i++) { allH++; if (SIDE(c.P, i)) sideH++; } }
+    console.log(`Rynek boczny (wydajność ruchu z 20 dni < 0,10): ${(sideH / allH * 100).toFixed(0)}% czasu\n`);
+  }
+  const variants = ONLY === 'side' ? [...SIDE_STRATS.map(s => ({ ...s, tf: '1h' })), ...SIDE_STRATS.map(s => ({ ...s, tf: '4h', name: s.name + ' – na świecach 4h', maxBars: Math.ceil(s.maxBars / 4) + 6 }))] : [...STRATS.map(s => ({ ...s, tf: '1h' })), { ...STRATS[0], tf: '4h', name: 'S1 na świecach 4h (trend: EMA 300 świec 4h)', maxBars: 12 }, { ...STRATS[3], tf: '4h', name: 'S2 na świecach 4h', maxBars: 18 }];
   for (const s of variants) {
     let tr = [];
-    for (const c of coins) { let P = c.P; if (s.tf === '4h') { if (!c.P4) { const k4 = to4h(c.k); c.P4 = { k: k4, e200: ema(k4.c, 50), eTr: ema(k4.c, 300), s5: smaA(k4.c, 5), s20: smaA(k4.c, 20), r2: rsi(k4.c, 2), atr: atrA(k4, 14), warm: 310 }; } P = c.P4; }
+    for (const c of coins) { let P = c.P; if (s.tf === '4h') { if (!c.P4) { const k4 = to4h(c.k); c.P4 = { k: k4, e200: ema(k4.c, 50), eTr: ema(k4.c, 300), s5: smaA(k4.c, 5), s20: smaA(k4.c, 20), r2: rsi(k4.c, 2), atr: atrA(k4, 14), warm: 310, erN: 120, rangeN: 60 }; } P = c.P4; }
       const save = P.k.t.length; void save; tr = tr.concat(run(P, from, s).map(x => ({ ...x, sym: c.sym }))); }
     if (s.tf === '4h') tr = tr.map(x => ({ ...x, bars: x.bars * 4 }));
     const A = stats(tr, 0.003), B = stats(tr, 0.001), h1 = stats(tr.filter(x => x.t < mid), 0.003), h2 = stats(tr.filter(x => x.t >= mid), 0.003);

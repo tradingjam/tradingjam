@@ -6,6 +6,9 @@ on:
       n_coins:
         description: 'Ile coinów z Binance'
         default: '40'
+      only:
+        description: 'side = tylko rynek boczny'
+        default: ''
 
 jobs:
   test:
@@ -19,4 +22,5 @@ jobs:
       - name: Backtest
         env:
           N_COINS: ${{ github.event.inputs.n_coins }}
+          ONLY: ${{ github.event.inputs.only }}
         run: node scripts/backtest-short.js
