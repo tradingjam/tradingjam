@@ -213,6 +213,7 @@ async function main() {
     const ev = [
       ...tA.map(x => ({ part: 'A1', coin: x.coin, t: x.t + DAY, end: x.d + DAY, R: x.r, rp: 0.005, str: x.str })),
       ...tB.map(x => ({ part: 'A5', coin: x.coin, t: x.t + DAY, end: x.d + DAY, R: x.r, rp: 0.005, str: x.str })),
+      ...(() => { const k5 = new Set(tB.map(x => x.coin + '|' + x.t)); return tA.map(x => ({ part: 'A1f', coin: x.coin, t: x.t + DAY, end: x.d + DAY, R: x.r, rp: k5.has(x.coin + '|' + x.t) ? 0.005 : 0.01, str: x.str })); })(),
       ...tB.map(x => ({ part: 'A5x', coin: x.coin, t: x.t + DAY, end: x.d + DAY, R: x.r, rp: 0.01, str: x.str })),
       ...s7.map(x => ({ part: '7d', coin: x.coin, t: x.t, end: x.end, R: x.R, rp: 0.01 })),
       ...s14.map(x => ({ part: '14d', coin: x.coin, t: x.t, end: x.end, R: x.R, rp: 0.01 })),
@@ -239,7 +240,9 @@ async function main() {
     const ALL = ['A1', 'A5', '7d', '14d'];
     const CV = [['Tylko trend H1, limity 10 poz./10%', ['A1', 'A5'], {}], ['Tylko trend H1, 20 poz./10%', ['A1', 'A5'], { maxPos: 20 }], ['Tylko scenariusze 7 i 14 dni, 10 poz./10%', ['7d', '14d'], {}],
       ['KONTO W: wszystko, 10 poz./10% (jak teraz)', ALL, {}], ['KONTO W: wszystko, 20 poz./10%', ALL, { maxPos: 20 }], ['KONTO W: wszystko, 20 poz./15%', ALL, { maxPos: 20, cap: 0.15 }], ['KONTO W: wszystko, 30 poz./20%', ALL, { maxPos: 30, cap: 0.20 }],
-      ['Trend A5+C6 sam (1%), 10 poz.', ['A5x'], {}], ['A5+C6 (0,5%) + 7 i 14 dni, 20 poz./10%', ['A5', '7d', '14d'], { maxPos: 20 }]];
+      ['Trend A5+C6 sam (1%), 10 poz.', ['A5x'], {}],
+      ['ZMIANA: tylko trend, A1 pełne 1% gdy A5 nie wchodzi', ['A1f', 'A5'], {}],
+      ['ZMIANA: KONTO W, A1 pełne 1% gdy A5 nie wchodzi, 10 poz./10%', ['A1f', 'A5', '7d', '14d'], {}], ['A5+C6 (0,5%) + 7 i 14 dni, 20 poz./10%', ['A5', '7d', '14d'], { maxPos: 20 }]];
     for (const [name, parts, L] of CV) {
       const r = sim(parts, startT, L); const rows = [];
       for (const y of [2023, 2024, 2025, 2026]) {
