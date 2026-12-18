@@ -985,7 +985,7 @@ function donchEntries(key, st, byBase, now, skip, riskPct, maxOpen) {
     if (room <= eqNow * 0.05) { skip('limit dźwigni'); break; }
     if (qty * entry > room) qty = room / entry;
     const pos = { id: `${now}-${live.sym}-${g.part}`, base: g.base, sym: live.sym, donchSym: g.sym, donch: P.exitN || 0, donchPart: g.part, side: g.side, iv: 'trend', mode: 'donch', openedAt: now, end: now + 365 * D1,
-      entry, qty, target: L ? entry * 1e6 : entry * 1e-6, stop: L ? entry - unit : entry + unit, stop0: L ? entry - unit : entry + unit, rDist: unit, best: entry, bestC: entry, checkedTo: now, method: BASE.method };
+      entry, qty, target: L ? entry * 1e6 : entry * 1e-6, stop: L ? entry - unit : entry + unit, stop0: L ? entry - unit : entry + unit, rDist: unit, best: entry, bestC: entry, checkedTo: now, method: BASE.method, lvl: g.lvl, close: g.close, atrD: g.atr };
     pos.risk = openRisk(pos);
     if (!(pos.qty > 0) || !isFinite(pos.qty)) continue;
     st.positions.push(pos); opened++;
@@ -993,6 +993,33 @@ function donchEntries(key, st, byBase, now, skip, riskPct, maxOpen) {
     st.log.unshift(`${stamp(now)} otwarto ${g.base} ${g.side} (trend dzienny, wybicie ${L ? 'szczytu' : 'dołka'} z ${cfg.entryN} dni ${(+g.lvl.toPrecision(5))}) po ${entry.toPrecision(5)} – stop ${(+pos.stop.toPrecision(5))} (2 ATR), ${exitTxt}`);
   }
   return opened;
+}
+// 18.12.2026 (prośba Pawła): wejścia konta Trend na Telegram tak dokładnie jak u innych kont – wykres dzienny + opis planu
+async function trendAnnounce(key, st, now) {
+  if (!process.env.TELEGRAM_TOKEN) return;
+  for (const p of st.positions.filter(x => x.mode === 'donch' && !x.tgSent)) {
+    if (PHOTOS.length >= 10) break;
+    p.tgSent = true;
+    try {
+      const k = await X.binanceKlines(p.donchSym, '1d', 60); if (!k || !k.t) continue;
+      let i = k.t.length - 1; while (i >= 0 && k.t[i] + D1 > now) i--;
+      const L = p.side === 'LONG', A5 = p.donchPart === 'A5', slP = (p.stop0 / p.entry - 1) * 100;
+      const lo10 = i >= 10 ? Math.min(...k.l.slice(i - 9, i + 1)) : null, hi10 = i >= 10 ? Math.max(...k.h.slice(i - 9, i + 1)) : null;
+      const mkt = st.donchMkt || {}, btcTxt = mkt.btcUp === null || mkt.btcUp === undefined ? '' : `BTC jest ${mkt.btcUp ? 'nad' : 'pod'} średnią 100 dni, rynek ${mkt.btcEr >= DONCH_PARTS.A5.chop ? 'w ruchu' : 'boczny'}`;
+      const lvl = p.lvl || (i >= 21 ? (L ? Math.max(...k.h.slice(i - 21, i - 1)) : Math.min(...k.l.slice(i - 21, i - 1))) : null);
+      const text = [
+        `${L ? '🟢' : '🔴'} WEJŚCIE · ${p.base} ${p.side} · ${STORY_NAME[key]} · ${A5 ? 'część A5+C6' : 'część A1'}`,
+        `Dlaczego: zamknięcie dnia wybiło ${L ? 'najwyższy szczyt' : 'najniższy dołek'} z 20 dni${lvl ? ` (${fx(lvl)})` : ''}. Takie wybicie często zaczyna dłuższy ruch w tę stronę.`,
+        A5 ? `Część A5+C6 wchodzi, bo kierunek zgadza się z BTC i rynek się rusza${btcTxt ? ` (${btcTxt})` : ''}.` : `Część A1 gra każde wybicie, bez potwierdzenia BTC${btcTxt ? ` (teraz ${btcTxt})` : ''}.`,
+        `Plan: wejście ${fx(p.entry)} · stop ${fx(p.stop0)} (${pctTxt(slP)}, ok. −${p.risk.toFixed(0)} $ = 0,5% konta) · bez stałego celu.`,
+        A5 ? `Wyjście: stop przesuwa się raz dziennie na 3 ATR za najlepszym zamknięciem – tylko w stronę zysku.`
+           : `Wyjście: gdy zamknięcie dnia przebije ${L ? 'dołek' : 'szczyt'} z 10 dni (teraz ${fx(L ? lo10 : hi10)}).`,
+        `Wielkość pozycji ok. ${(p.entry * p.qty).toFixed(0)} $. Stop jest daleko (2 średnie dzienne ruchy), więc pozycja jest mniejsza – strata na stopie to nadal ok. ${p.risk.toFixed(0)} $.`,
+        `Czego się spodziewać: na plus kończy się ok. 35–40% takich wejść, ale wygrane bywają kilka razy większe niż strata i trwają nawet tygodniami. Bez limitu czasu.`,
+      ].join('\n\n');
+      PHOTOS.push({ k, pickId: null, accts: [key], text, o: { base: p.base, side: p.side, status: 'WEJŚCIE – trend dzienny', lvl, stop: p.stop0, entry: p.entry, sub: `wybicie kanału 20 dni · ${A5 ? 'część A5+C6' : 'część A1'} · konto ${key} (Trend)`, checks: A5 ? 'stop idzie 3 ATR za ceną · bez celu' : 'wyjście po kanale 10 dni · bez celu', venueName: 'Binance (wejście po cenie Kraken)', tfLabel: 'świece dzienne (2 mies.)' } });
+    } catch (e) { }
+  }
 }
 async function runAccount(key, st, res, byBase, barsFor, now) {
   const riskPct = ACCOUNTS[key].riskPct || BASE.riskPct, maxOpen = ACCOUNTS[key].maxOpen || BASE.maxOpen;
@@ -1055,7 +1082,7 @@ async function runAccount(key, st, res, byBase, barsFor, now) {
     if (ACCOUNTS[key].copy) for (const p of copyCandidates(st, histFor(key, res), now, ACCOUNTS[key].ivs)) { st.lastPickT = Math.max(st.lastPickT || 0, p.t); st.log.unshift(`${stamp(now)} pominięto ${p.base} ${p.dir} (${IV_LABEL[p.iv] || p.iv}): dzienny limit straty`); }
   }
   else if (st.observe) skip('tryb obserwacji');
-  else if (ACCOUNTS[key].copy) { CHART_RES = res; opened = await copyEntries(key, st, histFor(key, res), byBase, now, skip); if (ACCOUNTS[key].donch) opened += donchEntries(key, st, byBase, now, skip, riskPct, maxOpen); }
+  else if (ACCOUNTS[key].copy) { CHART_RES = res; opened = await copyEntries(key, st, histFor(key, res), byBase, now, skip); if (ACCOUNTS[key].donch) { opened += donchEntries(key, st, byBase, now, skip, riskPct, maxOpen); await trendAnnounce(key, st, now); } }
   else if (ACCOUNTS[key].donch) opened = donchEntries(key, st, byBase, now, skip, riskPct, maxOpen);
   else if (ACCOUNTS[key].trader && ACCOUNTS[key].early) await traderEntries(key, st, res, byBase, now, skip);
   else if (ACCOUNTS[key].trader) { await traderEntries(key, st, res, byBase, now, skip); await traderWatch(key, st, res, async () => [], byBase, now); }
