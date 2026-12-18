@@ -866,5 +866,11 @@
  "„Koniec trendu” = zamknięcie dnia przebiło kanał 10 dni (⚪). „Ciągnięty zysk” = stop idący 3 ATR za ceną (🟢). Wyniki liczone od startu, bez dopisywania historii z testów.": "«Fin de tendencia» = un cierre diario rompió el canal de 10 días (⚪). «Ganancia seguida» = stop a 3 ATR detrás del precio (🟢). Resultados desde el inicio, sin añadir historia de pruebas.",
  "Trend": "Tendencia",
  " na plus)": " en ganancia)",
- " liczba przy Trend = otwarte scenariusze trendu · bez stałego celu, stop idzie za ceną": " número en Tendencia = escenarios de tendencia abiertos · sin objetivo fijo, el stop sigue al precio"
+ " liczba przy Trend = otwarte scenariusze trendu · bez stałego celu, stop idzie za ceną": " número en Tendencia = escenarios de tendencia abiertos · sin objetivo fijo, el stop sigue al precio",
+ "trend dzienny · ": "tendencia diaria · ",
+ "część A5+C6": "parte A5+C6",
+ "część A1": "parte A1",
+ "stop idzie 3 ATR za ceną": "stop a 3 ATR detrás del precio",
+ "wyjście po kanale 10 dni": "salida por el canal de 10 días",
+ "bez limitu czasu": "sin límite de tiempo"
 }

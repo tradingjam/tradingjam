@@ -1517,9 +1517,9 @@ function BotScreen({ onBack }) {
       {b.positions.length ? b.positions.map(p => (
         <View key={p.id} style={s.row}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
-            <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.side) }}>{p.side}</Text> <Text style={s.meta}>· {p.iv === '1h' ? '24 godz.' : p.iv === '7dd' ? '7 dni' : p.iv === '1d' ? (p.mode === 'copy' ? '14 dni' : 'do 42 dni') : '3 dni'} · {p.mode === 'trader' ? 'trader 2:1 (z potwierdzeniem)' : p.mode === 'copytrail' ? 'kopia + ciągnięcie zysku' : p.mode === 'ind' ? 'wskaźniki 2:1' : p.mode === 'copy' ? 'kopia aplikacji 2:1' : p.mode === 'trend' ? 'z trendem' : p.mode === 'equal' ? '1:1' : p.mode === 'safe' ? '1:2' : '2:1'}</Text></Text>
-            <Text style={s.small}>wejście {fmtPrice(p.entry)} · {p.chandelier ? 'bez stałego celu (stop idzie za ceną)' : `cel ${fmtPrice(p.target)}`} · stop {fmtPrice(p.stop)}{p.chandelier && p.setup ? ` · ${p.setup}` : ''}</Text>
-            <Text style={s.small}>od {fmtDate(p.openedAt)} · koniec {fmtDate(p.end)} · ryzyko {p.risk.toFixed(2)} USDT</Text>
+            <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.side) }}>{p.side}</Text> <Text style={s.meta}>· {p.mode === 'donch' ? `trend dzienny · ${p.donchPart === 'A5' ? 'część A5+C6' : 'część A1'}` : (p.iv === '1h' ? '24 godz.' : p.iv === '7dd' ? '7 dni' : p.iv === '1d' ? (p.mode === 'copy' ? '14 dni' : 'do 42 dni') : '3 dni')} · {p.mode === 'donch' ? (p.donchPart === 'A5' ? 'stop idzie 3 ATR za ceną' : 'wyjście po kanale 10 dni') : p.mode === 'trader' ? 'trader 2:1 (z potwierdzeniem)' : p.mode === 'copytrail' ? 'kopia + ciągnięcie zysku' : p.mode === 'ind' ? 'wskaźniki 2:1' : p.mode === 'copy' ? 'kopia aplikacji 2:1' : p.mode === 'trend' ? 'z trendem' : p.mode === 'equal' ? '1:1' : p.mode === 'safe' ? '1:2' : '2:1'}</Text></Text>
+            <Text style={s.small}>wejście {fmtPrice(p.entry)} · {p.chandelier || p.mode === 'donch' ? 'bez stałego celu (stop idzie za ceną)' : `cel ${fmtPrice(p.target)}`} · stop {fmtPrice(p.stop)}{p.chandelier && p.setup ? ` · ${p.setup}` : ''}</Text>
+            <Text style={s.small}>od {fmtDate(p.openedAt)} · {p.mode === 'donch' ? 'bez limitu czasu' : `koniec ${fmtDate(p.end)}`} · ryzyko {p.risk.toFixed(2)} USDT</Text>
           </View>
         </View>
       )) : <Text style={s.small}>Brak – bot czeka na odpowiednie scenariusze.</Text>}
