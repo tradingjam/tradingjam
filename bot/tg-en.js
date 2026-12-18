@@ -34,6 +34,7 @@ add(/cena cofnęła się 3 ATR od najlepszego zamknięcia – zysk zabrany/g, 'p
 add(/; część A5\+C6: (\d+) \(BTC (nad|pod|\?) SMA100, rynek (w ruchu|boczny – A5\+C6 czeka|\?)\)/g, (m, n, b, r) => `; part A5+C6: ${n} (BTC ${b === 'nad' ? 'above' : b === 'pod' ? 'below' : '?'} SMA100, market ${r === 'w ruchu' ? 'trending' : r === '?' ? '?' : 'sideways – A5+C6 waits'})`);
 add(/trend: przegląd dnia – (\d+) wybić kanału (\d+) dni/g, 'trend: daily review – $1 breakouts of the $2-day channel');
 add(/konto Trend \(Kraken\)/g, 'Trend account (Kraken)');
+add(/konto W2 \(Trend 2%, Kraken\)/g, 'W2 account (Trend 2%, Kraken)');
 add(/ \(najdalej ([+−-]?[\d.]+R)\)/g, ' (best $1)');
 // ---------- opis zamknięcia (closeStory, 16.12.2026) ----------
 add(/ — 24 godz\.: /g, ' — 24h: '); add(/ — 3 dni: /g, ' — 3 days: '); add(/ — 7 dni: /g, ' — 7 days: '); add(/ — 14 dni: /g, ' — 14 days: ');
