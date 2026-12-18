@@ -27,8 +27,8 @@ add(/ — trend dzienny: wejście (\S+) → wyjście (\S+) po (\d+) dn\.; /g, ' 
 add(/cena doszła do stopu 2 ATR – wybicie się nie utrzymało/g, 'price hit the 2 ATR stop – the breakout did not hold');
 add(/zamknięcie dnia przebiło (dołek|szczyt) z (\d+) dni – trend się skończył/g, (m, w, n) => `a daily close broke the ${n}-day ${w === 'dołek' ? 'low' : 'high'} – the trend ended`);
 add(/wyjście z trendu \(kanał (\d+) dni\)/g, 'trend exit ($1-day channel)');
-add(/, stop idzie (\d+) ATR za ceną \(część A5\+C6, ryzyko 0[,.]5%\)/g, ', stop trails $1 ATR behind price (part A5+C6, risk 0.5%)');
-add(/, wyjście gdy zamknięcie dnia przebije (dołek|szczyt) z (\d+) dni \(część A1, ryzyko 0[,.]5%\)/g, (m, b, x) => `, exit when a daily close breaks the ${x}-day ${b === 'dołek' ? 'low' : 'high'} (part A1, risk 0.5%)`);
+add(/, stop idzie (\d+) ATR za ceną \(część A5\+C6, ryzyko ([\d,.]+)%\)/g, (m, a, r) => `, stop trails ${a} ATR behind price (part A5+C6, risk ${r.replace(',', '.')}%)`);
+add(/, wyjście gdy zamknięcie dnia przebije (dołek|szczyt) z (\d+) dni \(część A1, ryzyko ([\d,.]+)%\)/g, (m, b, x, r) => `, exit when a daily close breaks the ${x}-day ${b === 'dołek' ? 'low' : 'high'} (part A1, risk ${r.replace(',', '.')}%)`);
 add(/ — trend dzienny \(część (A1|A5\+C6)\): wejście (\S+) → wyjście (\S+) po (\d+) dn\.; /g, ' — daily trend (part $1): entry $2 → exit $3 after $4 d; ');
 add(/cena cofnęła się 3 ATR od najlepszego zamknięcia – zysk zabrany/g, 'price pulled back 3 ATR from the best close – profit taken');
 add(/; część A5\+C6: (\d+) \(BTC (nad|pod|\?) SMA100, rynek (w ruchu|boczny – A5\+C6 czeka|\?)\)/g, (m, n, b, r) => `; part A5+C6: ${n} (BTC ${b === 'nad' ? 'above' : b === 'pod' ? 'below' : '?'} SMA100, market ${r === 'w ruchu' ? 'trending' : r === '?' ? '?' : 'sideways – A5+C6 waits'})`);
