@@ -1012,6 +1012,31 @@ async function main() {
       }
       return;
     }
+    if (process.env.SECTION === 'SNIPER') {
+      // 20.12.2026: strategia „No-trade sniper” dla 24h (dokument od Pawła) – maks. 1 transakcja dziennie, pierwsza w danym dniu, która przejdzie WSZYSTKIE warunki
+      const fee = 0.0005, costR = x => 2 * (fee + slipT(x.qv)) / Math.max(x.sf, 1e-4);
+      const all = []; for (const m of byT.values()) for (const x of m.values()) all.push(x);
+      const snipe = (o) => { const out = [], days = new Set();
+        for (const x of all.sort((a, b) => a.t - b.t)) {
+          if (o.btc && !(x.btc != null && (x.side === 'L' ? x.btc > 0 : x.btc < 0))) continue;
+          if (!(x.qv >= o.qv)) continue; if (!(x.lift >= o.lift)) continue;
+          if (!(x.sf >= o.sfMin && x.sf <= o.sfMax)) continue;
+          const pAdj = x.prior + 0.5 * x.lift, ev = 3 * pAdj - 1 - costR(x); if (!(ev >= o.ev)) continue;
+          const d = new Date(x.t).toISOString().slice(0, 10); if (o.perDay && days.has(d)) continue; days.add(d); out.push({ ...x, evAdj: ev });
+        } return out; };
+      const V = [['STRICT (dokument): BTC zgodny, obrót ≥ 20 mln, lift ≥ 14, EV ≥ +0,10R, stop 1,8–4,5%, 1 dziennie', { btc: 1, qv: 20e6, lift: 0.14, ev: 0.10, sfMin: 0.018, sfMax: 0.045, perDay: 1 }],
+        ['luźniej: lift ≥ 10', { btc: 1, qv: 20e6, lift: 0.10, ev: 0.10, sfMin: 0.018, sfMax: 0.045, perDay: 1 }],
+        ['luźniej: obrót ≥ 10 mln', { btc: 1, qv: 10e6, lift: 0.14, ev: 0.10, sfMin: 0.018, sfMax: 0.045, perDay: 1 }],
+        ['STRICT bez limitu 1 dziennie', { btc: 1, qv: 20e6, lift: 0.14, ev: 0.10, sfMin: 0.018, sfMax: 0.045, perDay: 0 }],
+        ['STRICT bez warunku BTC', { btc: 0, qv: 20e6, lift: 0.14, ev: 0.10, sfMin: 0.018, sfMax: 0.045, perDay: 1 }]];
+      for (const [lbl, a, b2] of [['cały test', from, to], ['1. połowa', from, (from + to) / 2], ['2. połowa', (from + to) / 2, to], ['ost. 90 dni', to - 90 * 864e5, to]]) {
+        const sh = fhSim(picks, 'F|SL', a, b2, 0, 0);
+        console.log(`SNP ${lbl.padEnd(11)} shadow: wszystkie zielone (lift ≥ 8), stały cel 2:1, z kosztami: ${sh.n} tr. · na plus ${(sh.win * 100).toFixed(0)}% · śr. ${sh.avR.toFixed(2)}R · maks. spadek ${sh.dd.toFixed(1)}%`);
+        for (const [nm, o] of V) { const P = snipe(o); const r = fhSim(P, 'F|SL', a, b2, 0, 0);
+          console.log(`SNP ${lbl.padEnd(11)} ${nm}: ${r.n} tr. · na plus ${(r.win * 100).toFixed(0)}% · śr. ${r.avR.toFixed(2)}R · suma ${(r.avR * r.n).toFixed(1)}R · maks. spadek ${r.dd.toFixed(1)}% · śr. p_adj ${(P.filter(x => x.t >= a && x.t <= b2).reduce((q, x) => q + x.prior + 0.5 * x.lift, 0) / Math.max(1, P.filter(x => x.t >= a && x.t <= b2).length) * 100).toFixed(0)}%`); }
+      }
+      return;
+    }
     if (process.env.SECTION === 'DUMP') {
       const r = fhSim(picks, 'H|KR+SL', from, to, 0, 0), out = process.env.DUMP_OUT || `out/dump-${IV}.json`;
       require('fs').mkdirSync(require('path').dirname(out), { recursive: true });
