@@ -135,6 +135,45 @@ async function main() {
     console.log(`${name}\n   transakcji ${tr.length} · wygrane ${(win * 100).toFixed(0)}% · średnio ${avg(tr).toFixed(2)}R (1. połowa ${avg(h1).toFixed(2)}R, 2. połowa ${avg(h2).toFixed(2)}R, ostatni rok ${avg(ly).toFixed(2)}R na ${ly.length}) · LONG ${avg(L).toFixed(2)}R/${L.length}, SHORT ${avg(S).toFixed(2)}R/${S.length} · najlepsza +${big.toFixed(1)}R · śr. ${(tr.reduce((s, x) => s + x.days, 0) / Math.max(1, tr.length)).toFixed(0)} dni\n   konto 1000 $ → ${r.eq.toFixed(0)} $ · ostatni rok ${pct(retSince(r.curve, y1))} · największy spadek ${(r.dd * 100).toFixed(0)}%`);
   }
 
+  if (process.env.ONLY === 'bench') {
+    // 20.12.2026: punkt odniesienia BEZ modelu dla 7 i 14 dni – prosty pullback z trendem.
+    // LONG: BTC nad EMA50, coin nad EMA50 i EMA20 > EMA50, cena blisko EMA20 (≤ 1 ATR), RSI(14) < próg; SHORT lustrzanie.
+    // Wyjście jak u botów: stop 1,5 ATR, cel 2:1 (3 ATR), po celu stop ciągnięty 1R za najlepszym zamknięciem, limit czasu 2× horyzont. Jedna pozycja na coin.
+    const ema = (a, n) => { const k = 2 / (n + 1), o = []; let e = a[0]; for (let i = 0; i < a.length; i++) { e = i ? a[i] * k + e * (1 - k) : a[i]; o.push(e); } return o; };
+    const rsi = (c, n) => { const o = new Array(c.length).fill(50); let g = 0, l = 0; for (let i = 1; i < c.length; i++) { const d = c[i] - c[i - 1]; if (i <= n) { g += Math.max(d, 0) / n; l += Math.max(-d, 0) / n; } else { g = (g * (n - 1) + Math.max(d, 0)) / n; l = (l * (n - 1) + Math.max(-d, 0)) / n; } if (i >= n) o[i] = l ? 100 - 100 / (1 + g / l) : 100; } return o; };
+    const bE = ema(btc.k.c, 50), bIx = new Map(btc.k.t.map((t, i) => [t, i]));
+    for (const c of coins) { c.e20 = ema(c.k.c, 20); c.e50 = ema(c.k.c, 50); c.r14 = rsi(c.k.c, 14); }
+    const run = (o) => { const tr = [];
+      for (const c of coins) { const k = c.k; let busy = 0;
+        for (let i = 60; i < k.c.length - 1; i++) { if (k.t[i] < from || k.t[i] < busy) continue; const a = c.atr[i]; if (!a) continue;
+          if (c.qv && c.qv[i] < 2e6) continue;
+          const bi = bIx.get(k.t[i]); if (bi === undefined) continue; const bUp = btc.k.c[bi] > bE[bi];
+          const up = k.c[i] > c.e50[i] && c.e20[i] > c.e50[i], dn = k.c[i] < c.e50[i] && c.e20[i] < c.e50[i];
+          const near = Math.abs(k.c[i] - c.e20[i]) <= o.near * a;
+          let side = null;
+          if ((!o.btc || bUp) && up && near && (o.rsi ? c.r14[i] < o.rsi : true)) side = 1;
+          else if ((!o.btc || !bUp) && dn && near && (o.rsi ? c.r14[i] > 100 - o.rsi : true)) side = -1;
+          if (!side || (o.long && side < 0)) continue;
+          const e = k.c[i], unit = 1.5 * a, tgt = e + side * 2 * unit; let stop = e - side * unit, best = e, hit = false, out = null, j = i + 1;
+          for (; j < k.c.length && j <= i + o.H * 2; j++) {
+            if (side > 0 ? k.l[j] <= stop : k.h[j] >= stop) { out = side > 0 ? Math.min(stop, k.o[j]) : Math.max(stop, k.o[j]); break; }
+            if (!hit && (side > 0 ? k.h[j] >= tgt : k.l[j] <= tgt)) hit = true;
+            best = side > 0 ? Math.max(best, k.c[j]) : Math.min(best, k.c[j]);
+            if (hit) { const ns = best - side * unit; if (side > 0 ? ns > stop : ns < stop) stop = ns; }
+            if (!hit && j === i + o.H && !o.trail) { out = k.c[j]; break; }
+          }
+          if (out === null) { if (j >= k.c.length) break; out = k.c[Math.min(j, k.c.length - 1)]; }
+          const R = side * (out - e) / unit - 2 * COST * e / unit; tr.push({ t: k.t[i], R, side }); busy = k.t[Math.min(j, k.c.length - 1)];
+        } }
+      return tr; };
+    const mid = from + (Date.now() - from) / 2;
+    for (const [H, hn] of [[7, '7 dni'], [14, '14 dni']]) for (const [nm, o] of [['z BTC + trend coina + blisko EMA20 + RSI<45', { btc: 1, near: 1, rsi: 45 }], ['to samo bez RSI', { btc: 1, near: 1 }], ['bez warunku BTC', { btc: 0, near: 1, rsi: 45 }], ['tylko LONG', { btc: 1, near: 1, rsi: 45, long: 1 }]]) {
+      const tr = run({ ...o, H, trail: 1 }); const avg = a => a.length ? a.reduce((q, x) => q + x.R, 0) / a.length : 0; const h1 = tr.filter(x => x.t < mid), h2 = tr.filter(x => x.t >= mid);
+      const yrs = {}; for (const x of tr) { const y = new Date(x.t).getUTCFullYear(); (yrs[y] = yrs[y] || []).push(x); }
+      console.log(`BENCH ${hn} · ${nm}: ${tr.length} tr. · na plus ${(tr.filter(x => x.R > 0).length / Math.max(1, tr.length) * 100).toFixed(0)}% · śr. ${avg(tr).toFixed(2)}R · suma ${(avg(tr) * tr.length).toFixed(0)}R · 1. poł. ${avg(h1).toFixed(2)}R, 2. poł. ${avg(h2).toFixed(2)}R · lata: ${Object.entries(yrs).map(([y, a]) => `${y} ${avg(a).toFixed(2)}R/${a.length}`).join(', ')}`);
+    }
+    return;
+  }
   if (process.env.ONLY === 'endeixa') {
     // Odtworzenie zasad Endeixa (17.12.2026, z ich strony): co niedzielę 20 największych kontraktów (tu: top 20 wg obrotu z 30 dni),
     // sortowanie po wyniku z 28 dni, top 5 LONG, dół 5 SHORT; wielkość wg zmienności (spokojne większe), dźwignia do 2×, cel 30% zmienności rocznie;
