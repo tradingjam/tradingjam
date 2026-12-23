@@ -1147,6 +1147,25 @@ function useTrend() {
   useEffect(() => { if (!SERVER_ON) { setT({ items: [] }); return; } fetch(TREND_URL + '?t=' + Date.now()).then(r => (r.ok ? r.json() : null)).then(j => setT(j && Array.isArray(j.items) ? j : { items: [] })).catch(() => setT({ items: [] })); }, []);
   return t;
 }
+// karta scenariusza trendu w grze – wspólna dla TOP 10 i Wyników
+const trendCur = p => (typeof p.cur === 'number' ? p.cur : 0);
+function TrendOpenCard({ p, onPress }) {
+  const cur = trendCur(p), col = cur > 0 ? C.up : C.accent, run = p.stop !== p.stop0 && (p.dir === 'LONG' ? p.stop > p.price : p.stop < p.price);
+  return (
+    <TouchableOpacity activeOpacity={onPress ? 0.7 : 1} disabled={!onPress} onPress={onPress || undefined} style={resCard(col)}>
+      <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
+        <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {RULE_TXT[p.rule]}{p.kr ? ' · Kraken' : ''}</Text></Text>
+        <Text style={s.small}>od {fmtDate(p.t)} · wejście {fmtPrice(p.price)} · stop {fmtPrice(p.stop)}{p.rule === 'A5' ? ' (idzie za ceną)' : ''}</Text>
+      </View>
+      <View style={{ alignItems: 'flex-end' }}>
+        <View style={{ backgroundColor: col + '26', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+          <Text style={{ color: col, fontWeight: '900', fontSize: 12 }}>{run ? '📈 CIĄGNIE ZYSK' : '● W GRZE'}</Text>
+        </View>
+        <Text style={[s.meta, { color: cur >= 0 ? C.up : C.down }]}>{cur >= 0 ? '+' : '−'}{Math.abs(cur * 10).toFixed(2)} $ · {cur >= 0 ? '+' : ''}{cur}R</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
 function TrendList({ data, coins, onPick, dir }) {
   if (!data) return <View style={{ marginTop: 20 }}><ActivityIndicator color={C.accent} /></View>;
   const open = data.items.filter(p => p.status === 'open' && (dir === 'all' || p.dir.toLowerCase() === dir)).sort((a, b) => (a.rule === b.rule ? b.t - a.t : a.rule === 'A5' ? -1 : 1));
@@ -1162,27 +1181,15 @@ function TrendList({ data, coins, onPick, dir }) {
         {b ? <Text style={[s.small, { marginTop: 6 }]}>Rynek teraz: BTC {b.up === null ? '?' : b.up ? 'nad' : 'pod'} średnią 100 dni · {b.er === null ? '?' : b.er >= 0.15 ? 'rynek w ruchu' : 'rynek boczny – nowe wybicia są tylko ⚪'}</Text> : null}
       </View>
       {!open.length ? <Text style={[s.small, { marginTop: 12 }]}>Teraz brak otwartych scenariuszy trendu. Nowe wybicia sprawdzamy codziennie ok. 1:00 w nocy.</Text> : null}
-      {open.map(p => { const c = coins.find(x => x.ex === p.ex && x.sym === p.sym), cur = typeof p.cur === 'number' ? p.cur : 0, col = cur > 0 ? C.up : C.accent, run = p.stop !== p.stop0 && (p.dir === 'LONG' ? p.stop > p.price : p.stop < p.price); return (
-        <TouchableOpacity key={p.id} activeOpacity={c ? 0.7 : 1} disabled={!c} onPress={() => c && onPick(c)} style={resCard(col)}>
-          <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
-            <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {RULE_TXT[p.rule]}{p.kr ? ' · Kraken' : ''}</Text></Text>
-            <Text style={s.small}>od {fmtDate(p.t)} · wejście {fmtPrice(p.price)} · stop {fmtPrice(p.stop)}{p.rule === 'A5' ? ' (idzie za ceną)' : ''}</Text>
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <View style={{ backgroundColor: col + '26', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
-              <Text style={{ color: col, fontWeight: '900', fontSize: 12 }}>{run ? '📈 CIĄGNIE ZYSK' : '● W GRZE'}</Text>
-            </View>
-            <Text style={[s.meta, { color: cur >= 0 ? C.up : C.down }]}>{cur >= 0 ? '+' : '−'}{Math.abs(cur * 10).toFixed(2)} $ · {cur >= 0 ? '+' : ''}{cur}R</Text>
-          </View>
-        </TouchableOpacity>
-      ); })}
+      {open.map(p => { const c = coins.find(x => x.ex === p.ex && x.sym === p.sym); return <TrendOpenCard key={p.id} p={p} onPress={c ? () => onPick(c) : null} />; })}
       <Text style={[s.small, { marginTop: 12 }]}>Kwoty przy ryzyku 10 $ na scenariusz (1R = 10 $), po kosztach 0,2% za stronę. Wynik na żywo liczony z ceny przy ostatnim skanie.</Text>
     </View>
   );
 }
 function TrendResults({ data }) {
+  const [more, setMore] = useState(false);
   if (!data) return <View style={{ marginTop: 20 }}><ActivityIndicator color={C.accent} /></View>;
-  const closed = data.items.filter(p => p.status === 'closed').sort((a, b) => b.closedAt - a.closedAt), open = data.items.filter(p => p.status === 'open');
+  const closed = data.items.filter(p => p.status === 'closed').sort((a, b) => b.closedAt - a.closedAt), open = data.items.filter(p => p.status === 'open').sort((a, b) => b.t - a.t || (a.rule === 'A5' ? -1 : 1)), live = open.reduce((q, p) => q + trendCur(p), 0) * 10;
   const parts = [['all', 'Wszystkie'], ['A5', RULE_TXT.A5], ['A1', RULE_TXT.A1]].map(([k, t]) => { const g = closed.filter(p => k === 'all' || p.rule === k); return { k, t, n: g.length, win: g.filter(p => p.r > 0).length, money: g.reduce((q, p) => q + p.r, 0) * 10 }; });
   const all = parts[0];
   return (
@@ -1200,6 +1207,10 @@ function TrendResults({ data }) {
           </>
         )}
       </View>
+      {open.length ? <Text style={s.h3}>● W grze teraz ({open.length})</Text> : null}
+      {open.length ? <Text style={s.small}>Razem na teraz, jeszcze nierozliczone: <Text style={{ color: live >= 0 ? C.up : C.down, fontWeight: '800' }}>{live >= 0 ? '+' : '−'}{Math.abs(live).toFixed(0)} $</Text></Text> : null}
+      {(more ? open : open.slice(0, 6)).map(p => <TrendOpenCard key={p.id} p={p} />)}
+      {open.length > 6 ? <TouchableOpacity onPress={() => setMore(!more)} style={{ paddingVertical: 12, alignItems: 'center' }}><Text style={{ color: C.accent, fontWeight: '700' }}>{more ? 'Zwiń' : `Wszystkie (${open.length})`}</Text></TouchableOpacity> : null}
       {closed.length ? <Text style={s.h3}>Ostatnio rozliczone</Text> : null}
       {closed.slice(0, 40).map(p => (
         <View key={p.id} style={resCard(p.r > 0 ? C.up : p.r < 0 ? C.down : C.side)}>
@@ -2054,7 +2065,6 @@ function AppMain() {
 
   const age = data && data.generatedAt ? (Date.now() - new Date(data.generatedAt)) / 36e5 : 0;
 
-  if (!consent) return <Consent onAccept={() => { saveConsent(); setConsent(true); }} />;
   const pendingLink = useRef(undefined);
   if (pendingLink.current === undefined) pendingLink.current = readCoinLink();
   useEffect(() => { if (!sel && !botView && !pendingLink.current) setHash(tab === 'top' ? '' : tab); }, [tab, sel, botView]);
@@ -2067,6 +2077,8 @@ function AppMain() {
     if (l.iv) setIv(l.iv);
     setSel(cands.find(c => c.ex === 'binance') || cands[0]);
   }, [coins, data]);
+  // dopiero po wszystkich hookach – inaczej po akceptacji React się wywraca (czarny ekran)
+  if (!consent) return <Consent onAccept={() => { saveConsent(); setConsent(true); }} />;
   if (botView) return <SafeAreaView style={s.root}><BotScreen onBack={() => { try { location.hash = ''; } catch (e) { } setBotView(false); }} /></SafeAreaView>;
 
   if (sel) {
