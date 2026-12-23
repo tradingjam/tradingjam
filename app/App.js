@@ -406,7 +406,7 @@ function Legend() {
     ['⚠ 1 trend', 'historia coina to głównie jeden silny trend (np. wielokrotny wzrost), a teraz cena idzie w drugą stronę. Statystyka może być skrzywiona – coin jest na końcu listy.'],
     ['⚡ ekstremalny ruch', 'cena zmieniła się o 40% lub więcej w 24h (pump/dump). Historia słabo opisuje takie sytuacje – ryzyko jest bardzo wysokie.'],
     ['Funding', 'opłata między longami i shortami na kontraktach. Dodatni = więcej chętnych na long (longi płacą), ujemny = przewaga shortów.'],
-    ['24 godz. / 3 dni / 14 dni', 'w jakim czasie ma się wydarzyć scenariusz.'],
+    ['24 godz. / 7 dni / 14 dni', 'w jakim czasie ma się wydarzyć scenariusz.'],
     ['Kategoria', 'typ projektu: Memecoin, AI, Layer 1/2, DeFi, Gaming, RWA, DePIN, Token giełdy.'],
     ['Giełdy', 'pierwsza plakietka = giełda, z której liczona jest analiza; wyblakłe = coin jest też tam.'],
   ];
@@ -482,31 +482,45 @@ function RiskExample({ d }) {
   );
 }
 
+// 23.12.2026: poradnik skrócony do 6 stron – [tytuł, [[hasło, opis], …]]
 const GUIDE = [
-  ['Na czym opiera się procent szansy?', 'Co bierze pod uwagę:\n' + E.FACTORS.map(([k, t]) => `• ${k} – ${t}`).join('\n') + '\n\nJak z tego powstaje procent:\n' + E.HOW_P.map(t => `• ${t}`).join('\n')],
-  ['Dlaczego scenariusz z bliskim stopem nie jest zielony?', 'Przy każdej transakcji płacisz prowizję i tracisz trochę na poślizgu – razem ok. 0,2% za wejście i wyjście. Gdy stop jest np. 0,5% od ceny, same koszty to aż 40% tego, co ryzykujesz. W teście na historii połowa scenariuszy na 24 godz. miała stop bliżej niż 1,3% i po kosztach wychodziła mocno na minus, choć „na papierze” była na plus. Dlatego zielone są tylko scenariusze ze stopem co najmniej 1,3% od ceny.'],
-  ['Dlaczego tylko układ 2:1?', 'Wcześniej aplikacja pokazywała też układy 1:1 (zysk = strata), 1:2 (zysk 2× mniejszy od straty) i Auto (model wybierał sam). Od 9.12.2026 zostawiliśmy tylko 2:1. Powody: 1) tylko 2:1 jest sprawdzany na żywo w zakładce Wyniki i w botach – pozostałych nie umieliśmy uczciwie potwierdzić; 2) przy 1:2 trzeba trafiać ponad 67% razy, a opłaty i poślizg są takie same jak przy dużym celu, więc zjadają większą część małego zysku – po kosztach prawie zawsze wychodził minus (przy 1:1 podobnie, tylko łagodniej); 3) Auto częściej trafiał, bo chętnie wybierał bliski cel, ale zarabiał mniej na scenariuszu niż stały 2:1; 4) największy zysk w testach i u botów daje ciągnięcie zysku po dojściu do celu, a to ma sens tylko przy dalekim celu. Wysoki procent trafień nie oznacza zarabiania – liczy się wynik po kosztach.'],
-  ['Co robi TradingJam?', 'To narzędzie statystyczne i edukacyjne. Co godzinę analizuje wykresy ok. 450 kryptowalut z Binance, BingX i OKX i pokazuje, jak w przeszłości kończyły się podobne sytuacje na wykresie – czyli jak często cena szła w górę (LONG) albo w dół (SHORT). Te same wyniki widzi każdy użytkownik; nie są dopasowane do niczyjej sytuacji.'],
-  ['LONG i SHORT', 'LONG = zarabiasz, gdy cena rośnie. SHORT = zarabiasz, gdy cena spada (dostępne na kontraktach, np. na BingX czy Binance Futures).'],
-  ['Co znaczy „LONG 45%”?', 'Że w podobnych sytuacjach w przeszłości cena w 45 przypadkach na 100 najpierw doszła do celu, a dopiero potem (albo wcale) do stopu. To nie jest gwarancja. Czy 45% to dużo, zależy od rodzaju celu: przy układzie 2:1 to wynik powyżej progu opłacalności (33%), przy 1:1 – poniżej (50%).'],
-  ['Cel i stop', 'Cel (take profit) – poziom ceny zamknięcia z zyskiem. Stop (stop loss) – poziom zamknięcia ze stratą, który ogranicza dalsze straty. W statystyce aplikacji oba poziomy są liczone automatycznie ze zmienności coina, żeby porównywać scenariusze w jednakowy sposób.'],
-  ['Ile możesz zarobić, a ile stracić (2:1, 1:1, 1:2)?', 'To stosunek zysku do ryzyka (risk/reward). 2:1 · duży zysk (ryzykujesz 10 $, możesz zarobić 20 $) – możliwy zysk jest 2× większy od możliwej straty; trafia rzadziej (zwykle 30–45%), ale opłaca się już powyżej 33%. 1:1 · po równo (10 $ na 10 $) – zysk = strata, opłaca się powyżej 50%. 1:2 · mały zysk (ryzykujesz 10 $, możesz zarobić 5 $) – zysk jest 2× mniejszy od straty; trafia często (60–80%), ale opłaca się dopiero powyżej 67%. Szansa i stosunek zysku do ryzyka zawsze idą w przeciwne strony – to matematyka. Liczy się nie sam procent, tylko to, o ile przekracza próg opłacalności. W aplikacji używamy tylko układu 2:1 (patrz „Dlaczego tylko układ 2:1?”).'],
-  ['Próg opłacalności', 'Matematyczny punkt, przy którym wygrane i przegrane się równoważą (33% dla układu 2:1, 50% dla 1:1, 67% dla 1:2). „Powyżej progu” znaczy, że historyczna statystyka scenariusza była wyższa od tego punktu. Wyniki historyczne nie gwarantują wyników w przyszłości.'],
-  ['„Wykres nic tu nie mówi” i „Za młody coin”', 'Każdy procent sprawdzamy na historii danego coina: czy w przeszłości trafiał lepiej niż zwykła średnia (np. „ten coin robi taki ruch w 37% przypadków”).\n\n⚠ Wykres nic tu nie mówi – sprawdziliśmy i procent z aplikacji nie był lepszy od średniej. Nie sugeruj się nim.\n\n⚠ Za młody coin – coin jest za krótko na giełdzie, żeby to sprawdzić. Procent to zgadywanie.\n\nTakie coiny są wyszarzone i na końcu TOP 10.'],
-  ['Zakładka „Wyniki” – czy to działa w praktyce?', 'Każdy scenariusz, który trafił do TOP 10 jako wiarygodny i powyżej progu (układ 2:1), zapisujemy w chwili skanu: coin, kierunek, cenę, cel i stop. Potem na prawdziwych cenach sprawdzamy, co było pierwsze – cel czy stop. W zakładce „Wyniki” widzisz, jaki procent celów faktycznie się trafiło i jaki byłby łączny wynik przy ryzyku 10 $ na każdy scenariusz. To uczciwy sprawdzian aplikacji – pokazujemy też wyniki słabe.'],
-  ['Jak zmienić kolory aplikacji?', 'Dotknij logo w lewym górnym rogu – otworzy się Wygląd: tło (jak w galerii), tryb ciemny lub jasny oraz język. Wybór zapisuje się na tym urządzeniu.'],
-  ['Jak powstaje TOP 10?', 'Dla każdego coina bierzemy mocniejszy scenariusz (LONG albo SHORT) na wybranym horyzoncie i rodzaju celu. Potem układamy listę w trzech grupach: 1) scenariusze, które wyraźnie przeszły test na historii coina, są powyżej progu opłacalności i mają przewagę nad normą co najmniej +8 pkt na 24 godz. i 3 dni (+5 pkt na 14 dni) – taka zasada dawała w teście na historii ponad 100 coinów ok. 49–51% trafień przy układzie 2:1, 2) pozostałe scenariusze, które przeszły test (pod progiem, z mniejszą przewagą albo test zdany tylko na granicy), 3) coiny z ostrzeżeniem (wykres nic nie mówi, za młody coin, ekstremalny ruch, historia z jednego trendu, mały obrót). W każdej grupie decyduje przewaga nad normą: o ile punktów procentowych szansa jest teraz wyższa niż zwykle dla tego coina. Np. coin, który normalnie trafia w 27%, a teraz w 40% (+13 pkt), będzie wyżej niż coin z 38% przy normie 36% (+2 pkt) – bo tu obecny wykres naprawdę coś zmienia. Pod każdym coinem w TOP 10 jest linijka „Dlaczego tu”.'],
-  ['Widzę trend wzrostowy, a LONG ma tylko 15–30%. Dlaczego?', 'Bo procent nie odpowiada na pytanie „czy cena wzrośnie?”, tylko: czy cena dojdzie do konkretnego celu, ZANIM dotknie stopu, w podanym czasie. Trend może trwać, a cena po drodze i tak wybije stop. Do tego w układzie 2:1 cel jest daleko, więc trafia rzadko – 30–40% to normalny wynik, a liczy się próg 33%. Wreszcie statystyka pochodzi z historii danego coina: jeśli w podobnych układach cena częściej wracała, niż szła dalej, procent będzie niski mimo trendu. W szczegółach coina, gdy procent „kłóci się” z trendem, aplikacja pokazuje ramkę z wyjaśnieniem dla tego konkretnego coina.'],
-  ['Czy aplikacja kieruje się średnią kroczącą?', 'Częściowo. Średnia krocząca (EMA 50 i nachylenie EMA 20) to tylko część czynników. Pozostałe to RSI, wolumen, presja kupujących, delta wolumenu (CVD), pozycja ceny w zakresie 20 świec, a dla 24 godz. i 3 dni także trend Bitcoina (całego rynku) i – dla 24 godz. – trend ze świec 4h. Model nie ma sztywnej reguły typu „cena pod średnią = sprzedawaj” – sprawdza, jak w historii danego coina kończyły się podobne układy wszystkich czynników razem. To oznacza, że wynik zależy od przeszłości coina, a nie od samego wykresu z ostatnich dni.'],
-  ['🔄 Zmiana trendu – co to jest?', 'Średnia krocząca (EMA 50) działa jak „linia trendu”: cena nad nią = trend wzrostowy, pod nią = spadkowy. Przełamanie trendu to zamknięcie świecy po drugiej stronie tej linii. Karta w szczegółach coina pokazuje, jak często w historii tego coina – w podobnym układzie wykresu – dochodziło do przełamania w podanym czasie, oraz na jakim poziomie ceny leży średnia. Im dalej cena od średniej (np. zaraz po dużym pumpie), tym zwykle mniejsza szansa na przełamanie w krótkim czasie. Przełamanie nie oznacza, że cena pójdzie dalej w nową stronę – to sygnał, że dotychczasowy trend słabnie.'],
-  ['⚠ Historia z jednego trendu', 'Gdy coin w całej swojej historii np. kilkukrotnie urósł, model „nauczył się”, że zwykle rośnie. Jeśli teraz cena wyraźnie spada, takich sytuacji w danych prawie nie ma – statystyka patrzy w lusterko wsteczne i może się kłócić z tym, co widać na wykresie. Dlatego pokazujemy wtedy ostrzeżenie i przesuwamy coin na koniec TOP 10. To samo działa w drugą stronę (coin, który głównie spadał, a teraz rośnie).'],
-  ['⚡ Ekstremalny ruch', 'Coin zmienił cenę o 40% lub więcej w 24h (gwałtowny wzrost lub spadek). W takich sytuacjach historia słabo opisuje to, co się dzieje, więc statystyka jest niewiarygodna, a zmienność i ryzyko – wyjątkowo wysokie.'],
-  ['Horyzonty', '24 godz. – krótki trading, szybkie ruchy, więcej przypadkowości. 3 dni – swing, dobry kompromis. 14 dni – dłuższe pozycje, większe ruchy w procentach. Procent nie musi być wyższy przy dłuższych horyzontach – dłuższy czas to też większy ruch potrzebny do celu.'],
-  ['Kategorie', 'Memecoin – coiny „dla zabawy”, bardzo zmienne. AI – projekty sztucznej inteligencji. Layer 1/2 – blockchainy (np. ETH, SOL). DeFi – finanse zdecentralizowane. Gaming, RWA (realne aktywa), DePIN (infrastruktura), Token giełdy.'],
-  ['Funding', 'Opłata na kontraktach między graczami. Dodatni = dużo osób gra na wzrost (tłok na longach), ujemny = przewaga shortów. Bardzo wysoki funding bywa sygnałem, że rynek jest przegrzany.'],
-  ['Zarządzanie ryzykiem – podstawy (edukacyjnie)', 'Powszechnie opisywane w literaturze zasady: ograniczanie straty na jednej transakcji do niewielkiego procentu kapitału (często podaje się 1–2%), stosowanie zleceń stop loss, ostrożność z dźwignią (zwielokrotnia zarówno zyski, jak i straty) oraz świadomość, że każda strategia ma serie strat. To wiedza ogólna, a nie zalecenie dla Ciebie.'],
-  ['Czego aplikacja NIE robi', 'Nie zna przyszłości i nie gwarantuje zysku. Nie uwzględnia wiadomości, ogłoszeń ani manipulacji. Nie zna Twojej sytuacji finansowej, celów ani doświadczenia i nie wskazuje, co powinieneś kupić lub sprzedać. Pokazuje statystykę z przeszłości – decyzja i ryzyko są zawsze po Twojej stronie.'],
-  ['Zastrzeżenia prawne', 'Treści w aplikacji mają charakter wyłącznie informacyjny i edukacyjny. Nie stanowią porady inwestycyjnej, doradztwa w zakresie kryptoaktywów, rekomendacji inwestycyjnej ani oferty w rozumieniu przepisów prawa, w tym rozporządzeń MiCA i MAR. Nie są spersonalizowane. Wyniki historyczne nie gwarantują przyszłych wyników. Handel kryptoaktywami, zwłaszcza z dźwignią, wiąże się z wysokim ryzykiem utraty całości zainwestowanych środków. Przed podjęciem decyzji rozważ skorzystanie z porady licencjonowanego doradcy.'],
+  ['Od czego zacząć', [
+    ['Co to jest', 'TradingJam co godzinę sprawdza wykresy ok. 250 kryptowalut i pokazuje, jak w przeszłości kończyły się podobne sytuacje. To statystyka i edukacja, a nie porada.'],
+    ['LONG i SHORT', 'LONG zarabia, gdy cena rośnie. SHORT zarabia, gdy cena spada.'],
+    ['Zakładki', 'TOP 10 to najmocniejsze scenariusze, Wszystkie to pełna lista coinów, a Wyniki pokazują, jak scenariusze skończyły się naprawdę.'],
+    ['Wygląd i język', 'Dotknij logo w lewym górnym rogu.'],
+  ]],
+  ['Procent, cel i stop', [
+    ['Cel i stop', 'Cel to cena, przy której scenariusz osiąga założony zysk. Stop to cena, przy której kończy się stratą. Oba liczone są ze zmienności coina.'],
+    ['LONG 45%', 'W podobnych sytuacjach w przeszłości cena 45 razy na 100 doszła najpierw do celu, a nie do stopu. To nie jest gwarancja ani szansa, że cena po prostu wzrośnie.'],
+    ['Układ 2:1', 'Ryzykujesz 10 $, żeby zyskać 20 $. Dlatego próg opłacalności to tylko 33%, a 35–45% to już dużo.'],
+    ['Skąd procent', 'Z historii danego coina: trendu, RSI, wolumenu, presji kupujących, miejsca w zakresie i trendu BTC. Aplikacja nie zna wiadomości ani ogłoszeń.'],
+  ]],
+  ['Horyzonty i Trend', [
+    ['24 godz.', 'Szybkie ruchy i najwięcej przypadku. W naszych testach ten horyzont wypada najsłabiej. Stop jest tu 1,5× szerszy.'],
+    ['7 i 14 dni', 'Spokojniejsze scenariusze liczone ze świec dziennych.'],
+    ['Ciągnięcie zysku', 'Po dojściu do celu scenariusz się nie kończy: stop idzie 1R za ceną, żeby zysk mógł rosnąć. 1R to kwota, którą ryzykujesz, u nas 10 $.'],
+    ['Trend', 'Coin wybił szczyt albo dołek z 20 dni. Nie ma stałego celu, scenariusz trwa, dopóki trwa trend, często tygodniami. Na plus kończy się tylko ok. 35–40%, ale wygrane bywają kilka razy większe od strat.'],
+    ['🟢 i ⚪ w Trendzie', '🟢 wybicie zgodne z trendem BTC, gdy rynek jest w ruchu. ⚪ samo wybicie, bez tego potwierdzenia.'],
+  ]],
+  ['Zielone i ostrzeżenia', [
+    ['Kiedy zielony', 'Gdy szansa jest powyżej progu i wyraźnie wyższa niż zwykle dla tego coina (co najmniej +8 pkt na 24 godz. i 7 dni, +5 pkt na 14 dni), test na historii jest zdany, a stop nie leży za blisko. Na 14 dni kierunek musi też zgadzać się z trendem coina.'],
+    ['Zielony to nie sygnał', 'Zielone też przegrywają, i to często. Kolor mówi tylko, że statystyka z przeszłości była lepsza niż zwykle.'],
+    ['⚠ Wykres nic tu nie mówi', 'U tego coina procent nie trafiał lepiej niż zwykła średnia. Nie sugeruj się nim.'],
+    ['⚠ Za młody coin', 'Jest za mało historii, żeby to sprawdzić. Procent to zgadywanie.'],
+    ['⚠ 1 trend, ⚡ i 💧', 'Historia z jednego trendu, ruch o 40% lub więcej w dobę albo mały obrót. Wtedy statystyka jest niepewna, a ryzyko bardzo wysokie.'],
+  ]],
+  ['Wyniki – czy to działa?', [
+    ['Co zapisujemy', 'Zielone scenariusze z TOP 10 i wszystkie z Trendu, w chwili pojawienia się. Potem sprawdzamy je na prawdziwych cenach i pokazujemy też straty.'],
+    ['Kwoty', 'Liczone przy 10 $ ryzyka na scenariusz. Trend jest po kosztach, a 24 godz., 7 i 14 dni bez opłat giełdy i poślizgu, więc w praktyce byłoby mniej.'],
+    ['W grze teraz', 'To scenariusze jeszcze nierozliczone. Ich wynik może się zmienić.'],
+    ['Mała próba', 'Kilka czy kilkanaście scenariuszy niczego nie dowodzi, ani na plus, ani na minus.'],
+  ]],
+  ['Ryzyko i zastrzeżenia', [
+    ['Podstawy', 'Powszechnie opisywane w literaturze zasady: ograniczanie straty na jednej transakcji do niewielkiego procentu kapitału (często podaje się 1–2%), stosowanie zleceń stop loss, ostrożność z dźwignią (zwielokrotnia zarówno zyski, jak i straty) oraz świadomość, że każda strategia ma serie strat. To wiedza ogólna, a nie zalecenie dla Ciebie.'],
+    ['Czego aplikacja nie robi', 'Nie zna przyszłości i nie gwarantuje zysku. Nie uwzględnia wiadomości, ogłoszeń ani manipulacji. Nie zna Twojej sytuacji finansowej, celów ani doświadczenia i nie wskazuje, co powinieneś kupić lub sprzedać. Pokazuje statystykę z przeszłości – decyzja i ryzyko są zawsze po Twojej stronie.'],
+    ['Zastrzeżenia prawne', 'Treści w aplikacji mają charakter wyłącznie informacyjny i edukacyjny. Nie stanowią porady inwestycyjnej, doradztwa w zakresie kryptoaktywów, rekomendacji inwestycyjnej ani oferty w rozumieniu przepisów prawa, w tym rozporządzeń MiCA i MAR. Nie są spersonalizowane. Wyniki historyczne nie gwarantują przyszłych wyników. Handel kryptoaktywami, zwłaszcza z dźwignią, wiąże się z wysokim ryzykiem utraty całości zainwestowanych środków. Przed podjęciem decyzji rozważ skorzystanie z porady licencjonowanego doradcy.'],
+  ]],
 ];
 const CONTACT_EMAIL = 'tradingjam.contact@gmail.com';
 function Support() {
@@ -613,7 +627,7 @@ function Guide() {
       <Animated.View onTouchStart={onStart} onTouchEnd={onEnd} style={{ transform: [{ translateX: anim }], opacity }}>
         <View style={[s.card, { minHeight: 300, borderColor: C.accent }]}>
           <Text style={{ color: C.text, fontWeight: '900', fontSize: 20, marginBottom: 10 }}>{t}</Text>
-          {String(body).split('\n').map((ln, k) => ln.trim() === '' ? <View key={k} style={{ height: 8 }} /> : <Text key={k} style={[s.li, { marginTop: 3 }]}>{ln}</Text>)}
+          {body.map(([h, x]) => <View key={h} style={{ marginTop: 10 }}><Text style={{ color: C.text, fontWeight: '800', fontSize: 14 }}>{h}</Text><Text style={[s.li, { marginTop: 2 }]}>{x}</Text></View>)}
           {page < n - 1 ? <TouchableOpacity onPress={() => go(page + 1, 1, true)} style={{ marginTop: 14, alignSelf: 'flex-end' }}><Text style={{ color: C.accent, fontWeight: '800' }}>Dalej: {GUIDE[page + 1][0]} →</Text></TouchableOpacity> : null}
         </View>
       </Animated.View>
