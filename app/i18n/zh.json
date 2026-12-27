@@ -749,7 +749,6 @@
  "Ciągnięcie zysku: po dojściu do celu nie zamykaj całości – przesuń stop 1R za ceną i pozwól zyskowi rosnąć. W teście na roku danych dawało to więcej niż stały cel 2:1.": "追踪利润：到达目标后不要全部平仓——将止损移到价格后方 1R，让利润继续增长。在一年数据测试中，这比固定 2:1 目标收益更高。",
  "horyzont ?": "周期 ?",
  "Test 24 godz. – stop 1,5× + ciągnięcie zysku": "测试 24 小时 – 止损 1.5× + 追踪利润",
- "Od 1.12": "自12月1日起",
  "15.12.2026 – jedne zasady w całej aplikacji (te, które najlepiej wypadły na żywo od 1.12). Horyzonty: 24 godz. (stop 1,5× szerszy), 7 dni (nowy, świece dzienne) i 14 dni. 3 dni wycofane. Zawsze ciągnięcie zysku zamiast stałego celu 2:1.": "2026年12月15日 – 整个应用使用同一套规则（自12月1日起实盘表现最好的规则）。周期：24 小时（止损放宽 1.5 倍）、7 天（新增，日线）和 14 天。3 天已停用。始终追踪利润，而不是固定 2:1 目标。",
  "Wynik przy 10 $ na scenariusz": "每个情景 10 美元时的结果",
  " rozliczonych · ": " 已结算 · ",
@@ -857,7 +856,6 @@
  "Scenariusze liczone ze świec dziennych. Mogą trwać do 2× dłużej: na 7 dni najdłużej 14 dni, na 14 dni najdłużej 28 dni.": "基于日线的情景。最长可延续至 2 倍时间：7 天情景最长 14 天，14 天情景最长 28 天。",
  "Gdy szansa jest powyżej progu i wyraźnie wyższa niż zwykle dla tego coina (co najmniej +8 pkt na 7 dni, +5 pkt na 14 dni), test na historii jest zdany, a stop nie leży za blisko. Na 14 dni kierunek musi też zgadzać się z trendem coina.": "概率高于盈亏平衡点，并明显高于该币平时水平（7 天至少 +8 点，14 天至少 +5 点），通过历史测试，且止损不过近。14 天周期还要求方向与该币趋势一致。",
  "To ocena modelu, a nie gwarancja: tak często cena miałaby dojść najpierw do celu, a nie do stopu. W praktyce te procenty są zawyżone. W teście z grudnia 2026, gdy model dawał 40% lub więcej, cel trafiał średnio w 26% przypadków na 7 dni i 30% na 14 dni.": "这是模型的估计，不是保证：价格先到目标而不是先到止损的频率。实际上这些百分比偏高。在 2026 年 12 月的测试中，当模型给出 40% 或更高时，7 天平均只有 26% 的情况到达目标，14 天为 30%。",
- "Liczone przy 10 $ ryzyka na scenariusz, po kosztach 0,2% na stronę (opłaty i poślizg), bez fundingu. Wynik liczymy od 18.12.2026, bo od tego dnia zasady się nie zmieniają. Starsze to okres testów.": "按每个情景 10 美元风险计算，已扣除单边 0.2% 的成本（手续费和滑点），不含资金费率。从 2026 年 12 月 18 日开始计算，因为此后规则未变。更早的属于测试期。",
  "23.12.2026 – usunięty horyzont 24 godz., bo po kosztach nie zarabiał. Wyniki po kosztach i liczone od 18.12, na pierwszym miejscu Trend.": "23.12.2026 – 移除 24 小时周期，因为扣除成本后不盈利。结果已扣除成本并从 12 月 18 日起计算，趋势排在首位。",
  "Ograniczenia: testy historyczne obejmują tylko coiny notowane dziś (mogą być zbyt optymistyczne), wyniki na żywo nie uwzględniają fundingu, a przy małej liczbie rozliczonych scenariuszy wynik może być przypadkowy.": "局限：历史测试只包含目前上市的币种（可能过于乐观），实时结果未计资金费率，且已结算情景较少时结果可能是偶然的。",
  "Teraz nic nie spełnia zasad na 7 ani 14 dni. Przy dłuższych horyzontach to normalne. Nowy skan co godzinę.": "目前没有币种满足 7 天或 14 天的规则。对较长周期而言这很正常。每小时重新扫描。",
@@ -867,13 +865,9 @@
  "Historia dopiero się zbiera. Długie scenariusze potrzebują czasu, więc na sensowną próbę trzeba poczekać miesiącami.": "历史仍在积累中。长周期情景需要时间，因此要等数月才能得到有意义的样本。",
  "Ryzyko 10 $ na scenariusz. Po dojściu do celu stop idzie za ceną, więc wygrana może być większa niż +20 $. Średnio": "每个情景 10 美元风险。到达目标后止损跟随价格，因此盈利可能超过 +20 美元。平均",
  "na scenariusz, po kosztach. Wyniki historyczne nie gwarantują przyszłych.": "每个情景，已扣除成本。历史结果不保证未来。",
- "Okres testów (1–17.12)": "测试期（12 月 1–17 日）",
- "Zasady były wtedy jeszcze zmieniane, więc tego wyniku nie wliczamy do głównego.": "当时规则仍在调整，因此不计入主要结果。",
- " · okres testów": " · 测试期",
- "Zakończony horyzont 24 godz.": "已结束的周期：24 小时",
- "Od 1.12 do 23.12.2026, po kosztach 0,2% na stronę. Po kosztach nie zarabiał, dlatego został usunięty z aplikacji.": "2026 年 12 月 1 日至 23 日，已扣除单边 0.2% 成本。扣除成本后不盈利，因此已从应用中移除。",
  "14 dni: na zielono tylko scenariusze zgodne z trendem coina (LONG, gdy cena jest nad swoją średnią; SHORT, gdy pod nią). Model korzysta też z dodatkowych wskaźników długiego trendu (średnia z 200 dni, zakres 3 miesięcy, siła względem BTC).": "14 天：只有与该币趋势一致的情景才为绿色（价格高于均线为 LONG，低于均线为 SHORT）。模型还使用长期趋势指标（200 天均线、3 个月区间、相对 BTC 强度）。",
  "Sprawdziliśmy ten horyzont na historii ok. 70 coinów (kilka wersji modelu i zasad): scenariusze wypadały mniej więcej na zero. Dlatego tu nie ma zielonych scenariuszy – lista pokazuje statystykę jako ciekawostkę, a nie wskazówkę.": "我们在约 70 个币的历史上测试了这个周期（多个模型版本和规则）：情景结果大致为零。所以这里没有绿色情景 – 列表只是把统计作为参考，而非提示。",
  "najpierw dojdzie do celu, a nie do stopu, według modelu. Te procenty bywają zawyżone (szczegóły w Poradniku). Liczone osobno z historii każdego coina. „✓ powyżej progu” = szansa wyższa niż próg opłacalności dla danego rodzaju celu. Coiny bez potwierdzonej przewagi, z za krótką historią albo po ekstremalnym ruchu (⚡) są wyszarzone i na końcu listy. Treści mają charakter wyłącznie informacyjny i edukacyjny – nie stanowią porady inwestycyjnej ani rekomendacji. Wyniki historyczne nie gwarantują przyszłych wyników.": "价格先到达目标而非止损的概率。这些百分比往往偏高（详见指南）。根据每个币的历史分别计算。“✓ 高于门槛”= 概率高于该目标类型的保本门槛。未确认优势、历史太短或经历极端波动（⚡）的币显示为灰色并排在列表末尾。内容仅供参考和教育 – 不是投资建议或推荐。过去的结果不保证未来的结果。",
- "Kwoty przy ryzyku 10 $ na scenariusz (1R = 10 $), po kosztach 0,2% na stronę, więc stop to trochę więcej niż −10 $. „Ciągnięty zysk” = cena doszła do celu, a potem stop szedł za ceną aż do zamknięcia. „Czas minął” = wynik według ceny na koniec czasu scenariusza.": "金额按每个情景 10 美元风险计算（1R = 10 美元），已扣除单边 0.2% 成本，因此止损略多于 −10 美元。“追踪利润” = 价格到达目标后止损跟随直至平仓。“时间到” = 按情景时间结束时的价格计算的结果。"
+ "Kwoty przy ryzyku 10 $ na scenariusz (1R = 10 $), po kosztach 0,2% na stronę, więc stop to trochę więcej niż −10 $. „Ciągnięty zysk” = cena doszła do celu, a potem stop szedł za ceną aż do zamknięcia. „Czas minął” = wynik według ceny na koniec czasu scenariusza.": "金额按每个情景 10 美元风险计算（1R = 10 美元），已扣除单边 0.2% 成本，因此止损略多于 −10 美元。“追踪利润” = 价格到达目标后止损跟随直至平仓。“时间到” = 按情景时间结束时的价格计算的结果。",
+ "Liczone przy 10 $ ryzyka na scenariusz, po kosztach 0,2% na stronę (opłaty i poślizg), bez fundingu. Wynik liczymy od 18.12.2026, bo od tego dnia zasady się nie zmieniają.": "按每个情景 10 美元风险计算，已扣除单边 0.2% 的成本（手续费和滑点），不含资金费率。从 2026 年 12 月 18 日开始计算，因为此后规则未变。"
 }

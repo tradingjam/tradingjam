@@ -27,7 +27,6 @@ const LOCAL_BINANCE = 12, LOCAL_BINGX = 6; // skan na telefonie, gdy brak serwer
 // a wyniki do 23.12 są w zakładce Wyniki jako zakończone.
 const HORIZONS = [['7dd', '7 dni'], ['1d', '14 dni']];
 const SINCE = Date.UTC(2026, 11, 17, 23); // od 18.12 zasady bez zmian – od tej daty liczy się wynik
-const END24 = Date.UTC(2026, 11, 23, 11); // koniec horyzontu 24 godz. w aplikacji
 // wynik po kosztach (opłaty i poślizg 0,2% na stronę, jak w Trendzie); surowe dane w historii bez zmian
 const netOf = (p, v) => (typeof v === 'number' && p.price > 0 && Math.abs(p.price - p.stop) > 0 ? +(v - 2 * E.T_COST * p.price / Math.abs(p.price - p.stop)).toFixed(2) : v);
 const settledNet = (list, iv) => E.dedupeHistory(list || []).filter(p => p.iv === iv && typeof p.rt === 'number').map(p => ({ ...p, rt: netOf(p, p.rt), rtx: netOf(p, p.rtx) }));
@@ -516,7 +515,7 @@ const GUIDE = [
   ]],
   ['Wyniki – czy to działa?', [
     ['Co zapisujemy', 'Zielone scenariusze z TOP 10 i wszystkie z Trendu, w chwili pojawienia się. Potem sprawdzamy je na prawdziwych cenach i pokazujemy też straty.'],
-    ['Kwoty', 'Liczone przy 10 $ ryzyka na scenariusz, po kosztach 0,2% na stronę (opłaty i poślizg), bez fundingu. Wynik liczymy od 18.12.2026, bo od tego dnia zasady się nie zmieniają. Starsze to okres testów.'],
+    ['Kwoty', 'Liczone przy 10 $ ryzyka na scenariusz, po kosztach 0,2% na stronę (opłaty i poślizg), bez fundingu. Wynik liczymy od 18.12.2026, bo od tego dnia zasady się nie zmieniają.'],
     ['W grze teraz', 'To scenariusze jeszcze nierozliczone. Ich wynik może się zmienić.'],
     ['Mała próba', 'Kilka czy kilkanaście scenariuszy niczego nie dowodzi, ani na plus, ani na minus.'],
   ]],
@@ -1371,7 +1370,7 @@ function Results() {
   }, []);
   if (err) return <Text style={[s.small, { color: C.down, marginTop: 12 }]}>{err}</Text>;
   if (!hists) return <View style={{ marginTop: 20 }}><ActivityIndicator color={C.accent} /></View>;
-  const hist = hists[rs];
+  const hist = hists[rs].filter(p => p.t >= SINCE); // 27.12.2026 (prośba Pawła): bez okresu testów 1–17.12 i bez 24 godz.; surowe dane zostają w pliku
   const st = E.historyStats(hist, iv);
   const dh = E.dedupeHistory(hist);
   const closed = dh.filter(p => p.iv === iv && p.status !== 'open' && !p.noData).sort((a, b) => b.closedAt - a.closedAt);
@@ -1379,10 +1378,9 @@ function Results() {
   const be = E.MODE_BE.big;
   const money = st.sumR * 10;
   // 16.12.2026 (prośba Pawła): wyniki tylko w wersji z ciągnięciem zysku, kwoty przy 10 $ ryzyka na scenariusz
-  // 23.12.2026: wyniki po kosztach; do sumy tylko scenariusze od 18.12 (zamrożone zasady), starsze osobno jako okres testów
+  // 23.12.2026: wyniki po kosztach; do sumy tylko scenariusze od 18.12 (zamrożone zasady)
   const closedT = settledNet(hist, iv).sort((a, b) => (b.rtAt || b.closedAt) - (a.rtAt || a.closedAt));
-  const cntT = closedT.filter(p => p.t >= SINCE), old = sumStat(closedT.filter(p => p.t < SINCE)), arch = sumStat(settledNet(hist, '1h').filter(p => p.t < END24));
-  const usd = v => `${v >= 0 ? '+' : '−'}${Math.abs(v * 10).toFixed(0)} $`;
+  const cntT = closedT.filter(p => p.t >= SINCE);
   const openT = dh.filter(p => p.iv === iv && p.rt === undefined && !p.noData).sort((a, b) => b.t - a.t);
   const tsx = { n: cntT.length, win: cntT.filter(p => p.rt > 0).length, loss: cntT.filter(p => p.rt <= 0).length };
   const tMoney = cntT.reduce((q, p) => q + p.rt, 0) * 10;
@@ -1417,22 +1415,12 @@ function Results() {
           </>
         )}
       </View>
-      {old.n ? (
-        <View style={[s.card, { marginTop: 8 }]}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <Text style={{ color: C.mute, fontWeight: '800', fontSize: 15 }}>Okres testów (1–17.12)</Text>
-            <Text style={{ color: C.mute, fontWeight: '900', fontSize: 18 }}>{usd(old.sumR)}</Text>
-          </View>
-          <Text style={s.small}>{old.n} rozliczonych · {pct0(old.win / old.n)} na plus</Text>
-          <Text style={s.small}>Zasady były wtedy jeszcze zmieniane, więc tego wyniku nie wliczamy do głównego.</Text>
-        </View>
-      ) : null}
       {openT.length ? <Text style={s.h3}>● W grze teraz ({openT.length})</Text> : null}
       {openT.slice(0, 20).map(p => (
         <View key={p.id} style={resCard(p.status === 'win' ? C.up : C.accent)}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
             <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {pct0(p.p)}</Text></Text>
-            <Text style={s.small}>od {fmtDate(p.t)}{p.status === 'win' ? ' · cel osiągnięty, stop idzie za ceną' : ` · koniec ${fmtDate(p.t + 2 * (p.end - p.t))}`}{p.t < SINCE ? ' · okres testów' : ''}</Text>
+            <Text style={s.small}>od {fmtDate(p.t)}{p.status === 'win' ? ' · cel osiągnięty, stop idzie za ceną' : ` · koniec ${fmtDate(p.t + 2 * (p.end - p.t))}`}</Text>
           </View>
           <View style={{ backgroundColor: (p.status === 'win' ? C.up : C.accent) + '26', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
             <Text style={{ color: p.status === 'win' ? C.up : C.accent, fontWeight: '900', fontSize: 12 }}>{p.status === 'win' ? '📈 CIĄGNIE ZYSK' : '● W GRZE'}</Text>
@@ -1457,7 +1445,7 @@ function Results() {
         <TouchableOpacity key={p.id} activeOpacity={hasWhy ? 0.7 : 1} disabled={!hasWhy} onPress={() => setWhyOpen(isOpen ? null : p.id)} style={resCard(p.rt > 0 ? C.up : p.rt < 0 ? C.down : C.side)}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
             <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {pct0(p.p)}</Text></Text>
-            <Text style={s.small}>{fmtDate(p.t)} → {fmtDate(p.rtAt || p.closedAt)}{p.t < SINCE ? ' · okres testów' : ''}</Text>
+            <Text style={s.small}>{fmtDate(p.t)} → {fmtDate(p.rtAt || p.closedAt)}</Text>
             {hasWhy ? <Text style={{ color: C.accent, fontSize: 12, fontWeight: '700', marginTop: 3 }}>{isOpen ? '▾' : '▸'} Co nie wyszło?</Text> : null}
           </View>
           <View style={{ alignItems: 'flex-end' }}>
@@ -1477,16 +1465,6 @@ function Results() {
       ); })}
       <Text style={[s.small, { marginTop: 12 }]}>Kwoty przy ryzyku 10 $ na scenariusz (1R = 10 $), po kosztach 0,2% na stronę, więc stop to trochę więcej niż −10 $. „Ciągnięty zysk” = cena doszła do celu, a potem stop szedł za ceną aż do zamknięcia. „Czas minął” = wynik według ceny na koniec czasu scenariusza.</Text>
       </>}
-      {arch.n ? (
-        <View style={[s.card, { marginTop: 16, opacity: 0.85 }]}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <Text style={{ color: C.text, fontWeight: '800', fontSize: 15 }}>Zakończony horyzont 24 godz.</Text>
-            <Text style={{ color: arch.sumR >= 0 ? C.up : C.down, fontWeight: '900', fontSize: 18 }}>{usd(arch.sumR)}</Text>
-          </View>
-          <Text style={s.small}>{arch.n} rozliczonych · {pct0(arch.win / arch.n)} na plus</Text>
-          <Text style={s.small}>Od 1.12 do 23.12.2026, po kosztach 0,2% na stronę. Po kosztach nie zarabiał, dlatego został usunięty z aplikacji.</Text>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -1681,7 +1659,7 @@ function ResultsWidget({ onOpen }) {
   const h = hs[rs];
   const td = useTrend();
   const tc = (td ? td.items : []).filter(p => p.status === 'closed').map(p => ({ rt: p.r }));
-  const rows = h ? [['trend', 'Trend', 'pulse', '#5b8def'], ['7dd', '7 dni', 'trending-up', '#8b5cf6'], ['1d', '14 dni', 'calendar', '#f97316']].map(([iv, t, ic, col]) => ({ iv, t, ic, col, tr: iv === 'trend' ? { ...sumStat(tc), pending: (td ? td.items : []).filter(p => p.status === 'open').length } : { ...sumStat(settledNet(h, iv).filter(p => p.t >= SINCE)), pending: E.trailStats(h, iv).pending } })) : [];
+  const rows = h ? [['trend', 'Trend', 'pulse', '#5b8def'], ['7dd', '7 dni', 'trending-up', '#8b5cf6'], ['1d', '14 dni', 'calendar', '#f97316']].map(([iv, t, ic, col]) => ({ iv, t, ic, col, tr: iv === 'trend' ? { ...sumStat(tc), pending: (td ? td.items : []).filter(p => p.status === 'open').length } : { ...sumStat(settledNet(h, iv).filter(p => p.t >= SINCE)), pending: E.trailStats(h.filter(p => p.t >= SINCE), iv).pending } })) : [];
   const fmtR = r => `${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}R`;
   const fmtUsd = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(0)} $`;
   return (
