@@ -24,8 +24,26 @@ jobs:
         with:
           node-version: 20
 
+      # 27.12.2026: historia z gita, nie przez raw.githubusercontent – nieudane pobranie zerowało ją po cichu.
+      # Gdy 6 prób się nie uda, skan się przerywa, a w sieci zostają poprzednie dane.
+      - name: Poprzednia historia
+        run: |
+          ok=0
+          for i in 1 2 3 4 5 6; do if git fetch -q --depth=1 origin data; then ok=1; break; fi; echo "próba $i nieudana"; sleep 20; done
+          [ $ok = 1 ] || { echo "::error::Nie udało się pobrać poprzednich danych – przerywam skan"; exit 1; }
+          mkdir -p prev
+          for f in history history2 history2s history3d historyT funding-history; do
+            if git cat-file -e FETCH_HEAD:$f.json 2>/dev/null; then git show FETCH_HEAD:$f.json > prev/$f.json; fi
+          done
+          ls -l prev
+
       - name: Skanowanie Binance + BingX
+        env:
+          HISTORY_IN: prev/history.json
         run: node scanner/scanner.js
+
+      - name: Strażnik historii
+        run: node scanner/guard.js prev out
 
       # Poprzedni stan bota z gałęzi „data”: ok = jest, missing = gałąź jest, ale pliku nie ma (pierwszy start),
       # error = nie udało się pobrać → bot przerwie pracę zamiast zakładać nowe konta
