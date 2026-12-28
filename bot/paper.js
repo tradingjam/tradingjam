@@ -1318,7 +1318,8 @@ function holdMsg(key, p, d) {
     `Decyzja: ${d.hold ? `TRZYMAM jeszcze ${IV_TXT[p.iv] || ''}, stop dalej idzie za ceną` : 'ZAMYKAM'} – ${d.why}`].filter(Boolean).join('\n');
 }
 async function sendAdmin() {
-  const token = process.env.TELEGRAM_TOKEN, chat = process.env.TELEGRAM_ADMIN_CHAT_ID;
+  // 28.12.2026: kanał Pawła jest prywatny (tylko on ma dostęp), więc bez osobnego TELEGRAM_ADMIN_CHAT_ID wiadomości prywatne idą na ten sam kanał
+  const token = process.env.TELEGRAM_TOKEN, chat = process.env.TELEGRAM_ADMIN_CHAT_ID || process.env.TELEGRAM_CHAT_ID;
   if (!ADMIN_MSGS.length) return;
   if (!token || !chat) { console.log('Decyzje trzymać/zamknąć: brak TELEGRAM_ADMIN_CHAT_ID – tylko w dzienniku'); return; }
   const text = (`🤖 Decyzje botów (na sucho)\n\n` + ADMIN_MSGS.join('\n\n')).slice(0, 4000);
