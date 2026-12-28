@@ -278,6 +278,15 @@ async function main() {
     console.log(`Trend: otwartych ${o.length}, zamkniętych ${c2.length}`);
   } catch (e) { errors.push('Trend: ' + e.message); }
 
+  // ---------- 28.12.2026: codzienny zapis listy coinów (do uczciwych testów w przyszłości – także coiny, które potem znikną) ----------
+  let uni = { days: [] };
+  try {
+    if (process.env.GITHUB_REPOSITORY) { const r = await fetch(`https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/data/universe.json?t=${Date.now()}`); if (r.ok) uni = await r.json(); }
+    if (!uni || !Array.isArray(uni.days)) uni = { days: [] };
+    const dToday = new Date(now).toISOString().slice(0, 10);
+    if (!uni.days.some(d => d.d === dToday)) uni.days.push({ d: dToday, c: coins.map(c => [c.ex, c.sym, c.base, +((c.qv || 0) / 1e6).toFixed(1), c.price]) });
+  } catch (e) { errors.push('Lista coinów: ' + e.message); }
+
   const out = {
     version: 1,
     generatedAt: new Date().toISOString(),
@@ -293,6 +302,7 @@ async function main() {
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history2s.json'), JSON.stringify(history2s));
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'history3d.json'), JSON.stringify(history3d));
   fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'historyT.json'), JSON.stringify(tr));
+  if (uni.days.length) fs.writeFileSync(path.join(path.dirname(CONF.OUT), 'universe.json'), JSON.stringify(uni));
   // Historia fundingu BingX (od 10.12.2026, do przyszłego badania): migawka co 8 godz. (0, 8, 16 UTC), stawki ×1e6 jako liczby całkowite, maks. 2 lata
   try {
     let fh = [];
