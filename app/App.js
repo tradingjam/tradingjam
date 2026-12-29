@@ -1157,6 +1157,9 @@ const fmtDate = t => new Date(t).toLocaleString('pl-PL', { day: '2-digit', month
 const HISTORY2_URL = RESULTS_URL.replace('results.json', 'history2.json');
 // 18.12.2026: scenariusze „Trend” (wybicie kanału 20 dni, świece dzienne) – historyT.json
 const TREND_URL = RESULTS_URL.replace('results.json', 'historyT.json');
+// 29.12.2026 (prośba Pawła): ROI każdej pozycji = zmiana ceny od wejścia w stronę scenariusza, w % (bez dźwigni)
+const roiTxt = v => (typeof v === 'number' && isFinite(v) ? `ROI ${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%` : '');
+const roiR = (r, price, stop) => (typeof r === 'number' && price > 0 && stop > 0 ? r * Math.abs(price - stop) / price * 100 : null);
 const RULE_TXT = { A5: '🟢 z trendem rynku', A1: '⚪ samo wybicie' };
 const T_HOW = { stop: '✗ stop', trail: '✓ ciągnięty zysk', channel: 'koniec trendu' };
 function useTrend() {
@@ -1179,6 +1182,7 @@ function TrendOpenCard({ p, onPress }) {
           <Text style={{ color: col, fontWeight: '900', fontSize: 12 }}>{run ? '📈 CIĄGNIE ZYSK' : '● W GRZE'}</Text>
         </View>
         <Text style={[s.meta, { color: cur >= 0 ? C.up : C.down }]}>{cur >= 0 ? '+' : '−'}{Math.abs(cur * 10).toFixed(2)} $ · {cur >= 0 ? '+' : ''}{cur}R</Text>
+        <Text style={[s.meta, { color: cur >= 0 ? C.up : C.down, fontWeight: '700' }]}>{roiTxt(roiR(cur, p.price, p.stop0))}</Text>
       </View>
     </TouchableOpacity>
   );
@@ -1240,6 +1244,7 @@ function TrendResults({ data }) {
               <Text style={{ color: p.r > 0 ? C.up : p.r < 0 ? C.down : C.mute, fontWeight: '900', fontSize: 16 }}>{p.r >= 0 ? '+' : '−'}{Math.abs(p.r * 10).toFixed(2)} $</Text>
             </View>
             <Text style={s.meta}>{T_HOW[p.how] || ''} · {p.r >= 0 ? '+' : ''}{p.r}R</Text>
+            <Text style={[s.meta, { color: p.r >= 0 ? C.up : C.down, fontWeight: '700' }]}>{roiTxt(roiR(p.r, p.price, p.stop0))}</Text>
           </View>
         </View>
       ))}
@@ -1421,6 +1426,7 @@ function Results() {
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
             <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {pct0(p.p)}</Text></Text>
             <Text style={s.small}>od {fmtDate(p.t)}{p.status === 'win' ? ' · cel osiągnięty, stop idzie za ceną' : ` · koniec ${fmtDate(p.t + 2 * (p.end - p.t))}`}</Text>
+            {p.price > 0 && p.target > 0 && p.stop > 0 ? <Text style={s.small}>wejście {fmtPrice(p.price)} · cel {p.target > p.price ? '+' : '−'}{Math.abs((p.target / p.price - 1) * 100).toFixed(1)}% · stop {p.stop > p.price ? '+' : '−'}{Math.abs((p.stop / p.price - 1) * 100).toFixed(1)}%</Text> : null}
           </View>
           <View style={{ backgroundColor: (p.status === 'win' ? C.up : C.accent) + '26', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
             <Text style={{ color: p.status === 'win' ? C.up : C.accent, fontWeight: '900', fontSize: 12 }}>{p.status === 'win' ? '📈 CIĄGNIE ZYSK' : '● W GRZE'}</Text>
@@ -1453,6 +1459,7 @@ function Results() {
               <Text style={{ color: p.rt > 0 ? C.up : p.rt < 0 ? C.down : C.mute, fontWeight: '900', fontSize: 16 }}>{p.rt >= 0 ? '+' : '−'}{Math.abs(p.rt * 10).toFixed(2)} $</Text>
             </View>
             <Text style={s.meta}>{p.rtHow === 'trail' ? '✓ ciągnięty zysk' : p.rtHow === 'time' ? 'czas minął' : '✗ stop'} · {p.rt >= 0 ? '+' : ''}{p.rt}R</Text>
+            <Text style={[s.meta, { color: p.rt >= 0 ? C.up : C.down, fontWeight: '700' }]}>{roiTxt(roiR(p.rt, p.price, p.stop))}</Text>
             {p.rtHow === 'time' ? <Text style={[s.meta, { color: typeof p.rtx === 'number' ? (p.rtx > p.rt ? C.up : C.violet) : C.mute }]}>{typeof p.rtx === 'number' ? `trzymanie dłużej: ${p.rtx >= 0 ? '+' : '−'}${Math.abs(p.rtx * 10).toFixed(2)} $ → ${p.rtx > p.rt ? 'lepiej trzymać' : 'dobrze ucięte'}` : p.rtx === null ? 'brak danych do porównania' : '⏱ sprawdzamy, co by było dalej'}</Text> : null}
           </View>
           {hasWhy && isOpen ? (
@@ -1551,6 +1558,11 @@ function BotScreen({ onBack }) {
             <Text style={s.small}>wejście {fmtPrice(p.entry)} · {p.chandelier || p.mode === 'donch' ? 'bez stałego celu (stop idzie za ceną)' : `cel ${fmtPrice(p.target)}`} · stop {fmtPrice(p.stop)}{p.chandelier && p.setup ? ` · ${p.setup}` : ''}</Text>
             <Text style={s.small}>od {fmtDate(p.openedAt)} · {p.mode === 'donch' ? 'bez limitu czasu' : `koniec ${fmtDate(p.end)}`} · ryzyko {p.risk.toFixed(2)} USDT</Text>
           </View>
+          {p.lastClose > 0 && p.entry > 0 ? (() => { const sd = p.side === 'LONG' ? 1 : -1, roi = sd * (p.lastClose / p.entry - 1) * 100, usd = sd * (p.lastClose - p.entry) * (p.qty || 0); return (
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={{ color: roi >= 0 ? C.up : C.down, fontWeight: '800' }}>{roiTxt(roi)}</Text>
+              <Text style={[s.meta, { color: usd >= 0 ? C.up : C.down }]}>{usd >= 0 ? '+' : '−'}{Math.abs(usd).toFixed(2)} $</Text>
+            </View>); })() : null}
         </View>
       )) : <Text style={s.small}>Brak – bot czeka na odpowiednie scenariusze.</Text>}
       {b.pending && b.pending.length ? <Text style={s.small}>Czekające zlecenia z limitem: {b.pending.map(o => `${o.base} ${o.side} (${botIv(o)}) po ${fmtPrice(o.limit)}`).join(' · ')} (ważne 1 godz.)</Text> : null}
@@ -1561,7 +1573,10 @@ function BotScreen({ onBack }) {
             <Text style={{ color: C.text, fontWeight: '700' }}>{c.base} <Text style={{ color: dirColor(c.side) }}>{c.side}</Text> <Text style={s.meta}>· {botIv(c)} · {c.reason} · {c.mode === 'trader' ? 'trader 2:1 (z potwierdzeniem)' : c.mode === 'copytrail' ? 'kopia + ciągnięcie zysku' : c.mode === 'ind' ? 'wskaźniki 2:1' : c.mode === 'copy' ? 'kopia aplikacji 2:1' : c.mode === 'trend' ? 'z trendem' : c.mode === 'equal' ? '1:1' : c.mode === 'safe' ? '1:2' : '2:1'}</Text></Text>
             <Text style={s.small}>{fmtDate(c.openedAt)} → {fmtDate(c.closedAt)}</Text>
           </View>
-          <Text style={{ color: c.net >= 0 ? C.up : C.down, fontWeight: '800' }}>{c.net >= 0 ? '+' : ''}{c.net.toFixed(2)} $</Text>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ color: c.net >= 0 ? C.up : C.down, fontWeight: '800' }}>{c.net >= 0 ? '+' : ''}{c.net.toFixed(2)} $</Text>
+            {c.entry > 0 && c.qty > 0 ? <Text style={[s.meta, { color: c.net >= 0 ? C.up : C.down, fontWeight: '700' }]}>{roiTxt(c.net / (c.entry * c.qty) * 100)}</Text> : null}
+          </View>
         </View>
       )) : <Text style={s.small}>Jeszcze żadna pozycja się nie zamknęła.</Text>}
       <Text style={s.h3}>Dziennik</Text>
