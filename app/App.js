@@ -1158,6 +1158,9 @@ const HISTORY2_URL = RESULTS_URL.replace('results.json', 'history2.json');
 // 18.12.2026: scenariusze „Trend” (wybicie kanału 20 dni, świece dzienne) – historyT.json
 const TREND_URL = RESULTS_URL.replace('results.json', 'historyT.json');
 // 29.12.2026 (prośba Pawła): ROI każdej pozycji = zmiana ceny od wejścia w stronę scenariusza, w % (bez dźwigni)
+// ceny z ostatniego skanu (do wyniku na żywo scenariuszy w grze)
+let LIVE_PX = new Map();
+const livePx = p => LIVE_PX.get(p.ex + '|' + p.sym) || LIVE_PX.get('*|' + p.base);
 const roiTxt = v => (typeof v === 'number' && isFinite(v) ? `ROI ${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%` : '');
 const roiR = (r, price, stop) => (typeof r === 'number' && price > 0 && stop > 0 ? r * Math.abs(price - stop) / price * 100 : null);
 const RULE_TXT = { A5: '🟢 z trendem rynku', A1: '⚪ samo wybicie' };
@@ -1428,9 +1431,14 @@ function Results() {
             <Text style={s.small}>od {fmtDate(p.t)}{p.status === 'win' ? ' · cel osiągnięty, stop idzie za ceną' : ` · koniec ${fmtDate(p.t + 2 * (p.end - p.t))}`}</Text>
             {p.price > 0 && p.target > 0 && p.stop > 0 ? <Text style={s.small}>wejście {fmtPrice(p.price)} · cel {p.target > p.price ? '+' : '−'}{Math.abs((p.target / p.price - 1) * 100).toFixed(1)}% · stop {p.stop > p.price ? '+' : '−'}{Math.abs((p.stop / p.price - 1) * 100).toFixed(1)}%</Text> : null}
           </View>
-          <View style={{ backgroundColor: (p.status === 'win' ? C.up : C.accent) + '26', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Text style={{ color: p.status === 'win' ? C.up : C.accent, fontWeight: '900', fontSize: 12 }}>{p.status === 'win' ? '📈 CIĄGNIE ZYSK' : '● W GRZE'}</Text>
-          </View>
+          {(() => { const px = livePx(p), sd = p.dir === 'LONG' ? 1 : -1, unit = Math.abs(p.price - p.stop), cur = px > 0 && unit > 0 ? +(sd * (px - p.price) / unit).toFixed(2) : null, roi = px > 0 && p.price > 0 ? sd * (px / p.price - 1) * 100 : null, col = p.status === 'win' ? C.up : cur === null ? C.accent : cur > 0 ? C.up : C.accent; return (
+          <View style={{ alignItems: 'flex-end' }}>
+            <View style={{ backgroundColor: col + '26', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+              <Text style={{ color: col, fontWeight: '900', fontSize: 12 }}>{p.status === 'win' ? '📈 CIĄGNIE ZYSK' : '● W GRZE'}</Text>
+            </View>
+            {cur !== null ? <Text style={[s.meta, { color: cur >= 0 ? C.up : C.down }]}>{cur >= 0 ? '+' : '−'}{Math.abs(cur * 10).toFixed(2)} $ · {cur >= 0 ? '+' : ''}{cur}R</Text> : null}
+            {roi !== null ? <Text style={[s.meta, { color: roi >= 0 ? C.up : C.down, fontWeight: '700' }]}>{roiTxt(roi)}</Text> : null}
+          </View>); })()}
         </View>
       ))}
       <WhyStats items={closed} />
@@ -1975,6 +1983,7 @@ function AppMain() {
   // filtry listy
   const [q, setQ] = useState('');
   const [exF, setExF] = useState('all');
+  useEffect(() => { if (data && data.coins) { const m = new Map(); for (const c of data.coins) { if (!(c.price > 0)) continue; m.set(c.ex + '|' + c.sym, c.price); if (!m.has('*|' + c.base)) m.set('*|' + c.base, c.price); } LIVE_PX = m; } }, [data]);
   const hasKraken = useMemo(() => !!(data && data.coins && data.coins.some(c => (c.exs || []).includes('kraken'))), [data]);
   const [minP, setMinP] = useState('0');
   const [shown, setShown] = useState(100);
