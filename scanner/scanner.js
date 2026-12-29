@@ -194,6 +194,9 @@ async function main() {
   // tylko 24 godz. ze stopem 1,5×. Wpisy oznaczone rs: 1. Poprzednia history2 (reguły z 9.12) zostaje w historii gita.
   if (!history2.some(p => p.rs === 1)) { console.log('history2: start jednych zasad (kopia history.json)'); history2 = history.map(p => ({ ...p, rs: 1 })); }
   history = settle(history); history2 = settle(history2); history2s = settle(history2s); history3d = settle(history3d);
+  // 29.12.2026: ostatnia cena przy scenariuszach w grze – aplikacja pokazuje wynik na żywo także dla coinów, które wypadły ze skanu
+  const withLast = h => h.map(p => { if (!(p.status === 'open' || p.rt === undefined)) return p; const pa = paths.get(p.ex + p.sym); const c = pa && pa.c && pa.c[pa.c.length - 1]; return c > 0 ? { ...p, last: c, lastAt: now } : p; });
+  history2 = withLast(history2);
   // analiza przegranych: co prawdopodobnie nie wyszło (raz, po rozliczeniu)
   const addWhy = h => h.map(p => { if (!needWhy(p)) return p; const k = paths.get(p.ex + p.sym); if (!k) return p; try { const w = E.lossWhy(p, k, btcK['1h']); return w ? { ...p, why: w } : p; } catch (e) { return p; } });
   history = addWhy(history); history2 = addWhy(history2); history2s = addWhy(history2s); history3d = addWhy(history3d);

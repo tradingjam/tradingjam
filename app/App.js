@@ -1160,7 +1160,7 @@ const TREND_URL = RESULTS_URL.replace('results.json', 'historyT.json');
 // 29.12.2026 (prośba Pawła): ROI każdej pozycji = zmiana ceny od wejścia w stronę scenariusza, w % (bez dźwigni)
 // ceny z ostatniego skanu (do wyniku na żywo scenariuszy w grze)
 let LIVE_PX = new Map();
-const livePx = p => LIVE_PX.get(p.ex + '|' + p.sym) || LIVE_PX.get('*|' + p.base);
+const livePx = p => LIVE_PX.get(p.ex + '|' + p.sym) || LIVE_PX.get('*|' + p.base) || (p.last > 0 ? p.last : null);
 const roiTxt = v => (typeof v === 'number' && isFinite(v) ? `ROI ${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%` : '');
 const roiR = (r, price, stop) => (typeof r === 'number' && price > 0 && stop > 0 ? r * Math.abs(price - stop) / price * 100 : null);
 const RULE_TXT = { A5: '🟢 z trendem rynku', A1: '⚪ samo wybicie' };
