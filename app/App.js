@@ -1606,26 +1606,29 @@ function PositionChart({ p }) {
     const pre = iv === '1d' ? 30 : 24, post = p.closedAt ? 6 : 0;
     let a0 = Math.max(0, iE - pre), a1 = Math.min(k.c.length - 1, iX + post);
     if (a1 - a0 > 90) a0 = Math.max(0, a1 - 90);
-    const idx = []; for (let i = a0; i <= a1; i++) idx.push(i);
+    const nK = k.c.length, idx = []; for (let i = a0; i <= a1; i++) idx.push(i);
+    // świeżo otwarta pozycja: puste miejsce po prawej, żeby było widać poziomy wejścia, stopu i celu
+    const room = Math.max(0, Math.min(14, Math.round(idx.length * 0.35)) - (a1 - iE)); for (let j = 1; j <= room; j++) idx.push(a1 + j);
+    const real = idx.filter(i => i < nK);
     const donch = p.mode === 'donch';
     const lv = [[p.entry, C.accent, 'wejście'], [p.stop, C.down, p.closedAt ? 'stop' : 'stop teraz']];
     if (p.stop0 > 0 && Math.abs(p.stop0 / p.stop - 1) > 0.002) lv.push([p.stop0, C.down, 'stop start', true]);
     if (!donch && p.target > 0 && p.target < p.entry * 10 && p.target > p.entry / 10) lv.push([p.target, C.up, 'cel']);
     if (p.lvl > 0) lv.push([p.lvl, C.mute, 'wybicie', true]);
     if (p.exit > 0) lv.push([p.exit, C.warn, 'wyjście']);
-    let lo = Math.min(...idx.map(i => k.l[i]), ...lv.map(x => x[0])), hi = Math.max(...idx.map(i => k.h[i]), ...lv.map(x => x[0]));
+    let lo = Math.min(...real.map(i => k.l[i]), ...lv.map(x => x[0])), hi = Math.max(...real.map(i => k.h[i]), ...lv.map(x => x[0]));
     const sp = hi - lo || hi * 0.01; lo -= sp * 0.06; hi += sp * 0.06;
     const plotW = w - PR, cw = plotW / idx.length, Y = v => (hi - v) / (hi - lo) * H, X0 = i => (i - a0) * cw;
     const tags = lv.map(([v, col, txt, dash]) => ({ y: Y(v), col, txt: `${txt} ${fmtPrice(v)}`, v, dash })).sort((q, r) => q.y - r.y);
     for (let i = 1; i < tags.length; i++) if (tags[i].y - tags[i - 1].y < 22) tags[i].y = tags[i - 1].y + 22;
-    const vline = (i, col, txt) => (i >= a0 && i <= a1 ? (
+    const vline = (i, col, txt) => (i >= a0 && i <= a1 + room ? (
       <View style={{ position: 'absolute', left: X0(i) + cw / 2, top: 0, bottom: 0 }}>
         <View style={{ position: 'absolute', top: 0, bottom: 0, borderLeftWidth: 1, borderLeftColor: col, borderStyle: 'dashed' }} />
         <Text style={{ position: 'absolute', top: 2, left: 3, color: col, fontSize: 10, fontWeight: '800' }}>{txt}</Text>
       </View>) : null);
     return (
       <View style={{ height: H, overflow: 'hidden' }}>
-        {idx.map(i => {
+        {real.map(i => {
           const o = k.o[i], c = k.c[i], col = c >= o ? C.up : C.down, x = X0(i);
           return (
             <View key={i}>
