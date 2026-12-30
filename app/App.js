@@ -1210,7 +1210,7 @@ function TrendList({ data, coins, onPick, dir }) {
     </View>
   );
 }
-function TrendResults({ data }) {
+function TrendResults({ data, onOpen }) {
   const [more, setMore] = useState(false);
   if (!data) return <View style={{ marginTop: 20 }}><ActivityIndicator color={C.accent} /></View>;
   const closed = data.items.filter(p => p.status === 'closed').sort((a, b) => b.closedAt - a.closedAt), open = data.items.filter(p => p.status === 'open').sort((a, b) => b.t - a.t || (a.rule === 'A5' ? -1 : 1)), live = open.reduce((q, p) => q + trendCur(p), 0) * 10;
@@ -1233,11 +1233,11 @@ function TrendResults({ data }) {
       </View>
       {open.length ? <Text style={s.h3}>● W grze teraz ({open.length})</Text> : null}
       {open.length ? <Text style={s.small}>Razem na teraz, jeszcze nierozliczone: <Text style={{ color: live >= 0 ? C.up : C.down, fontWeight: '800' }}>{live >= 0 ? '+' : '−'}{Math.abs(live).toFixed(0)} $</Text></Text> : null}
-      {(more ? open : open.slice(0, 6)).map(p => <TrendOpenCard key={p.id} p={p} />)}
+      {(more ? open : open.slice(0, 6)).map(p => <TrendOpenCard key={p.id} p={p} onPress={onOpen ? () => onOpen(p) : null} />)}
       {open.length > 6 ? <TouchableOpacity onPress={() => setMore(!more)} style={{ paddingVertical: 12, alignItems: 'center' }}><Text style={{ color: C.accent, fontWeight: '700' }}>{more ? 'Zwiń' : `Wszystkie (${open.length})`}</Text></TouchableOpacity> : null}
       {closed.length ? <Text style={s.h3}>Ostatnio rozliczone</Text> : null}
       {closed.slice(0, 40).map(p => (
-        <View key={p.id} style={resCard(p.r > 0 ? C.up : p.r < 0 ? C.down : C.side)}>
+        <TouchableOpacity key={p.id} activeOpacity={0.7} disabled={!onOpen} onPress={() => onOpen && onOpen(p)} style={resCard(p.r > 0 ? C.up : p.r < 0 ? C.down : C.side)}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
             <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {RULE_TXT[p.rule]}</Text></Text>
             <Text style={s.small}>{fmtDate(p.t)} → {fmtDate(p.closedAt)} · {Math.max(1, Math.round((p.closedAt - p.t) / 864e5))} dn.</Text>
@@ -1249,7 +1249,8 @@ function TrendResults({ data }) {
             <Text style={s.meta}>{T_HOW[p.how] || ''} · {p.r >= 0 ? '+' : ''}{p.r}R</Text>
             <Text style={[s.meta, { color: p.r >= 0 ? C.up : C.down, fontWeight: '700' }]}>{roiTxt(roiR(p.r, p.price, p.stop0))}</Text>
           </View>
-        </View>
+          <Text style={{ color: C.mute, fontSize: 20, marginLeft: 6 }}>›</Text>
+        </TouchableOpacity>
       ))}
       <Text style={[s.small, { marginTop: 12 }]}>„Koniec trendu” = zamknięcie dnia przebiło kanał 10 dni (⚪). „Ciągnięty zysk” = stop idący 3 ATR za ceną (🟢). Wyniki liczone od startu, bez dopisywania historii z testów.</Text>
     </View>
@@ -1363,12 +1364,76 @@ function TabTint({ tab }) {
     </View>
   );
 }
+// ---------- Szczegóły scenariusza z historii (30.12.2026, prośba Pawła): wykres z wejściem, stopem, celem i skąd wziął się pomysł ----------
+const IV_TXT = { '1h': '24 godz.', '4h': '3 dni', '7dd': '7 dni', '1d': '14 dni' };
+function scenToPos(p) {
+  const sd = p.dir === 'LONG' ? 1 : -1, unit = Math.abs(p.price - p.stop), done = p.rt !== undefined, at = done ? (p.rtAt || p.closedAt) : null;
+  return { base: p.base, side: p.dir, entry: p.price, stop: p.stop, stop0: p.stop, target: p.target, openedAt: p.t, closedAt: at || undefined,
+    exit: done && unit > 0 ? p.price + sd * p.rt * unit : undefined, iv: p.iv, mode: 'copy', pickId: p.id, end: p.end };
+}
+function trendToPos(p) {
+  return { base: p.base, side: p.dir, entry: p.price, stop: p.stop, stop0: p.stop0, lvl: p.lvl, openedAt: p.t, closedAt: p.status === 'closed' ? p.closedAt : undefined,
+    exit: p.status === 'closed' ? p.exit : undefined, mode: 'donch', donchPart: p.rule, donchSym: p.sym, iv: 'trend' };
+}
+function scenIdea(p) {
+  const L = p.dir === 'LONG', out = [];
+  out.push(`Scenariusz ${IV_TXT[p.iv] || ''} · ${VENUE_TXT[p.ex] || p.ex}. Szansa według modelu, że cena najpierw dojdzie do celu (${L ? 'w górę' : 'w dół'}), a dopiero potem do stopu: ${pct0(p.p)}.`);
+  if (p.hist > 0) out.push(`Zwykle na tym coinie taki ruch udaje się w ${pct0(p.hist)} przypadków – przewaga scenariusza to +${Math.round((p.lift || p.p - p.hist) * 100)} pkt. Dlatego trafił do TOP 10 jako „powyżej progu”.`);
+  if (typeof p.btcTrend === 'number') out.push(`BTC w chwili skanu: ${p.btcTrend > 0.1 ? 'w trendzie wzrostowym' : p.btcTrend < -0.1 ? 'w trendzie spadkowym' : 'bez wyraźnego kierunku'}${(L && p.btcTrend < -0.1) || (!L && p.btcTrend > 0.1) ? ' – scenariusz szedł pod prąd rynku' : ''}.`);
+  if (p.qv > 0) out.push(`Obrót z 24 godz.: ${fmtVol(p.qv)}${p.cat ? ` · kategoria: ${p.cat}` : ''}.`);
+  out.push(`Układ 2:1 – cel ${p.target > p.price ? '+' : '−'}${Math.abs((p.target / p.price - 1) * 100).toFixed(1)}%, stop ${p.stop > p.price ? '+' : '−'}${Math.abs((p.stop / p.price - 1) * 100).toFixed(1)}% od wejścia. Po dojściu do celu pozycja się nie zamyka – stop idzie za ceną i zysk się ciągnie.`);
+  return out;
+}
+function ScenDetail({ item, trend, onBack }) {
+  const p = trend ? trendToPos(item) : scenToPos(item), closed = !!p.closedAt, sd = p.side === 'LONG' ? 1 : -1;
+  const px = closed ? null : livePx(item), r = trend ? (closed ? item.r : trendCur(item)) : (closed ? item.rt : (px > 0 && Math.abs(item.price - item.stop) > 0 ? sd * (px - item.price) / Math.abs(item.price - item.stop) : null));
+  const roi = closed ? roiR(r, item.price, trend ? item.stop0 : item.stop) : (px > 0 ? sd * (px / item.price - 1) * 100 : null);
+  const how = trend ? (T_HOW[item.how] || '') : (item.rtHow === 'trail' ? '✓ ciągnięty zysk' : item.rtHow === 'time' ? 'czas minął' : '✗ stop');
+  const row = (a, b2, col) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}><Text style={s.li}>{a}</Text><Text style={[s.li, { fontWeight: '800', color: col || C.text }]}>{b2}</Text></View>;
+  return (
+    <View>
+      <TouchableOpacity onPress={onBack}><Text style={{ color: C.accent, fontSize: 16 }}>‹ Wróć do wyników</Text></TouchableOpacity>
+      <Text style={[s.title, { marginTop: 10 }]}>{p.base} <Text style={{ color: dirColor(p.side) }}>{p.side}</Text></Text>
+      <Text style={s.small}>{trend ? `Trend dzienny · ${RULE_TXT[item.rule] || item.rule}` : `Scenariusz ${IV_TXT[item.iv] || ''}`} · {VENUE_TXT[item.ex] || item.ex} · {closed ? `rozliczony: ${how}` : item.status === 'win' ? 'cel osiągnięty, stop idzie za ceną' : 'w grze'}</Text>
+      {typeof r === 'number' && isFinite(r) ? (
+        <View style={[s.card, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
+          <View><Text style={{ color: r >= 0 ? C.up : C.down, fontSize: 26, fontWeight: '900' }}>{roiTxt(roi) || `${r >= 0 ? '+' : ''}${(+r).toFixed(2)}R`}</Text><Text style={s.small}>{closed ? 'wynik po kosztach' : px > 0 ? `cena teraz ${fmtPrice(px)}` : 'wynik na teraz'}</Text></View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ color: r >= 0 ? C.up : C.down, fontSize: 18, fontWeight: '800' }}>{r >= 0 ? '+' : '−'}{Math.abs(r * 10).toFixed(2)} $</Text>
+            <Text style={[s.small, { color: r >= 0 ? C.up : C.down, fontWeight: '700' }]}>{r >= 0 ? '+' : ''}{(+r).toFixed(2)}R · przy 10 $ ryzyka</Text>
+          </View>
+        </View>) : null}
+      <PositionChart p={p} />
+      <View style={s.card}>
+        <Text style={{ color: C.text, fontWeight: '800', fontSize: 15 }}>💡 Skąd pomysł na tę pozycję</Text>
+        {(trend ? posIdea(p) : scenIdea(item)).map((t, i) => <Text key={i} style={[s.li, { marginTop: 6 }]}>{t}</Text>)}
+      </View>
+      <View style={s.card}>
+        <Text style={{ color: C.text, fontWeight: '800', fontSize: 15 }}>📋 Szczegóły</Text>
+        {row('Wejście', `${fmtPrice(p.entry)} · ${fmtDate(p.openedAt)}`)}
+        {trend && p.lvl > 0 ? row(`Poziom wybicia (${p.side === 'LONG' ? 'szczyt' : 'dołek'} 20 dni)`, fmtPrice(p.lvl)) : null}
+        {row(trend && !closed ? 'Stop teraz' : 'Stop', fmtPrice(p.stop), C.down)}
+        {trend && p.stop0 > 0 && Math.abs(p.stop0 / p.stop - 1) > 0.002 ? row('Stop startowy', fmtPrice(p.stop0), C.down) : null}
+        {row('Cel', trend ? 'bez stałego celu' : fmtPrice(p.target), C.up)}
+        {closed ? row('Wyjście', `${p.exit > 0 ? (trend ? '' : 'ok. ') + fmtPrice(p.exit) : '–'} · ${fmtDate(p.closedAt)}`, C.warn) : row('Koniec', trend ? 'bez limitu czasu' : fmtDate(item.t + 2 * (item.end - item.t)))}
+      </View>
+      {!trend && Array.isArray(item.why) && item.why.length && item.rt <= 0 ? (
+        <View style={s.card}>
+          <Text style={{ color: C.text, fontWeight: '800', fontSize: 15 }}>🔍 Co nie wyszło?</Text>
+          {item.why.map((w, i) => <Text key={i} style={[s.li, { marginTop: 6 }]}>• {whyTxt(w)}</Text>)}
+        </View>) : null}
+      <Text style={s.small}>Kwoty przy ryzyku 10 $ na scenariusz. To statystyka, a nie porada inwestycyjna.</Text>
+    </View>
+  );
+}
+
 function Results() {
   const [hists, setHists] = useState(null);
   const rs = 'v2'; // 15.12.2026: jedne zasady – history2.json
   const [iv, setIv] = useState('trend');
   const [err, setErr] = useState(null);
   const [whyOpen, setWhyOpen] = useState(null);
+  const [det, setDet] = useState(null);
   const trendData = useTrend();
   const showAdv = false; // szczegóły ciągnięcia przy pojedynczych scenariuszach – tylko w ramce „Dla zaawansowanych”
   useEffect(() => {
@@ -1396,6 +1461,7 @@ function Results() {
   const timeT = closedT.filter(p => p.rtHow === 'time'), holdT = timeT.filter(p => typeof p.rtx === 'number');
   const holdBetter = holdT.filter(p => p.rtx > p.rt).length, holdDiff = holdT.reduce((q, p) => q + (p.rtx - p.rt), 0) * 10;
   const curve = (() => { let c = 0; return [0, ...cntT.slice().reverse().map(p => (c += p.rt * 10))]; })();
+  if (det) return <View style={{ marginTop: 12 }}><ScenDetail item={det.p} trend={det.trend} onBack={() => setDet(null)} /></View>;
   return (
     <View style={{ marginTop: 12 }}>
       {iv === 'trend' ? (() => { const tc = (trendData ? trendData.items : []).filter(p => p.status === 'closed').sort((a, b) => a.closedAt - b.closedAt); let c = 0; return <ResHero money={tc.reduce((q, p) => q + p.r, 0) * 10} n={tc.length} win={tc.filter(p => p.r > 0).length} pts={[0, ...tc.map(p => (c += p.r * 10))]} />; })() : <ResHero money={tMoney} n={tsx.n} win={tsx.win} pts={curve} />}
@@ -1403,7 +1469,7 @@ function Results() {
         {RES_HORIZONS.map(([k, t]) => <HzBtn key={k} icon={HZ_ICON[k] || 'time'} label={t} active={iv === k} onPress={() => setIv(k)} />)}
       </View>
       <Text style={s.h2}>Historia wyników</Text>
-      {iv === 'trend' ? <TrendResults data={trendData} /> : <>
+      {iv === 'trend' ? <TrendResults data={trendData} onOpen={p => setDet({ p, trend: true })} /> : <>
       <View style={{ borderLeftWidth: 4, borderLeftColor: C.accent, backgroundColor: C.accent + '14', borderWidth: 1, borderColor: C.accent + '44', borderRadius: 18, padding: 14, marginTop: 8 }}>
       <Text style={s.small}>Każdy scenariusz, który trafił do TOP 10 jako wiarygodny i powyżej progu (układ 2:1 · duży zysk), zapisujemy w chwili skanu. Potem sprawdzamy na prawdziwych cenach, czy cena doszła najpierw do celu, czy do stopu. Tak widać, czy statystyka działa w praktyce, a nie tylko w teorii.</Text>
       <Text style={[s.label, { color: C.accent }]}>Reguły</Text>
@@ -1425,7 +1491,7 @@ function Results() {
       </View>
       {openT.length ? <Text style={s.h3}>● W grze teraz ({openT.length})</Text> : null}
       {openT.slice(0, 20).map(p => (
-        <View key={p.id} style={resCard(p.status === 'win' ? C.up : C.accent)}>
+        <TouchableOpacity key={p.id} activeOpacity={0.7} onPress={() => setDet({ p })} style={resCard(p.status === 'win' ? C.up : C.accent)}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
             <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {pct0(p.p)}</Text></Text>
             <Text style={s.small}>od {fmtDate(p.t)}{p.status === 'win' ? ' · cel osiągnięty, stop idzie za ceną' : ` · koniec ${fmtDate(p.t + 2 * (p.end - p.t))}`}</Text>
@@ -1439,7 +1505,8 @@ function Results() {
             {cur !== null ? <Text style={[s.meta, { color: cur >= 0 ? C.up : C.down }]}>{cur >= 0 ? '+' : '−'}{Math.abs(cur * 10).toFixed(2)} $ · {cur >= 0 ? '+' : ''}{cur}R</Text> : null}
             {roi !== null ? <Text style={[s.meta, { color: roi >= 0 ? C.up : C.down, fontWeight: '700' }]}>{roiTxt(roi)}</Text> : null}
           </View>); })()}
-        </View>
+          <Text style={{ color: C.mute, fontSize: 20, marginLeft: 6 }}>›</Text>
+        </TouchableOpacity>
       ))}
       <WhyStats items={closed} />
       {timeT.length ? (
@@ -1456,11 +1523,11 @@ function Results() {
       ) : null}
       {closedT.length ? <Text style={s.h3}>Ostatnio rozliczone</Text> : null}
       {closedT.slice(0, 40).map(p => { const hasWhy = Array.isArray(p.why) && p.why.length && p.rt <= 0, isOpen = whyOpen === p.id; return (
-        <TouchableOpacity key={p.id} activeOpacity={hasWhy ? 0.7 : 1} disabled={!hasWhy} onPress={() => setWhyOpen(isOpen ? null : p.id)} style={resCard(p.rt > 0 ? C.up : p.rt < 0 ? C.down : C.side)}>
+        <TouchableOpacity key={p.id} activeOpacity={0.7} onPress={() => setDet({ p })} style={resCard(p.rt > 0 ? C.up : p.rt < 0 ? C.down : C.side)}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
             <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.dir) }}>{p.dir}</Text> <Text style={s.meta}>· {pct0(p.p)}</Text></Text>
             <Text style={s.small}>{fmtDate(p.t)} → {fmtDate(p.rtAt || p.closedAt)}</Text>
-            {hasWhy ? <Text style={{ color: C.accent, fontSize: 12, fontWeight: '700', marginTop: 3 }}>{isOpen ? '▾' : '▸'} Co nie wyszło?</Text> : null}
+            <Text style={{ color: C.accent, fontSize: 12, fontWeight: '700', marginTop: 3 }}>▸ wykres i szczegóły{hasWhy ? ' · co nie wyszło' : ''}</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <View style={{ backgroundColor: (p.rt > 0 ? C.up : p.rt < 0 ? C.down : C.side) + '26', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
