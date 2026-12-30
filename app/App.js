@@ -1365,6 +1365,7 @@ function TabTint({ tab }) {
   );
 }
 // ---------- Szczegóły scenariusza z historii (30.12.2026, prośba Pawła): wykres z wejściem, stopem, celem i skąd wziął się pomysł ----------
+let SCROLL_TOP = null; // ustawiane przez główny ekran – przewinięcie na górę przy otwarciu szczegółów
 const IV_TXT = { '1h': '24 godz.', '4h': '3 dni', '7dd': '7 dni', '1d': '14 dni' };
 function scenToPos(p) {
   const sd = p.dir === 'LONG' ? 1 : -1, unit = Math.abs(p.price - p.stop), done = p.rt !== undefined, at = done ? (p.rtAt || p.closedAt) : null;
@@ -1385,6 +1386,7 @@ function scenIdea(p) {
   return out;
 }
 function ScenDetail({ item, trend, onBack }) {
+  useEffect(() => { SCROLL_TOP && SCROLL_TOP(); }, [item && item.id]);
   const p = trend ? trendToPos(item) : scenToPos(item), closed = !!p.closedAt, sd = p.side === 'LONG' ? 1 : -1;
   const px = closed ? null : livePx(item), r = trend ? (closed ? item.r : trendCur(item)) : (closed ? item.rt : (px > 0 && Math.abs(item.price - item.stop) > 0 ? sd * (px - item.price) / Math.abs(item.price - item.stop) : null));
   const roi = closed ? roiR(r, item.price, trend ? item.stop0 : item.stop) : (px > 0 ? sd * (px / item.price - 1) * 100 : null);
@@ -2213,6 +2215,7 @@ function AppMain() {
   const setWall = w => { try { localStorage.setItem(WALL_KEY, w); } catch (e) { } setWallState(w); };
   const searchRef = useRef(null);
   const scrollRef = useRef(null);
+  SCROLL_TOP = () => { try { scrollRef.current && scrollRef.current.scrollTo({ y: 0, animated: false }); } catch (e) { } };
   const listY = useRef(0);
   const toList = () => setTimeout(() => { try { scrollRef.current && scrollRef.current.scrollTo({ y: Math.max(0, listY.current - 10), animated: true }); } catch (e) { } }, 60);
 
