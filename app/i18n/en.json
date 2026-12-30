@@ -956,5 +956,9 @@
  "ok. ": "approx. ",
  "Kwoty przy ryzyku 10 $ na scenariusz. To statystyka, a nie porada inwestycyjna.": "Amounts at $10 risk per scenario. This is statistics, not investment advice.",
  ". Szansa według modelu, że cena najpierw dojdzie do celu (": ". Model's chance that the price reaches the target first (",
- "), a dopiero potem do stopu: ": "), before the stop: "
+ "), a dopiero potem do stopu: ": "), before the stop: ",
+ "poziom wybicia": "breakout level",
+ " · kropka na linii = wejście": " · dot on the line = entry",
+ ", druga kropka = wyjście": ", second dot = exit",
+ " · szara przerywana linia to poziom wybicia (nie drugie wejście)": " · grey dashed line is the breakout level (not a second entry)"
 }

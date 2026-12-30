@@ -1614,7 +1614,7 @@ function PositionChart({ p }) {
     const lv = [[p.entry, C.accent, 'wejście'], [p.stop, C.down, p.closedAt ? 'stop' : 'stop teraz']];
     if (p.stop0 > 0 && Math.abs(p.stop0 / p.stop - 1) > 0.002) lv.push([p.stop0, C.down, 'stop start', true]);
     if (!donch && p.target > 0 && p.target < p.entry * 10 && p.target > p.entry / 10) lv.push([p.target, C.up, 'cel']);
-    if (p.lvl > 0) lv.push([p.lvl, C.mute, 'wybicie', true]);
+    if (p.lvl > 0) lv.push([p.lvl, C.mute, 'poziom wybicia', true]);
     if (p.exit > 0) lv.push([p.exit, C.warn, 'wyjście']);
     let lo = Math.min(...real.map(i => k.l[i]), ...lv.map(x => x[0])), hi = Math.max(...real.map(i => k.h[i]), ...lv.map(x => x[0]));
     const sp = hi - lo || hi * 0.01; lo -= sp * 0.06; hi += sp * 0.06;
@@ -1654,7 +1654,7 @@ function PositionChart({ p }) {
     <View style={s.card}>
       <Text style={{ color: C.text, fontWeight: '800', fontSize: 15, marginBottom: 8 }}>📈 Pozycja na wykresie</Text>
       <View onLayout={e => setW(e.nativeEvent.layout.width)}>{body()}</View>
-      <Text style={[s.meta, { fontSize: 10, marginTop: 6 }]}>świece {iv === '1d' ? 'dzienne' : iv} · {VENUE_TXT[src.ex] || src.ex} {src.sym} · niebieska kropka = wejście{p.closedAt ? ', żółta = wyjście' : ''}</Text>
+      <Text style={[s.meta, { fontSize: 10, marginTop: 6 }]}>świece {iv === '1d' ? 'dzienne' : iv} · {VENUE_TXT[src.ex] || src.ex} {src.sym} · kropka na linii = wejście{p.closedAt ? ', druga kropka = wyjście' : ''}{p.lvl > 0 ? ' · szara przerywana linia to poziom wybicia (nie drugie wejście)' : ''}</Text>
     </View>
   );
 }
