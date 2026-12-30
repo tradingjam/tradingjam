@@ -1516,7 +1516,7 @@ function posLogs(p, log) {
   return (log || []).filter(l => {
     if (!l.includes(key)) return false;
     const t = Date.parse(l.slice(0, 16) + ':00Z');
-    return (/otwarto/.test(l) && Math.abs(t - t0) < 36e5) || (t1 && /zamknięto/.test(l) && Math.abs(t - t1) < 36e5);
+    return (/otwarto/.test(l) && Math.abs(t - t0) < 36e5) || (t1 && /zamkni/.test(l) && Math.abs(t - t1) < 36e5);
   }).map(l => l.replace(/^(\d{4}-\d\d-\d\dT\d\d:\d\d) /, ''));
 }
 function PositionChart({ p }) {
