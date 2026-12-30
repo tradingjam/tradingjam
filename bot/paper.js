@@ -66,6 +66,8 @@ const ACCOUNTS = {
   T: { name: 'Nowy Kraken – 24 godz., 7 i 14 dni + ciągnięcie zysku', desc: 'Zielone scenariusze z aplikacji (jedne zasady): 24 godz. ze stopem 1,5× szerszym, 7 dni i 14 dni. Wejście od razu, po dojściu do celu stop idzie 1R za ceną. Ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Start 16.12.2026. Tylko coiny z Krakena, ceny Kraken.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, copy: true, trail: true, hist: 'history2', ivs: ['1h', '7dd', '1d'], venue: 'kraken', resetTag: '2026-12-16-nowe-3' },
   W: { name: 'Trend 20 dni + scenariusze 7 i 14 dni (Kraken)', desc: 'Nowa metoda (test 17.12.2026: +0,53R na transakcję w latach 2023–2026, ostatni rok +0,27R). Raz dziennie, po zamknięciu świecy dziennej (UTC), bot szuka coinów z topu Binance (obrót ≥ 2 mln $), których zamknięcie wybiło najwyższy szczyt z 20 dni (LONG) albo najniższy dołek z 20 dni (SHORT). Tylko coiny dostępne na Kraken (od 17.12.2026, decyzja Pawła), wejście po cenie Kraken, stop 2 ATR (średni dzienny ruch z 20 dni). Wyjście, gdy zamknięcie dnia przebije dołek z 10 dni (LONG) albo szczyt z 10 dni (SHORT) – bez celu i bez limitu czasu, zysk ciągnie się tak długo, jak trwa trend. Wygrywa tylko ok. 35–40% transakcji, ale wygrane są duże. Ryzyko 1% na pozycję, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%. Od 17.12.2026 wieczorem (H1, decyzja Pawła) trend gra dwiema częściami po 0,5% ryzyka (od 18.12.2026: gdy A5+C6 nie wchodzi na coin, A1 gra za pełne 1%): A1 – każde wybicie, wyjście po kanale 10 dni; A5+C6 – tylko zgodnie z BTC (SMA100) i gdy rynek się rusza (wydajność ruchu BTC z 40 dni ≥ 0,15), stop ciągnięty 3 ATR. Na jednym coinie maks. jedna pozycja z każdej części. Test wspólny 2023–2026 (z 7 i 14 dni, 10 pozycji): 1000 → 3401 $, każdy rok na plus, maks. spadek 13%. Dodatkowo gra zielone scenariusze z aplikacji na 7 i 14 dni (jak konto T, z ciągnięciem zysku) – oba rodzaje dzielą jedną pulę: maks. 10 pozycji i ≤ 10% ryzyka. Start 17.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, donch: { entryN: 20, exitN: 10, stopATR: 2, n: 100, parts: 'H1' }, copy: true, trail: true, hist: 'history2', ivs: ['7dd', '1d'], venue: 'kraken', resetTag: '2026-12-17-trend-kraken' },
   W2: { name: 'W2 – jak W, trend za 2% (Kraken)', desc: 'Kopia konta W do porównania na żywo (18.12.2026, decyzja Pawła): te same zasady i coiny z Krakena, ale trend gra za podwójne ryzyko – A1 i A5+C6 po 1%, a A1 za 2%, gdy A5+C6 nie wchodzi. Łączne ryzyko otwartych pozycji do 20%. Scenariusze 7 i 14 dni jak w W (1%). Test 2023–2026: 1000 → ok. 7900 $, ale największy spadek konta ok. 44%. Tylko wirtualnie.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.20, dailyLossPct: 0.06, donch: { entryN: 20, exitN: 10, stopATR: 2, n: 100, parts: 'H1' }, copy: true, trail: true, hist: 'history2', ivs: ['7dd', '1d'], venue: 'kraken', resetTag: '2026-12-18-w2', trendRiskX: 2 },
+  // 30.12.2026 (decyzja Pawła): W3 – jak W, ale wszystkie coiny BingX (dane dzienne i ceny BingX), żeby sprawdzić małe coiny typu MAGMA. Tylko wirtualnie, do porównania w marcu.
+  W3: { name: 'W3 – jak W, wszystkie coiny BingX', desc: 'Konto testowe do porównania z W (30.12.2026, decyzja Pawła): te same zasady trendu (wybicie kanału 20 dni, części A1 i A5+C6, ryzyko 1%, maks. 10 pozycji, łącznie ≤ 10%, dzienny limit straty 6%) i te same scenariusze 7 i 14 dni, ale coiny i świece dzienne z BingX (150 największych, obrót ≥ 3 mln $) i ceny BingX – bez ograniczenia do Krakena. Ma pokazać, czy małe coiny (np. MAGMA) dokładają zysk. Tylko wirtualnie. Start 30.12.2026.', riskPct: 0.01, maxOpen: 10, maxOpenRisk: 0.10, dailyLossPct: 0.06, donch: { entryN: 20, exitN: 10, stopATR: 2, n: 150, parts: 'H1', univ: 'bingx' }, copy: true, trail: true, hist: 'history2', ivs: ['7dd', '1d'], resetTag: '2026-12-30-w3' },
   G: { off: true, name: 'Wskaźniki + filtr modelu', desc: 'Gra z trendem na wykresie godzinowym: trend (EMA20 i EMA50), RSI, wolumen i zmienność (ATR). W trendzie spadkowym czeka na odbicie do EMA20 na słabym wolumenie i wchodzi w shorta, gdy odbicie gaśnie (świeca zamyka się z powrotem pod EMA20, RSI zawraca w dół). W trendzie wzrostowym odwrotnie – long po korekcie. Wchodzi tylko wtedy, gdy model w układzie 2:1 daje w tym kierunku co najmniej 38% (próg opłacalności to ok. 33%). Stop za szczytem (dołkiem) odbicia, cel 2× dalej, po dojściu do celu ciągnie zysk. Eksperyment: tej reguły nie testowaliśmy na historii – wynik na żywo jest testem.', maxOpen: 6, ind: true },
 };
 // konto F: maks. pogorszenie ceny względem aplikacji i czas ważności zlecenia z limitem
@@ -660,7 +662,7 @@ async function copyChart(key, o, status, extra, st) {
   await queueChart(CHART_RES, w, status, extra);
 }
 // ---------- opisy na Telegram: plan wejścia i analiza straty (konta X, O, K) ----------
-const STORY_NAME = { X: 'konto BingX', O: 'konto OKX Europe', K: 'konto Kraken', W: 'konto Trend (Kraken)', W2: 'konto W2 (Trend 2%, Kraken)', P: 'konto P (BingX, jak aplikacja)', S: 'konto S (OKX Europe, jak aplikacja)', T: 'konto T (Kraken, jak aplikacja)' };
+const STORY_NAME = { X: 'konto BingX', O: 'konto OKX Europe', K: 'konto Kraken', W: 'konto Trend (Kraken)', W2: 'konto W2 (Trend 2%, Kraken)', W3: 'konto W3 (Trend, wszystkie coiny BingX)', P: 'konto P (BingX, jak aplikacja)', S: 'konto S (OKX Europe, jak aplikacja)', T: 'konto T (Kraken, jak aplikacja)' };
 let BTC_K = null;
 async function btcK() { if (BTC_K === null) { try { BTC_K = await X.bingxKlines('BTC-USDT', '1h', 120); } catch (e) { BTC_K = false; } } return BTC_K || null; }
 const plNum = (v, d = 1) => v.toFixed(d).replace('.', ',');
@@ -929,14 +931,15 @@ async function donchDaily(key, st, res, byBase, now) {
   try { const b = await X.binanceKlines('BTCUSDT', '1d', 160); let i = b.t.length - 1; while (i >= 0 && b.t[i] + D1 > now) i--;
     if (i >= 100) { const sma = b.c.slice(i - 99, i + 1).reduce((q, x) => q + x, 0) / 100; btcUp = b.c[i] > sma; let sm = 0; for (let j = i - 39; j <= i; j++) sm += Math.abs(b.c[j] - b.c[j - 1]); btcEr = sm ? Math.abs(b.c[i] - b.c[i - 40]) / sm : 0; } } catch (e) { }
   st.donchMkt = { btcUp, btcEr: btcEr === null ? null : +btcEr.toFixed(3) };
-  const tk = (await X.binanceTickers()).filter(t => t.qv >= 3e6 && !X.isJunk?.(t.base)).sort((a, b) => b.qv - a.qv).slice(0, cfg.n);
+  const bx = cfg.univ === 'bingx', dK = sym => bx ? X.bingxKlines(sym, '1d', 120) : X.binanceKlines(sym, '1d', 120);
+  const tk = (await (bx ? X.bingxTickers() : X.binanceTickers())).filter(t => t.qv >= 3e6 && !X.isJunk?.(t.base)).sort((a, b) => b.qv - a.qv).slice(0, cfg.n);
   const want = new Set([...tk.map(t => t.sym), ...st.positions.map(p => p.donchSym).filter(Boolean)]);
   for (const sym of want) {
-    let k; try { k = await X.binanceKlines(sym, '1d', 120); } catch (e) { continue; }
+    let k; try { k = await dK(sym); } catch (e) { continue; }
     if (!k || !k.t) continue;
     let i = k.t.length - 1; while (i >= 0 && k.t[i] + D1 > now) i--; // tylko zamknięte świece
     if (i < Math.max(cfg.entryN, 30) + 1 || k.t[i] + D1 !== day) continue;
-    const s = donchSignal(k, i, cfg.entryN, DONCH_PARTS.A1.exitN), base = sym.replace(/USDT$/, '');
+    const s = donchSignal(k, i, cfg.entryN, DONCH_PARTS.A1.exitN), base = sym.replace(/-?USDT$/, '');
     for (const p of st.positions.filter(p => p.donchSym === sym)) {
       const L = p.side === 'LONG', sc = (live => live && live.price > 0 ? live.price / s.c : 1)(byBase.get(E.cleanBase(p.base)));
       p.bestC = L ? Math.max(p.bestC ?? p.entry, s.c * sc) : Math.min(p.bestC ?? p.entry, s.c * sc); p.best = p.bestC;
@@ -974,7 +977,7 @@ function donchEntries(key, st, byBase, now, skip, riskPct, maxOpen) {
     const P = DONCH_PARTS[g.part];
     if (st.positions.length >= maxOpen) { skip('maks. liczba pozycji'); continue; }
     if (st.positions.some(p => E.cleanBase(p.base) === E.cleanBase(g.base) && (p.donchPart || (p.donch ? 'A1' : 'scen')) === g.part)) { skip('już otwarta pozycja tej części na coinie'); continue; }
-    const live = byBase.get(E.cleanBase(g.base)); if (!live || !(live.price > 0)) { skip('brak coina na Kraken'); continue; }
+    const live = byBase.get(E.cleanBase(g.base)); if (!live || !(live.price > 0)) { skip('brak coina na ' + (ACCOUNTS[key].venue ? VENUES[ACCOUNTS[key].venue].name : 'BingX')); continue; }
     // cena na giełdzie nie może już uciec daleko od wybicia (maks. 0,5 ATR od zamknięcia dnia)
     if (Math.abs(live.price - g.close) > 0.5 * g.atr) { skip('cena uciekła od wybicia'); continue; }
     const L = g.side === 'LONG', entry = fill(live.price, g.side, true), unit = cfg.stopATR * g.atr * (live.price / g.close), stp = unit / entry;
@@ -1004,7 +1007,7 @@ async function trendAnnounce(key, st, now) {
     if (PHOTOS.length >= 10) break;
     p.tgSent = true;
     try {
-      const k = await X.binanceKlines(p.donchSym, '1d', 60); if (!k || !k.t) continue;
+      const k = ACCOUNTS[key].donch?.univ === 'bingx' ? await X.bingxKlines(p.donchSym, '1d', 60) : await X.binanceKlines(p.donchSym, '1d', 60); if (!k || !k.t) continue;
       let i = k.t.length - 1; while (i >= 0 && k.t[i] + D1 > now) i--;
       const L = p.side === 'LONG', A5 = p.donchPart === 'A5', slP = (p.stop0 / p.entry - 1) * 100;
       const lo10 = i >= 10 ? Math.min(...k.l.slice(i - 9, i + 1)) : null, hi10 = i >= 10 ? Math.max(...k.h.slice(i - 9, i + 1)) : null;
@@ -1020,7 +1023,7 @@ async function trendAnnounce(key, st, now) {
         `Wielkość pozycji ok. ${(p.entry * p.qty).toFixed(0)} $. Stop jest daleko (2 średnie dzienne ruchy), więc pozycja jest mniejsza – strata na stopie to nadal ok. ${p.risk.toFixed(0)} $.`,
         `Czego się spodziewać: na plus kończy się ok. 35–40% takich wejść, ale wygrane bywają kilka razy większe niż strata i trwają nawet tygodniami. Bez limitu czasu.`,
       ].join('\n\n');
-      PHOTOS.push({ k, pickId: null, accts: [key], text, o: { base: p.base, side: p.side, status: 'WEJŚCIE – trend dzienny', lvl, stop: p.stop0, entry: p.entry, sub: `wybicie kanału 20 dni · ${A5 ? 'część A5+C6' : 'część A1'} · konto ${key} (Trend)`, checks: A5 ? 'stop idzie 3 ATR za ceną · bez celu' : 'wyjście po kanale 10 dni · bez celu', venueName: 'Binance (wejście po cenie Kraken)', tfLabel: 'świece dzienne (2 mies.)' } });
+      PHOTOS.push({ k, pickId: null, accts: [key], text, o: { base: p.base, side: p.side, status: 'WEJŚCIE – trend dzienny', lvl, stop: p.stop0, entry: p.entry, sub: `wybicie kanału 20 dni · ${A5 ? 'część A5+C6' : 'część A1'} · konto ${key} (Trend)`, checks: A5 ? 'stop idzie 3 ATR za ceną · bez celu' : 'wyjście po kanale 10 dni · bez celu', venueName: ACCOUNTS[key].donch?.univ === 'bingx' ? 'BingX' : 'Binance (wejście po cenie Kraken)', tfLabel: 'świece dzienne (2 mies.)' } });
     } catch (e) { }
   }
 }
