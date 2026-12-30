@@ -1486,9 +1486,154 @@ function Results() {
 
 // ---------- Mój bot (na sucho) – ukryty ekran pod adresem …/#bot ----------
 const BOT_URL = RESULTS_URL.replace('results.json', 'bot.json');
+// ---------- Szczegóły jednej pozycji bota (30.12.2026, prośba Pawła): wykres z wejściem, stopem, wyjściem i skąd wziął się pomysł ----------
+const VENUE_TXT = { kraken: 'Kraken', okx: 'OKX Europe', bingx: 'BingX', binance: 'Binance' };
+function posSrc(p) {
+  // świece do wykresu: giełda i para, z której wziął się pomysł (scenariusz z aplikacji albo wybicie trendu)
+  if (p.pickId) { const m = /^\d+-[a-z0-9]+-(binance|bingx|okx|bybit)-(.+)-(LONG|SHORT)$/.exec(p.pickId); if (m) return { ex: m[1], sym: m[2] }; }
+  if (p.donchSym) return /-USDT$/.test(p.donchSym) ? { ex: 'bingx', sym: p.donchSym } : { ex: 'binance', sym: p.donchSym };
+  if (/-USDT$/.test(p.sym || '')) return { ex: 'bingx', sym: p.sym };
+  return { ex: 'binance', sym: E.cleanBase ? E.cleanBase(p.base) + 'USDT' : p.base + 'USDT' };
+}
+const posBarIv = p => (p.mode === 'donch' ? '1d' : p.iv === '1d' || p.iv === '7dd' ? '4h' : '1h');
+function posIdea(p, acct) {
+  const L = p.side === 'LONG', out = [];
+  if (p.mode === 'donch') {
+    out.push(`Trend dzienny: zamknięcie świecy dziennej ${L ? 'wybiło najwyższy szczyt' : 'przebiło najniższy dołek'} z ostatnich 20 dni${p.lvl > 0 ? ` (poziom ${fmtPrice(p.lvl)})` : ''}. Taki ruch często ciągnie się dalej, więc bot wchodzi w kierunku wybicia.`);
+    out.push(p.donchPart === 'A5' ? 'Część A5+C6: weszła, bo kierunek zgadza się z BTC (BTC względem średniej ze 100 dni) i rynek jest w ruchu, a nie stoi w miejscu.' : 'Część A1: gra każde wybicie, bez potwierdzenia od BTC.');
+    out.push(`Stop startowy 2 ATR (2× średni dzienny ruch) od wejścia${p.stop0 > 0 ? `: ${fmtPrice(p.stop0)}` : ''}. Brak stałego celu – ${p.donchPart === 'A5' ? 'stop idzie 3 ATR za ceną i podciąga się po każdym dniu na plus' : `pozycja kończy się, gdy zamknięcie dnia przebije ${L ? 'dołek' : 'szczyt'} z 10 dni`}.`);
+  } else if (p.pickId || p.mode === 'copytrail' || p.mode === 'copy') {
+    out.push(`Zielony scenariusz z aplikacji na ${botIv(p)}: ${p.base} ${p.side}${p.p > 0 ? `, szansa dojścia do celu przed stopem ${pct0(p.p)}` : ''}${p.lift > 0 ? `, przewaga +${Math.round(p.lift * 100)} pkt nad tym, co zwykle dzieje się na tym coinie` : ''}.`);
+    if (p.appPrice > 0) out.push(`Cena w aplikacji przy scenariuszu: ${fmtPrice(p.appPrice)}. Bot wszedł ${p.fillType && /^od razu/.test(p.fillType) ? p.fillType : p.fillType === 'limit' ? 'zleceniem z limitem' : 'od razu'}.`);
+    out.push(`Cel ${fmtPrice(p.target)} i stop ${fmtPrice(p.stop0 || p.stop)} z aplikacji. ${p.trail ? 'Po dojściu do celu pozycja się nie zamyka – stop idzie 1R za ceną i zysk się ciągnie.' : ''}`);
+  } else if (p.setup) out.push(p.setup);
+  if (acct && acct.venue) out.push(`Wejście i rozliczenie po cenach ${VENUE_TXT[acct.venue] || acct.venue}; wykres pokazuje świece z giełdy, z której wziął się pomysł, więc ceny mogą się minimalnie różnić.`);
+  return out;
+}
+function posLogs(p, log) {
+  // wpisy z dziennika o tej pozycji (otwarcie i zamknięcie), jeśli jeszcze są w dzienniku
+  const t0 = p.openedAt, t1 = p.closedAt, key = `${p.base} ${p.side}`;
+  return (log || []).filter(l => {
+    if (!l.includes(key)) return false;
+    const t = Date.parse(l.slice(0, 16) + ':00Z');
+    return (/otwarto/.test(l) && Math.abs(t - t0) < 36e5) || (t1 && /zamknięto/.test(l) && Math.abs(t - t1) < 36e5);
+  }).map(l => l.replace(/^(\d{4}-\d\d-\d\dT\d\d:\d\d) /, ''));
+}
+function PositionChart({ p }) {
+  const src = posSrc(p), iv = posBarIv(p);
+  const [k, setK] = useState(null); const [err, setErr] = useState(false); const [w, setW] = useState(0);
+  useEffect(() => {
+    let alive = true; setK(null); setErr(false);
+    X.getKlines(src.ex, src.sym, iv, 300).then(x => { if (alive) { if (x && x.c && x.c.length > 5) setK(x); else setErr(true); } }).catch(() => alive && setErr(true));
+    return () => { alive = false; };
+  }, [src.ex, src.sym, iv]);
+  const H = 320, PR = 96, barMs = iv === '1d' ? 864e5 : iv === '4h' ? 144e5 : 36e5;
+  const body = () => {
+    if (err) return <Text style={[s.small, { textAlign: 'center', marginTop: 40 }]}>Nie udało się pobrać świec z giełdy.</Text>;
+    if (!k || !w) return <Text style={[s.small, { textAlign: 'center', marginTop: 40 }]}>Ładowanie wykresu…</Text>;
+    const T = k.t || [];
+    const findI = t => { let i = T.length - 1; while (i > 0 && T[i] > t) i--; return i; };
+    const iE = T.length ? findI(p.openedAt) : Math.max(0, k.c.length - 20), iX = p.closedAt && T.length ? findI(p.closedAt) : k.c.length - 1;
+    const pre = iv === '1d' ? 30 : 24, post = p.closedAt ? 6 : 0;
+    let a0 = Math.max(0, iE - pre), a1 = Math.min(k.c.length - 1, iX + post);
+    if (a1 - a0 > 90) a0 = Math.max(0, a1 - 90);
+    const idx = []; for (let i = a0; i <= a1; i++) idx.push(i);
+    const donch = p.mode === 'donch';
+    const lv = [[p.entry, C.accent, 'wejście'], [p.stop, C.down, p.closedAt ? 'stop' : 'stop teraz']];
+    if (p.stop0 > 0 && Math.abs(p.stop0 / p.stop - 1) > 0.002) lv.push([p.stop0, C.down, 'stop start', true]);
+    if (!donch && p.target > 0 && p.target < p.entry * 10 && p.target > p.entry / 10) lv.push([p.target, C.up, 'cel']);
+    if (p.lvl > 0) lv.push([p.lvl, C.mute, 'wybicie', true]);
+    if (p.exit > 0) lv.push([p.exit, C.warn, 'wyjście']);
+    let lo = Math.min(...idx.map(i => k.l[i]), ...lv.map(x => x[0])), hi = Math.max(...idx.map(i => k.h[i]), ...lv.map(x => x[0]));
+    const sp = hi - lo || hi * 0.01; lo -= sp * 0.06; hi += sp * 0.06;
+    const plotW = w - PR, cw = plotW / idx.length, Y = v => (hi - v) / (hi - lo) * H, X0 = i => (i - a0) * cw;
+    const tags = lv.map(([v, col, txt, dash]) => ({ y: Y(v), col, txt: `${txt} ${fmtPrice(v)}`, v, dash })).sort((q, r) => q.y - r.y);
+    for (let i = 1; i < tags.length; i++) if (tags[i].y - tags[i - 1].y < 22) tags[i].y = tags[i - 1].y + 22;
+    const vline = (i, col, txt) => (i >= a0 && i <= a1 ? (
+      <View style={{ position: 'absolute', left: X0(i) + cw / 2, top: 0, bottom: 0 }}>
+        <View style={{ position: 'absolute', top: 0, bottom: 0, borderLeftWidth: 1, borderLeftColor: col, borderStyle: 'dashed' }} />
+        <Text style={{ position: 'absolute', top: 2, left: 3, color: col, fontSize: 10, fontWeight: '800' }}>{txt}</Text>
+      </View>) : null);
+    return (
+      <View style={{ height: H, overflow: 'hidden' }}>
+        {idx.map(i => {
+          const o = k.o[i], c = k.c[i], col = c >= o ? C.up : C.down, x = X0(i);
+          return (
+            <View key={i}>
+              <View style={{ position: 'absolute', left: x + cw / 2 - 0.5, width: 1, top: Y(k.h[i]), height: Math.max(1, Y(k.l[i]) - Y(k.h[i])), backgroundColor: col }} />
+              <View style={{ position: 'absolute', left: x + cw * 0.15, width: Math.max(1, cw * 0.7), top: Y(Math.max(o, c)), height: Math.max(1, Math.abs(Y(o) - Y(c))), backgroundColor: col }} />
+            </View>
+          );
+        })}
+        {lv.map(([v, col, , dash], j) => <View key={'l' + j} style={{ position: 'absolute', left: Math.min(plotW, X0(Math.max(a0, iE))), right: PR, top: Y(v), borderTopWidth: dash ? 1 : 2, borderTopColor: col, borderStyle: dash ? 'dashed' : 'solid' }} />)}
+        {vline(iE, C.accent, 'wejście')}
+        {p.closedAt ? vline(iX, C.warn, 'wyjście') : null}
+        <View style={{ position: 'absolute', left: X0(Math.max(a0, iE)) + cw / 2 - 6, top: Y(p.entry) - 6, width: 12, height: 12, borderRadius: 6, backgroundColor: C.accent, borderWidth: 2, borderColor: C.bg }} />
+        {p.exit > 0 ? <View style={{ position: 'absolute', left: X0(iX) + cw / 2 - 6, top: Y(p.exit) - 6, width: 12, height: 12, borderRadius: 6, backgroundColor: C.warn, borderWidth: 2, borderColor: C.bg }} /> : null}
+        {tags.map((g, i) => (
+          <View key={i} style={{ position: 'absolute', right: 0, top: Math.min(H - 20, Math.max(0, g.y - 10)), width: PR - 4, height: 20, borderRadius: 10, backgroundColor: g.col, justifyContent: 'center', alignItems: 'center' }}>
+            <Text style={{ color: C.bg, fontSize: 9, fontWeight: '900' }} numberOfLines={1}>{g.txt}</Text>
+          </View>
+        ))}
+      </View>
+    );
+  };
+  return (
+    <View style={s.card}>
+      <Text style={{ color: C.text, fontWeight: '800', fontSize: 15, marginBottom: 8 }}>📈 Pozycja na wykresie</Text>
+      <View onLayout={e => setW(e.nativeEvent.layout.width)}>{body()}</View>
+      <Text style={[s.meta, { fontSize: 10, marginTop: 6 }]}>świece {iv === '1d' ? 'dzienne' : iv} · {VENUE_TXT[src.ex] || src.ex} {src.sym} · niebieska kropka = wejście{p.closedAt ? ', żółta = wyjście' : ''}</Text>
+    </View>
+  );
+}
+function PositionDetail({ p, acct, acctKey, onBack }) {
+  const closed = !!p.closedAt, sd = p.side === 'LONG' ? 1 : -1;
+  const roi = closed ? (p.entry > 0 && p.qty > 0 ? p.net / (p.entry * p.qty) * 100 : null) : (p.lastClose > 0 ? sd * (p.lastClose / p.entry - 1) * 100 : null);
+  const usd = closed ? p.net : (p.lastClose > 0 ? sd * (p.lastClose - p.entry) * (p.qty || 0) : null);
+  const r = closed ? p.r : (p.lastClose > 0 && p.risk > 0 ? sd * (p.lastClose - p.entry) * (p.qty || 0) / p.risk : null);
+  const logs = posLogs(p, acct.log);
+  const row = (a, b2, col) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}><Text style={s.li}>{a}</Text><Text style={[s.li, { fontWeight: '800', color: col || C.text }]}>{b2}</Text></View>;
+  return (
+    <ScrollView contentContainerStyle={s.page}>
+      <TouchableOpacity onPress={onBack}><Text style={{ color: C.accent, fontSize: 16 }}>‹ Wróć do konta {acctKey}</Text></TouchableOpacity>
+      <Text style={[s.title, { marginTop: 10 }]}>{p.base} <Text style={{ color: dirColor(p.side) }}>{p.side}</Text></Text>
+      <Text style={s.small}>Konto {acctKey} · {p.mode === 'donch' ? `trend dzienny (${p.donchPart === 'A5' ? 'część A5+C6' : 'część A1'})` : botIv(p)} · {closed ? `zamknięta: ${p.reason}` : 'otwarta'}</Text>
+      {roi !== null ? (
+        <View style={[s.card, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
+          <View><Text style={{ color: roi >= 0 ? C.up : C.down, fontSize: 26, fontWeight: '900' }}>{roiTxt(roi)}</Text><Text style={s.small}>{closed ? 'wynik po kosztach' : `cena teraz ${fmtPrice(p.lastClose)}`}</Text></View>
+          <View style={{ alignItems: 'flex-end' }}>
+            {usd !== null ? <Text style={{ color: usd >= 0 ? C.up : C.down, fontSize: 18, fontWeight: '800' }}>{usd >= 0 ? '+' : '−'}{Math.abs(usd).toFixed(2)} $</Text> : null}
+            {typeof r === 'number' && isFinite(r) ? <Text style={[s.small, { color: r >= 0 ? C.up : C.down, fontWeight: '700' }]}>{r >= 0 ? '+' : ''}{r.toFixed(2)}R</Text> : null}
+          </View>
+        </View>) : null}
+      <PositionChart p={p} />
+      <View style={s.card}>
+        <Text style={{ color: C.text, fontWeight: '800', fontSize: 15 }}>💡 Skąd pomysł na tę pozycję</Text>
+        {posIdea(p, acct).map((t, i) => <Text key={i} style={[s.li, { marginTop: 6 }]}>{t}</Text>)}
+      </View>
+      <View style={s.card}>
+        <Text style={{ color: C.text, fontWeight: '800', fontSize: 15 }}>📋 Szczegóły</Text>
+        {row('Wejście', `${fmtPrice(p.entry)} · ${fmtDate(p.openedAt)}`)}
+        {row(closed ? 'Stop na koniec' : 'Stop teraz', fmtPrice(p.stop), C.down)}
+        {p.stop0 > 0 && Math.abs(p.stop0 / p.stop - 1) > 0.002 ? row('Stop startowy', fmtPrice(p.stop0), C.down) : null}
+        {row('Cel', p.mode === 'donch' ? 'bez stałego celu' : fmtPrice(p.target), C.up)}
+        {closed ? row('Wyjście', `${fmtPrice(p.exit)} · ${fmtDate(p.closedAt)}`, C.warn) : row('Koniec', p.mode === 'donch' ? 'bez limitu czasu' : fmtDate(p.end))}
+        {row('Ryzyko', `${(p.risk || 0).toFixed(2)} $`)}
+        {p.qty > 0 ? row('Wielkość pozycji', `${(p.entry * p.qty).toFixed(2)} $`) : null}
+        {closed && p.fees > 0 ? row('Opłaty i poślizg', `−${p.fees.toFixed(2)} $`) : null}
+      </View>
+      {logs.length ? (
+        <View style={s.card}>
+          <Text style={{ color: C.text, fontWeight: '800', fontSize: 15 }}>🗒️ Z dziennika bota</Text>
+          {logs.map((l, i) => <Text key={i} style={[s.small, { marginTop: 6 }]}>{l}</Text>)}
+        </View>) : null}
+      <Text style={s.small}>Tylko wirtualnie – to nie jest porada inwestycyjna.</Text>
+    </ScrollView>
+  );
+}
 const botIv = p => (p.iv === '1h' ? '24 godz.' : p.iv === '7dd' ? '7 dni' : p.iv === '1d' ? '14 dni' : p.iv === '4h' ? '3 dni' : 'horyzont ?');
 function BotScreen({ onBack }) {
-  const [data, setB] = useState(null); const [err, setErr] = useState(null); const [sel, setSel] = useState('A');
+  const [data, setB] = useState(null); const [err, setErr] = useState(null); const [sel, setSel] = useState('A'); const [pos, setPos] = useState(null);
   useEffect(() => {
     fetch(BOT_URL + '?t=' + Date.now()).then(r => (r.ok ? r.json() : null)).then(j => (j ? setB(j) : setErr('Bot jeszcze nie ma danych – pojawią się po najbliższym skanie.'))).catch(() => setErr('Nie udało się pobrać danych bota.'));
   }, []);
@@ -1500,6 +1645,7 @@ function BotScreen({ onBack }) {
   const eqOf = a => (a.equity.length ? a.equity[a.equity.length - 1][2] : a.balance);
   const start = cfg.startBalance || 1000;
   const b = accounts[sel] || Object.values(accounts)[0];
+  if (pos) return <PositionDetail p={pos} acct={b} acctKey={sel in accounts ? sel : Object.keys(accounts)[0]} onBack={() => setPos(null)} />;
   const eq = eqOf(b), chg = (eq / start - 1) * 100;
   const wins = b.closed.filter(c => c.net > 0).length, n = b.closed.length;
   const sumNet = b.closed.reduce((x, c) => x + c.net, 0), fees = b.closed.reduce((x, c) => x + (c.fees || 0), 0);
@@ -1559,8 +1705,9 @@ function BotScreen({ onBack }) {
         <Text style={s.small}>Mierzone dokładnie: ceny i świece BingX, prowizje 0,05% i zakładany poślizg 0,05% na stronę. Przybliżone: poślizg przy dużych ruchach, kolejność ruchów wewnątrz świecy (gdy w jednej świecy jest cel i stop, liczymy stop), funding nie jest liczony. Rozliczanie wg metody 2 od 17.11.2026 (świece 5-minutowe, każda raz).</Text>
       </View>
       <Text style={s.h3}>Otwarte pozycje ({b.positions.length})</Text>
+      <Text style={s.small}>Kliknij pozycję, żeby zobaczyć wykres, wejście i skąd wziął się pomysł.</Text>
       {b.positions.length ? b.positions.map(p => (
-        <View key={p.id} style={s.row}>
+        <TouchableOpacity key={p.id} style={s.row} onPress={() => setPos(p)}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
             <Text style={{ color: C.text, fontWeight: '700' }}>{p.base} <Text style={{ color: dirColor(p.side) }}>{p.side}</Text> <Text style={s.meta}>· {p.mode === 'donch' ? `trend dzienny · ${p.donchPart === 'A5' ? 'część A5+C6' : 'część A1'}` : (p.iv === '1h' ? '24 godz.' : p.iv === '7dd' ? '7 dni' : p.iv === '1d' ? (p.mode === 'copy' ? '14 dni' : 'do 42 dni') : '3 dni')} · {p.mode === 'donch' ? (p.donchPart === 'A5' ? 'stop idzie 3 ATR za ceną' : 'wyjście po kanale 10 dni') : p.mode === 'trader' ? 'trader 2:1 (z potwierdzeniem)' : p.mode === 'copytrail' ? 'kopia + ciągnięcie zysku' : p.mode === 'ind' ? 'wskaźniki 2:1' : p.mode === 'copy' ? 'kopia aplikacji 2:1' : p.mode === 'trend' ? 'z trendem' : p.mode === 'equal' ? '1:1' : p.mode === 'safe' ? '1:2' : '2:1'}</Text></Text>
             <Text style={s.small}>wejście {fmtPrice(p.entry)} · {p.chandelier || p.mode === 'donch' ? 'bez stałego celu (stop idzie za ceną)' : `cel ${fmtPrice(p.target)}`} · stop {fmtPrice(p.stop)}{p.chandelier && p.setup ? ` · ${p.setup}` : ''}</Text>
@@ -1571,12 +1718,13 @@ function BotScreen({ onBack }) {
               <Text style={{ color: roi >= 0 ? C.up : C.down, fontWeight: '800' }}>{roiTxt(roi)}</Text>
               <Text style={[s.meta, { color: usd >= 0 ? C.up : C.down }]}>{usd >= 0 ? '+' : '−'}{Math.abs(usd).toFixed(2)} $</Text>
             </View>); })() : null}
-        </View>
+          <Text style={{ color: C.mute, fontSize: 20, marginLeft: 6 }}>›</Text>
+        </TouchableOpacity>
       )) : <Text style={s.small}>Brak – bot czeka na odpowiednie scenariusze.</Text>}
       {b.pending && b.pending.length ? <Text style={s.small}>Czekające zlecenia z limitem: {b.pending.map(o => `${o.base} ${o.side} (${botIv(o)}) po ${fmtPrice(o.limit)}`).join(' · ')} (ważne 1 godz.)</Text> : null}
       <Text style={s.h3}>Ostatnie zamknięte</Text>
       {b.closed.length ? b.closed.slice(0, 30).map(c => (
-        <View key={c.id + c.closedAt} style={s.row}>
+        <TouchableOpacity key={c.id + c.closedAt} style={s.row} onPress={() => setPos(c)}>
           <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
             <Text style={{ color: C.text, fontWeight: '700' }}>{c.base} <Text style={{ color: dirColor(c.side) }}>{c.side}</Text> <Text style={s.meta}>· {botIv(c)} · {c.reason} · {c.mode === 'trader' ? 'trader 2:1 (z potwierdzeniem)' : c.mode === 'copytrail' ? 'kopia + ciągnięcie zysku' : c.mode === 'ind' ? 'wskaźniki 2:1' : c.mode === 'copy' ? 'kopia aplikacji 2:1' : c.mode === 'trend' ? 'z trendem' : c.mode === 'equal' ? '1:1' : c.mode === 'safe' ? '1:2' : '2:1'}</Text></Text>
             <Text style={s.small}>{fmtDate(c.openedAt)} → {fmtDate(c.closedAt)}</Text>
@@ -1585,7 +1733,8 @@ function BotScreen({ onBack }) {
             <Text style={{ color: c.net >= 0 ? C.up : C.down, fontWeight: '800' }}>{c.net >= 0 ? '+' : ''}{c.net.toFixed(2)} $</Text>
             {c.entry > 0 && c.qty > 0 ? <Text style={[s.meta, { color: c.net >= 0 ? C.up : C.down, fontWeight: '700' }]}>{roiTxt(c.net / (c.entry * c.qty) * 100)}</Text> : null}
           </View>
-        </View>
+          <Text style={{ color: C.mute, fontSize: 20, marginLeft: 6 }}>›</Text>
+        </TouchableOpacity>
       )) : <Text style={s.small}>Jeszcze żadna pozycja się nie zamknęła.</Text>}
       <Text style={s.h3}>Dziennik</Text>
       {(b.log || []).slice(0, 20).map((l, i) => <Text key={i} style={s.small}>{l.replace(/^(\d{4}-\d\d-\d\dT\d\d:\d\d)/, m => fmtDate(Date.parse(m + ':00Z')))}</Text>)}
