@@ -1589,13 +1589,26 @@ function posLogs(p, log) {
   }).map(l => l.replace(/^(\d{4}-\d\d-\d\dT\d\d:\d\d) /, ''));
 }
 function PositionChart({ p }) {
-  const src = posSrc(p), iv = posBarIv(p);
-  const [k, setK] = useState(null); const [err, setErr] = useState(false); const [w, setW] = useState(0);
+  const src0 = posSrc(p), iv0 = posBarIv(p);
+  const [k, setK] = useState(null); const [err, setErr] = useState(false); const [w, setW] = useState(0); const [alt, setAlt] = useState(null);
+  const src = alt ? alt.src : src0, iv = alt ? alt.iv : iv0;
   useEffect(() => {
-    let alive = true; setK(null); setErr(false);
-    X.getKlines(src.ex, src.sym, iv, 300).then(x => { if (alive) { if (x && x.c && x.c.length > 5) setK(x); else setErr(true); } }).catch(() => alive && setErr(true));
+    // 30.12.2026: gdy giełda pomysłu nie odda świec (np. BingX dla młodego coina), próbujemy po kolei innych źródeł
+    let alive = true; setK(null); setErr(false); setAlt(null);
+    const b = E.cleanBase ? E.cleanBase(p.base) : p.base;
+    const tries = [[src0, iv0]];
+    if (iv0 === '1d') tries.push([src0, '4h']);
+    for (const ex of ['binance', 'bingx', 'okx', 'bybit']) if (ex !== src0.ex) tries.push([{ ex, sym: ex === 'bingx' ? b + '-USDT' : ex === 'okx' ? b + '-USDT' : b + 'USDT' }, iv0]);
+    (async () => {
+      for (let i = 0; i < tries.length; i++) {
+        const [sr, v] = tries[i];
+        try { const x = await X.getKlines(sr.ex, sr.sym, v, 300); if (x && x.c && x.c.length > 5) { if (alive) { if (i) setAlt({ src: sr, iv: v }); setK(x); } return; } } catch (e) { }
+        if (!alive) return;
+      }
+      if (alive) setErr(true);
+    })();
     return () => { alive = false; };
-  }, [src.ex, src.sym, iv]);
+  }, [src0.ex, src0.sym, iv0]);
   const H = 320, PR = 96, barMs = iv === '1d' ? 864e5 : iv === '4h' ? 144e5 : 36e5;
   const body = () => {
     if (err) return <Text style={[s.small, { textAlign: 'center', marginTop: 40 }]}>Nie udało się pobrać świec z giełdy.</Text>;
